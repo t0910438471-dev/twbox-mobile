@@ -1,100 +1,127 @@
-<!doctype html>
-<html lang="zh-Hant"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>台股箱型研究室｜手機工具</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://api.finmindtrade.com https://raw.githubusercontent.com; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'self'"><title>箱型交易模擬器｜台股研究室 M7.7.3</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef3f6;color:#173449;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-header{background:#123344;color:#fff;border-top:4px solid #35c4a6;padding:22px 0 38px}
-header div,main{width:min(93%,760px);margin:auto}main{margin-top:-18px;padding-bottom:3em}
-section{padding:18px;border-radius:14px;background:white;margin-bottom:14px;border:1px solid #dce7eb}
-h1,h2,p{margin:0}h1{font-size:23px}header span{font-size:13px;color:#a9e1d8}h2{font-size:18px;margin-bottom:6px}
-p,small{color:#546d7e;font-size:14px}button,input,select,.file{font:inherit;border:1px solid #bccfd8;border-radius:9px;background:#fff;color:inherit;padding:9px;min-height:44px;width:100%;min-width:0;font-size:16px}
-button,.file{display:block;background:#08755f;color:white;font-weight:600;text-align:center;border:0;cursor:pointer;margin-top:12px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}label{font-size:14px}output,.stat{background:#edf7f5;color:#0c5f54;padding:12px;border-radius:9px;display:block;margin-top:10px}
-strong{display:block;font-size:20px}summary{cursor:pointer;font-weight:600}details{margin-top:12px}
-canvas{width:100%;height:170px}.scroll{overflow:auto;max-height:380px}table{white-space:nowrap;border-collapse:collapse;width:100%}td,th{text-align:right;padding:9px;border-bottom:1px solid #dde8ea}th{position:sticky;top:0;background:#f2f7f9}
-#note,#error{color:#993b25}footer{text-align:center;color:#547180;font-size:13px}#view select{margin:12px 0}button:focus-visible{outline:3px solid #53d6be}
-</style></head><body>
-<header><div><span>行動版　／　研究工具</span><h1>台股箱型研究室</h1></div></header>
-<main>
-<section><h2>連接電腦模擬器</h2><p>初次使用請用 iPhone 相機掃描電腦上的配對碼，點提示用 Safari 開啟。完成配對後，可在原 Safari 分頁回測、查看盤後訊號及模擬下單。</p>
-<details><summary>已配對，重新開啟臨時入口</summary>
-<p>只填自己電腦顯示的完整臨時網址。不要輸入密碼、配對碼或金鑰。</p>
-<input type="url" autocorrect="off" autocapitalize="none" autocomplete="off" id="url" aria-label="臨時網址" placeholder="https://….trycloudflare.com">
-<button id="go">前往手機模擬器</button><p role="alert" id="note"></p></details></section>
-<section><h2>檢視已下載的結果</h2><p>選擇手機版「下載結果」儲存的 JSON 檔。檔案只在此瀏覽器讀取，關閉頁面即清除顯示。</p>
-<label for="file" class="file">從「檔案」選擇模擬結果</label><input id="file" type="file" hidden accept="application/json,.json">
-<p role="alert" id="error"></p>
-<div id="view" hidden><div id="stats" class="grid"></div><canvas width="1080" height="480" aria-label="策略與大盤淨值走勢"></canvas>
-<p style="color:#08755f">━ 策略淨值　<span style="color:#4268b4">━ 大盤</span></p>
-<select id="tab" aria-label="檢視明細"></select><div class="scroll"><table></table></div><button id="clear">清除目前顯示</button></div>
-</section>
-<section><h2>現股張數試算</h2><p>依本金、部位上限與防守價試算整張數。數字可自行調整。</p>
-<div class="grid"><label>可用本金（元）<input id="cash" type="number" inputmode="numeric" value="1000000"></label>
-<label>單檔上限（%）<input id="cap" inputmode="decimal" type="number" value="20"></label>
-<label>預計買價（元）<input id="buy" type="number" inputmode="decimal" placeholder="輸入股價"></label>
-<label>防守價（元）<input id="stop" type="number" inputmode="decimal" placeholder="低於買價"></label>
-<label>每筆風險（%）<input id="risk" type="number" inputmode="decimal" value="0.5"></label></div>
-<output id="qty">請輸入買價與防守價。</output><small>每張 1,000 股。此處僅估算價差風險，未計成本、滑價、跳空與無法成交的風險。實際模擬請使用完整程式。</small></section>
-<footer>僅供研究與模擬　·　無券商連線</footer></main>
-<script>
-'use strict'
-if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
-const $=id=>document.getElementById(id),num=x=>typeof x==='number'&&Number.isFinite(x)?x.toLocaleString('zh-TW',{maximumFractionDigits:2}):'—'
-$('go').onclick=()=>{
- const s=$('url').value.trim()
- if(!/^https:\/\/[a-z0-9-]{1,63}\.trycloudflare\.com\/?$/.test(s))return $('note').textContent='請核對電腦上的 HTTPS 臨時網址，不含配對碼。'
- location.assign(s)
+*{box-sizing:border-box}body{margin:0;color:#172e40;background:#f1f4f6;font:14px/1.65 "Segoe UI","Microsoft JhengHei","PingFang TC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102b3a;color:white;padding:20px 0;border-top:4px solid #35bf9c}header>div,main{width:min(96%,1450px);margin:auto}h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:1px}h2{font-size:18px}h3{font-size:15px}header p{color:#b9d0da}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#tag{background:#204353;padding:6px 13px;border-radius:6px;color:#d1f5eb;font-weight:600}main{padding-bottom:45px;display:grid;grid-template-columns:336px minmax(0,1fr);gap:16px;align-items:start;margin-top:18px}
+article{min-width:0}section,form{background:#fff;padding:18px;border:1px solid #dce5eb;border-radius:12px;margin-bottom:14px}form{padding:0;overflow:hidden}.block{padding:14px 16px;border-bottom:1px solid #e4eaed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.grid>*{min-width:0}.full{grid-column:1/-1}
+label{display:block;font-size:13px;color:#385361}label:has(input[type=checkbox]){display:flex;gap:5px;align-items:center}
+input,select,button{font:inherit;color:inherit;border:1px solid #c6d5dd;border-radius:6px;max-width:100%;background:white}
+input:not([type=checkbox]),select{width:100%;display:block;height:37px;line-height:35px;padding:0 8px;margin-top:3px}
+input[type=checkbox]{accent-color:#097d68;margin:0 2px;width:16px;height:16px;flex-shrink:0}button,summary,select,input[type=checkbox]{cursor:pointer}button{padding:6px 11px;font-weight:600;color:#12665e;background:#fff}button:hover,button:focus{border-color:#06836b;background:#f0faf6}.primary{background:#087963;color:white;border-color:#087963;flex:1;font-size:16px}.primary:hover,.primary:focus{background:#075947}.primary:disabled{opacity:.5}h3{margin-bottom:8px}.top{display:flex;gap:8px}.note,small{color:#587080;font-size:13px}.note{margin:7px 0}.accent{background:#e7f6f0;color:#106555;padding:9px 12px;border-radius:6px}.warn{background:#fff5e3;border-left:3px solid #dda44e;color:#774d1a;padding:9px 12px;margin-bottom:12px}
+#notice:empty{display:none}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}.cards>div{background:#f1f6f7;padding:12px;border-radius:8px}.cards b{display:block;font-size:clamp(19px,2.15vw,30px);line-height:1.5}.up{color:#087666}.down{color:#af472f}.scroll{max-height:500px;overflow:auto;margin:10px 0}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;font-size:13px}td,th{text-align:right;padding:9px 10px;border-bottom:1px solid #e0e9eb}th{position:sticky;top:0;z-index:2;background:#eaf1f4;font-weight:600}td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:white;z-index:1;font-weight:600}th:first-child{background:#eaf1f4;z-index:3}tr:hover td,tr.mark td{background:#edf8f5}.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}button.on{background:#143c50;color:white;border-color:#143c50}canvas{display:block;width:100%;height:245px;touch-action:pan-y}#cursor{background:#eff5f7;padding:6px 10px;color:#3a5567}details{margin-top:10px}summary{font-weight:600;color:#156458}#search{width:165px}.link{font-size:13px;padding:3px 8px}#log{scroll-margin:10px}dialog{width:min(94%,810px);border:none;border-radius:13px;padding:22px;color:inherit}dialog::backdrop{background:#08243588}dialog p{margin:10px 0}#tradechart{height:230px}#trades tr[data-i]{cursor:pointer}#trades button{border:0;padding:2px 1px;background:none}#trades td:first-child{max-width:145px;white-space:normal}ul{padding-left:20px}.hidden,[hidden]{display:none!important}
+@media(max-width:1030px){main{grid-template-columns:305px minmax(0,1fr)}.cards{grid-template-columns:1fr 1fr}.cards b{font-size:23px}}
+@media(max-width:790px){main{display:flex;flex-direction:column;gap:0}form,article{width:100%}form{overflow:visible}form>.top{position:sticky;bottom:0;background:white;z-index:4;border-radius:0 0 10px 10px}h1{font-size:22px}header{padding:14px 4px}section{padding:13px}.cards b{font-size:21px}#tag{font-size:12px}.cards>div{padding:9px}canvas{height:200px}td,th{padding:8px}label{font-size:14px}input:not([type=checkbox]),select{font-size:15px}}
+
+body{font-size:14px}header{padding:15px 0}header a{color:#92e2d0;text-decoration:none}header strong{font-size:13px;letter-spacing:.08em}header h1{font-size:22px}form h3{display:flex;justify-content:space-between}input,select{width:100%}button{white-space:nowrap}.grid label{min-width:0}.primary{min-height:42px}.top{padding:12px}.block{padding:12px 16px}section{padding:18px 22px}#tabs{margin:0 0 12px}#tabs button{border-radius:6px}#controls{position:sticky;bottom:0;background:#fff;box-shadow:0 -5px 12px #17314a0a}#cursor{font-size:13px;border-radius:5px;margin:7px 0}.series{display:flex;gap:17px;flex-wrap:wrap}.series span:before{content:'';display:inline-block;background:var(--ink);height:3px;width:16px;margin:0 6px 4px 0}.cards{margin:13px 0}.cards b{font-size:clamp(18px,1.9vw,27px)}.cards>div{padding:11px 13px}canvas{height:264px}.cards small{font-size:12px}.banner{padding:7px 12px;background:#fff3d9;color:#77490d;border-radius:6px;margin:10px 0}#err{color:#ab3e27;white-space:pre-wrap;overflow-wrap:anywhere}#err:empty{display:none}#err{padding:8px 14px}#msg{overflow-wrap:anywhere;color:#087963}#ticket{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;margin:12px 0}.line{padding:8px 0;border-bottom:1px solid #e2e8ed}#reportlink{font-size:14px}#paperView h3{margin-top:18px}#balance{margin-top:14px}.label{font-size:12px;font-weight:600;letter-spacing:.08em;color:#8dcdbf}#tabTitle{font-size:17px}.scroll{max-height:430px}.chartTitle{margin-bottom:8px}button:disabled{opacity:.5;cursor:progress}
+@media(max-width:790px){form{display:flex;flex-direction:column}form:not(.expanded) .block{display:none}#controls{order:-1;position:static}#ticket{grid-template-columns:1fr 1fr}.series{font-size:12px;gap:6px}#show{display:block}section{padding:12px}header h1{font-size:19px}#tag{padding:3px 8px}.cards>div{padding:8px}canvas{height:220px}#tabs{gap:4px}#tabs button{padding:5px 8px}main{margin-top:10px}}
+@media(min-width:791px){#show{display:none}}
+
+.planStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin:12px 0;gap:8px}
+.planStats>div{background:#edf6f4;color:#07594e;padding:9px 12px;border-radius:7px}
+.planStats strong{display:block;font-size:19px;letter-spacing:.1px}
+.ticketBtn{padding:3px 10px;background:#e4f7f1;color:#066150;border-color:#abdacd;font-size:13px}
+#paperMsg{color:#07594e;font-weight:600}
+#paperMsg:empty{display:none}
+#onlyReady{width:16px}
+@media(max-width:700px){.planStats{grid-template-columns:1fr 1fr}.planStats strong{font-size:17px}.ticketBtn{padding:5px 8px}}
+
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#reconnect{margin:12px auto;max-width:96%;padding:12px 16px;background:#fff2d7;border-radius:8px;color:#6e4a14}
+#reconnect button{margin-left:8px}
+@media(max-width:790px){
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{padding:14px 8px 12px}header>div,main{width:96%}header .row{gap:8px}header h1{font-size:20px}
+header p{font-size:13px}header .row .row{width:100%;justify-content:space-between}
+#tag{background:transparent;padding:0;font-size:12px}#reportlink{font-size:13px}
+#tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:0 0 6px;scroll-snap-type:x proximity}
+#tabs button{scroll-snap-align:start;flex:none;min-height:42px;font-size:14px}
+#controls{padding-bottom:2px}form.expanded #controls{position:sticky;top:0;z-index:5;order:-1}
+button,.ticketBtn,.link{min-height:42px;touch-action:manipulation}
+input:not([type=checkbox]),select{font-size:16px;min-width:0;line-height:normal;height:43px;max-width:100%;width:100%}
+input[type=date]{appearance:none;-webkit-appearance:none;padding:7px 4px;text-align:center}
+input::-webkit-date-and-time-value{text-align:center;min-height:1.3em}
+#ticket label{min-width:0}
+#ticket button{padding:7px 4px;font-size:14px}
+#ticket{scroll-margin-block:72px}
+#tabTitle{scroll-margin-top:65px}#search{width:100%}
+.scroll{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.scroll table{font-size:13px}
+.cards>div,.planStats>div{min-width:0;overflow-wrap:anywhere}
+.cards b{font-size:clamp(17px,5vw,23px)}.top{gap:5px;padding:9px}
+#controls .top button{padding:5px 8px;font-size:14px}
+#live{padding:5px 9px}canvas{height:200px}
+#table .planList{max-height:none;overflow:visible}
+.planList table,.planList tbody{display:block;width:100%}
+.planList thead{display:none}
+.planList tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;row-gap:7px;border:1px solid #dce5eb;border-radius:10px;margin:9px 0 12px;padding:12px;align-items:center}
+.planList tr td{position:static;text-align:left;font-size:15px;color:#183a50;padding:0;border:0;background:transparent}
+.planList tr td:before{content:attr(data-label);display:block;color:#597281;font-size:12px;font-weight:400}
+.planList tr td:nth-child(1){display:none}
+.planList tr td:nth-child(2){grid-column:1/2;font-weight:bold;font-size:16px;color:#0a7663}
+.planList tr td:nth-child(3){grid-column:2/3;font-weight:600;white-space:normal}
+.planList tr td:nth-child(4){grid-column:3/4;white-space:normal;text-align:right;color:#725216;font-size:13px}
+.planList tr td:nth-child(-n+4):before{display:none}
+.planList tr td button{width:100%;font-size:14px}
 }
-for(const id of ['cash','cap','buy','stop','risk'])$(id).oninput=()=>{
- const [c,m,b,s,r]=['cash','cap','buy','stop','risk'].map(k=>Number($(k).value))
- if(![c,m,b,s,r].every(n=>Number.isFinite(n)&&n>0)||s>=b||m>100||r>100)return $('qty').textContent='請確認金額為正、防守價低於買價，百分比不超過 100。'
- const lots=Math.floor(Math.min(c*m/b,c*r/(b-s))/100000)
- $('qty').textContent=num(lots)+' 張　｜　本金占用 '+num(lots*b*1000)+' 元，價差風險 '+num(lots*(b-s)*1000)+' 元'
-}
-let data
-const tabs={watch:['隔日觀察','code name rank score qty','代號 名稱 排名 綜合 試算張數'],annual:['年度績效','end ret index equity','日期 報酬% 大盤% 淨值'],monthly:['月度績效','end ret index equity','日期 報酬% 大盤% 淨值'],trades:['已平倉交易','code entry exit lots net ret','代號 進場 出場 張數 淨利 報酬%'],positions:['模擬持股','id name lots price pnl','代號 名稱 張數 估值 損益'],history:['模擬委託','id date side lots status','代號 日期 方向 張數 狀態']}
-for(const [k,[name]] of Object.entries(tabs))$('tab').add(new Option(name,k))
-function draw(){
- const k=$('tab').value,rows=data[k]||data.paper[k],table=document.querySelector('table')
- table.replaceChildren()
- const head=table.createTHead().insertRow()
- for(const x of tabs[k][2].split(' ')){const th=document.createElement('th');th.textContent=x;head.append(th)}
- const body=table.createTBody()
- for(const row of (k==='watch'?rows:[...rows].reverse()).slice(0,500)){
- const tr=body.insertRow()
- for(const j of tabs[k][1].split(' ')){
- let v=row[j]
- tr.insertCell().textContent=j==='side'?(v>0?'買進':'賣出'):j==='date'||j==='end'||j==='entry'||j==='exit'?String(v):typeof v==='number'?num(v):String(v??'—').slice(0,80)
- }}
- if(!rows.length)body.insertRow().insertCell().textContent='目前沒有紀錄'
- if(rows.length>500)body.insertRow().insertCell().textContent='僅顯示前 500 筆'
-}
-$('tab').onchange=draw
-function clearView(){
- data=null;$('view').hidden=true;$('stats').replaceChildren();document.querySelector('table').replaceChildren();document.querySelector('canvas').width=1080;$('error').textContent='';$('file').value=''
-}
-$('clear').onclick=clearView
-$('file').onchange=async e=>{
- const f=e.target.files[0];clearView();if(!f)return
- try{
- if(f.size>32000000)throw Error()
- data=JSON.parse(await f.text())
- if(data.format!=='twbox-1'||!data.curve?.length||data.curve.length>30000||!Object.keys(tabs).every(k=>Array.isArray(data[k]||data.paper[k])))throw Error()
- const s=data.summary
- for(const [k,v] of [['截止日期',data.date],['期末淨值',num(s.nav)],['年化報酬',num(s.cagr)+'%'],['最大回撤',num(s.dd)+'%']]){
- const a=document.createElement('div'),b=document.createElement('strong');a.className='stat';a.textContent=k;b.textContent=String(v).slice(0,16);a.append(b);$('stats').append(a)
- }
- const ctx=document.querySelector('canvas').getContext('2d'),all=data.curve.flatMap(x=>[x.nav,x.index])
- if(!all.every(Number.isFinite))throw Error()
- const lo=Math.min(...all),dy=Math.max(...all)-lo||1
- for(const [key,color] of [['index','#4268b4'],['nav','#08755f']]){
- ctx.beginPath();ctx.lineWidth=5;ctx.strokeStyle=color;data.curve.forEach((x,i)=>ctx.lineTo(i*1070/Math.max(1,data.curve.length-1)+5,460-(x[key]-lo)*440/dy));ctx.stroke()
- }
- draw();$('view').hidden=false
- }catch{clearView();$('error').textContent='請選擇手機模擬器下載的完整 JSON 檔（上限 32 MB）。'}
-}
-</script></body></html>
+@media(max-width:355px){.planList tr{padding:9px;column-gap:4px}.planList tr td{font-size:13px}.planList tr td button{padding:5px 3px;font-size:13px}header h1{font-size:18px}}
+
+@media(max-width:790px){#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#tabs button{padding:4px 1px;font-size:clamp(12px,3.5vw,14px)}.planList tr td{white-space:normal;overflow-wrap:anywhere}}
+
+[hidden]{display:none!important}
+#sources{margin:14px auto 0;width:min(96%,1450px);border:1px solid #d4e1e5;border-radius:12px;background:white;padding:12px 16px}
+#stopLoad{margin:6px 0}#sources summary{font-size:13px;color:#3d6071;padding-top:8px}
+#sources strong{font-size:16px;color:#0a6254}
+#sources p,#progress{font-size:13px;color:#506978;line-height:1.65;margin:6px 0}
+#setupData{padding:12px 0;border-block:1px solid #e2ecf0;margin:8px 0}
+#setupData label,#sources details label{margin:10px 0}
+#sources textarea{display:block;resize:vertical;min-height:78px;width:100%;border:1px solid #b7d1d8;padding:8px;font:16px/1.5 system-ui;border-radius:6px}
+#sources button{font-size:14px;min-height:40px}#sources a{color:#076c60}
+#sources input[type=file]{padding:3px 0;line-height:normal;border:0;overflow:hidden}
+#progress{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#warn:not(:empty){padding:7px 9px;color:#82500f;background:#fff4d9;font-size:13px;border-radius:6px}
+#csv{float:right;font-size:13px;margin:0 0 5px 6px}
+main{margin-top:12px;clear:both}button:disabled{opacity:.6}
+#tag{font-size:13px}
+#sources #setupData .row{justify-content:flex-start;gap:10px}
+@media(max-width:790px){#sources{padding:10px 12px}header h1{font-size:20px}header>div.row{gap:5px}#sources strong{font-size:15px}#sources #progress{margin-top:3px}#sources #options{min-height:40px}#csv{min-height:38px;padding:4px 8px}#tabTitle{font-size:15px}.row{gap:6px}#ticket{margin-top:8px}#sources select{padding:0 6px}#sources .row{flex-wrap:wrap}#controls .top button{font-size:13px}}
+
+</style><body>
+<header><div class="row"><div><h1>台股箱型研究室 <span class="label">M7.7.3</span></h1><p>手機獨立版　·　帳本只存此瀏覽器</p></div><div class="row"><button id="live" disabled>最新盤後</button><div id="tag">等待行情</div><a id="reportlink" href="./view.html">檢視舊檔 ↗</a></div></div></header>
+<div id="sources">
+ <div class="row"><strong id="feed">準備交易日曆</strong><button id="options" aria-expanded="false">切換資料</button></div>
+ <div id="progress" role="status">首次開啟會下載免費日線，之後可使用本機快取。</div>
+ <button id="stopLoad" hidden>中止載入</button><div id="warn" role="alert"></div>
+ <div id="setupData" hidden>
+ <label>資料範圍<select id="dataMode"><option value="custom">自選股長期日線 · FinMind</option><option value="all">上市櫃日線 · 公開日檔</option><option value="pack">私人研究包 · 日線與分 K</option></select></label>
+ <div id="custom"><label>自選股票代號（以逗號分隔，最多 40 檔）<textarea id="codesInput" autocorrect="off" spellcheck="false" rows="3"></textarea></label>
+ <p>自 2011 年 12 月起依代號下載可得日線和除權息。查詢會將股票代號傳給 FinMind。預設為跨產業示範清單，未涵蓋全部歷史股票。</p><button id="example">使用預設清單</button></div>
+ <div id="all" hidden><label>初次回測天數（交易日）<select id="span"><option>60</option><option>120</option><option>240</option><option>480</option><option>960</option></select></label>
+ <p>預設回測最近 60 個交易日。按交易日下載上市、上櫃和可得除權息檔，另取 40 日計算前期指標。大量下載建議使用 Wi-Fi。中斷後重試可沿用已存日檔。兩市都齊全才更新，來源可能延遲。</p></div>
+ <div id="pack" hidden><label>選擇私人研究檔（.twbox）<input type="file" id="packFile"></label>
+ <p>只在本機讀取，首次選檔後會嘗試留存在此瀏覽器。含封存日線、原月箱和分 K 成交時點。此模式不自動接續公開日線。大檔案需較多記憶體。</p></div>
+ <div class="row"><button id="loadData" class="primary">載入並執行</button></div>
+ <p>各資料範圍、清單及天數分開記帳。自選股、上市櫃及研究包的結果不能直接互相比對。若清除網站資料或儲存遭回收，手機帳本會遺失，請定期備份。</p>
+ </div>
+ <details><summary>更新、限制及帳本備份</summary>
+ <p>公開行情在開啟頁面或回到前景時檢查，台北時間 16:30、18:30、20:30 之後各檢查一次。手機關閉頁面時不執行。設定變更尚未試算時會暫停自動檢查。可隨時按「最新盤後」重新檢查。</p>
+ <p>公開資料採三月箱、日線次日開盤。除權息依可取得的參考價處理，下市、分割、減資、停復牌與可借券資訊可能不完整。最新股名僅供辨識。歷史統計不保證未來績效。</p>
+ <p><a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind 資料說明</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">上市櫃公開日檔</a></p>
+ <button id="backup">備份模擬帳本</button><label>從本機還原至相同範圍的空白帳戶<input type="file" id="restore" accept=".json"></label><p id="saved"></p>
+ </details>
+</div>
+<main id="app" hidden><form id="form">
+<div class="block"><h3>模擬設定 <button class="link" type="button" id="reset">重設條件</button></h3><div class="grid" id="account"></div></div>
+<div class="block"><h3>市場與選股</h3><div class="grid" id="filters"></div>
+<details><summary>更多條件與股票代號</summary><div class="grid" id="more"></div></details></div>
+<div class="block"><h3>出場與成交</h3><div id="exit" class="grid"></div><details><summary>費率與滑價</summary><div id="costs" class="grid"></div><small>最低手續費 20 元，波段賣出稅 0.3%。</small></details></div>
+<div id="controls"><div id="err" role="alert"></div><div class="top"><button id="show" type="button">調整條件</button><button class="primary" id="go">執行模擬</button><button id="export" type="button">下載結果</button></div></div></form>
+<article><div id="fresh" role="status" hidden class="banner"></div><div id="msg" role="status"></div>
+<section><div class="row"><h2>績效總覽</h2><span id="period" class="note"></span></div><div id="alert"></div><div id="metrics" class="cards"></div>
+<div class="row chartTitle"><h3>資產曲線</h3><div class="series"><span style="--ink:#078064">策略</span><span style="--ink:#466cae">加權指數</span><span style="--ink:#d28a2f">相近曝險</span></div></div>
+<canvas id="plot" role="img" aria-label="每日策略、大盤與前日相同曝險基準的資產淨值"></canvas><div id="cursor"></div><div id="info" class="note"></div></section>
+<section><nav class="tabs" id="tabs"></nav><button id="csv">本頁 CSV</button><div class="row"><h2 id="tabTitle"></h2><input id="search" placeholder="搜尋股票代號" aria-label="搜尋股票代號"></div><div id="table"></div>
+<div id="paperView" hidden><div id="balance"></div><div id="setup" class="row"><label>模擬帳戶本金<input id="paperCash" type="number" min="1" value="1000000"></label><button id="setCash">設定本金</button></div>
+<div id="ticket"><label>委託日<input id="orderDate" type="date"></label><label>股票代號<input id="code" maxlength="4"></label><label>方向<select id="side"><option value="1">買進</option><option value="-1">賣出</option></select></label><label>整張數量<input id="lots" type="number" min="1" value="1"></label><button class="primary" id="send">送出模擬單</button><button id="cancel">撤回末筆待成交單</button></div><div id="paperMsg" role="status"></div>
+<p class="note">獨立的現股練習帳戶，按日期順序記帳，套用基準費率。次日開盤模擬成交，最新日委託等待新資料。手動送單按現金及持股檢核，試算條件不會自動成為限價或停損指令。持股估值截至資料末日。</p><div id="ledger"></div></div>
+</section><p class="note">採當日收盤確認、隔日執行。2026 年已看過，歷史統計不能保證未來績效。資料可能延遲，請以頁首的資料日期為準。</p></article></main><script src="./sim.js"></script></body></html>
 

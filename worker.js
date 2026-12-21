@@ -1,0 +1,668 @@
+'use strict'
+const ok=(v,s)=>{if(!v)throw Error(s||'資料未通過驗證')},numDate=s=>+s.replaceAll('-','')
+const pretty=d=>String(d).replace(/^(....)(..)(..)$/,'$1-$2-$3')
+const notify=text=>postMessage({status:text})
+let store,ledgerKey,ledger,model,busy=false
+function openDB(){
+ return new Promise((resolve,reject)=>{
+ const r=indexedDB.open('twbox-independent-773',1)
+ r.onupgradeneeded=()=>r.result.createObjectStore('cache')
+ r.onerror=()=>reject(Error('無法開啟手機儲存空間，請使用一般瀏覽模式'))
+ r.onsuccess=()=>{store=r.result;resolve()}
+ })
+}
+function cache(k,v,expected){
+ return new Promise((resolve,reject)=>{
+ const write=v!==undefined,tx=store.transaction('cache',write?'readwrite':'readonly'),s=tx.objectStore('cache')
+ const r=s.get(k)
+ r.onsuccess=()=>{
+ if(!write)return
+ if(expected!==undefined&&JSON.stringify(r.result??{capital:1000000,orders:[]})!==expected)return tx.abort()
+ s.put(v,k)
+ }
+ tx.oncomplete=()=>resolve(r.result)
+ tx.onabort=()=>reject(Error('資料未儲存。請確認容量、關閉重複分頁後再重開。'))
+ })
+}
+async function get(url,asJSON=true,optional=false){
+ for(let attempt=0;attempt<2;attempt++){
+ const timer=new AbortController(),id=setTimeout(()=>timer.abort(),20000)
+ try{
+ const res=await fetch(url,{signal:timer.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'})
+ if(optional&&res.status===404)return null
+ if(res.status===429||res.status===402)throw Error('免費來源已限流，請稍後再試')
+ ok(res.ok,'行情服務暫時無法使用 '+res.status)
+ if(!asJSON)return await res.text()
+ const v=await res.json()
+ ok(v.status===200&&Array.isArray(v.data),'行情格式或免費額度異常')
+ return v.data
+ }catch(e){if(attempt||e.message.includes('限流'))throw e;await new Promise(r=>setTimeout(r,800))}
+ finally{clearTimeout(id)}
+ }
+}
+const fin=(ds,id,start)=>get('https://api.finmindtrade.com/api/v4/data?dataset='+ds+(id?'&data_id='+id:'')+(start?'&start_date='+start:''))
+const today=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10)
+const toBar=r=>({d:numDate(r.date),h:Math.round(r.max*100),l:Math.round(r.min*100),c:Math.round(r.close*100)})
+const keyDate=d=>String(+d-19110000)
+const valid=(o,h,l,c,v)=>l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)&&v>0&&[o,h,l,c,v].every(Number.isFinite)
+async function pool(items,n,fn){
+ let i=0,err
+ await Promise.all(Array.from({length:n},async()=>{while(i<items.length&&!err){const j=i++;try{await fn(items[j],j)}catch(e){err=e}}}))
+ if(err)throw err
+}
+async function series(opts,refresh){
+ const tm=new Date(Date.now()+28800000).toISOString().slice(11,16),keyTime=today()+'-'+['16:30','18:30','20:30'].filter(t=>tm>=t).length
+ const stamp=await cache('stamp:'+opts.id),last=await cache('ready:'+opts.id)
+ const online=refresh||(!last||stamp!==keyTime)
+ let market,delay=''
+ if(online)try{
+ notify('正在核對加權指數交易日…')
+ const data=await fin('TaiwanStockPrice','TAIEX','2011-12-19')
+ market=data.filter(r=>r.stock_id==='TAIEX'&&r.date<=today()).map(toBar)
+ ok(market.length>2000&&market.every((x,i)=>x.l>0&&x.l<=x.c&&x.c<=x.h&&(!i||x.d>market[i-1].d)),'指數日期異常')
+ if(last)ok(market.at(-1).d>=last.end,'來源日期落後，保留手機資料')
+ }catch(e){if(!last)throw e;delay='行情暫時無法連線，沿用上次完整資料。'}
+ if(!market||last&&market.at(-1).d===last.end){
+ ok(last,'暫無本機快取')
+ if(market)await cache('stamp:'+opts.id,keyTime)
+ return {...last,delay}
+ }
+ try{
+ let result
+ if(opts.mode==='all')result=await broad(opts,market,last)
+ else result=await chosen(opts,market,last)
+ ok(!last||result.end>=last.end,'資料日期倒退')
+ await cache('ready:'+opts.id,result);await cache('stamp:'+opts.id,keyTime)
+ return result
+ }catch(e){
+ if(!last)throw e
+ return {...last,delay:'更新未完成，沿用先前完整資料。'+e.message}
+ }
+}
+async function chosen(opts,market,last){
+ const codes=opts.codes
+ const end=market.at(-1).d
+ const names=last?.names||{}
+ if(!last)try{
+ for(const r of await fin('TaiwanStockInfo'))if(codes.includes(r.stock_id))names[r.stock_id]=String(r.stock_name).slice(0,25)
+ }catch{}
+ let done=0
+ await pool(codes,3,async code=>{
+ const key='stock:'+code
+ let pack=await cache(key)
+ if(!pack||pack.end<end){
+ const since=pack?pretty(pack.end):'2011-12-19'
+ const bars=await fin('TaiwanStockPrice',code,since),events=await fin('TaiwanStockDividendResult',code,since)
+ const days=pack?.days||{},actions=pack?.actions||{}
+ for(const r of bars){
+ ok(r.stock_id===code,'股號資料不符')
+ const d=numDate(r.date)
+ if(d>end||!valid(r.open,r.max,r.min,r.close,r.Trading_Volume))continue
+ days[d]=[...([r.open,r.max,r.min,r.close].map(x=>Math.round(x*100))),r.Trading_Volume]
+ }
+ for(const r of events)if(r.stock_id===code&&r.before_price>0&&r.after_price>0)actions[numDate(r.date)]=r.after_price/r.before_price
+ ok(Object.keys(days).length>0,'查無股號 '+code+' 的有效日線')
+ pack={days,actions,end}
+ await cache(key,pack)
+ }
+ notify('下載個股日線與除權息　'+(++done)+' / '+codes.length)
+ })
+ return {idx:market,end,names,first:market[0].d}
+}
+const archive='https://raw.githubusercontent.com/joy40217/TWSE-daily/main/data/'
+async function oneDay(d){
+ const key='all:'+d,prev=await cache(key)
+ if(prev)return prev
+ const date=pretty(d),path=folder=>archive+folder+'/'+date.slice(0,4)+'/'+date+'.csv'
+ const [a,b]=await Promise.all(['stock_day_all','tpex_stock_day_all'].map(k=>get(path(k),false,true)))
+ if(!a||!b)return null
+ const rows=[],seen=new Set()
+ for(const csv of [a,b]){
+ ok(csv.trim().startsWith('Date,Code,Name,TradeVolume,TradeValue,OpeningPrice,HighestPrice,LowestPrice,ClosingPrice'),'公開日檔欄位異動')
+ let count=0
+ for(const line of csv.split('\n').slice(1)){
+ if(!line.trim())continue
+ const x=line.split(',');ok(x[0]===keyDate(d),'日期不一致')
+ const code=x[1]
+ if(!/^[1-9]\d{3}$/.test(code)||code.startsWith('91'))continue
+ const vals=x.slice(5,9).map(y=>Math.round(Number(y)*100)),vol=+x[3]
+ if(!valid(...vals,vol))continue
+ ok(!seen.has(code),'市場代號重複');seen.add(code);rows.push([code,x[2].slice(0,28),...vals,vol]);count++
+ }
+ ok(count>450,'市場資料不完整')
+ }
+ const act={}
+ for(const csv of await Promise.all(['ex_rights','tpex_ex_rights'].map(k=>get(path(k),false,true)))){
+ if(!csv)continue
+ ok(csv.includes('除權息參考價'),'除權息欄位異動')
+ for(const line of csv.split('\n').slice(1)){
+ const x=line.replace(/"([0-9.,]+)"/g,(_,s)=>s.replaceAll(',','')).split(',')
+ if(!seen.has(x[1])||!x[0].startsWith(keyDate(d).slice(0,3)))continue
+ const ratio=Number(x[4])/Number(x[3]);if(ratio>0&&Number.isFinite(ratio))act[x[1]]=ratio
+ }
+ }
+ const result={rows,act}
+ await cache(key,result)
+ return result
+}
+async function broad(opts,market,last){
+ let i=market.length-1
+ while(i>=market.length-6&&!await oneDay(market[i].d))i--
+ ok(i>=market.length-6,'近六日沒有完整上市上櫃日檔，請切換自選股')
+ const end=market[i].d,base=last?market.findIndex(x=>x.d===last.first):Math.max(0,i-opts.span-39)
+ ok(base>=0)
+ const window=market.slice(base,i+1)
+ let n=0
+ await pool(window,3,async x=>{
+ ok(await oneDay(x.d),'兩個市場未齊 '+pretty(x.d)+'，未跨日補價')
+ notify('同步上市櫃與除權息　'+(++n)+' / '+window.length+' 日')
+ })
+ return {idx:market.slice(0,i+1),first:window[0].d,end,lag:end!==market.at(-1).d}
+}
+function reader(file){
+ let pos=8
+ return async function block(){
+ const size=new DataView(await file.slice(pos,pos+4).arrayBuffer()).getUint32(0,true)
+ pos+=4;ok(size&&pos+size<=file.size,'研究檔損壞')
+ const b=file.slice(pos,pos+size);pos+=size
+ return new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ }
+}
+async function localPack(file){
+ ok(file&&file.size<130000000&&(await file.slice(0,8).text())==='TWBOX773','請選用完整的 .twbox 研究檔')
+ const block=reader(file),meta=JSON.parse(new TextDecoder().decode(await block()))
+ ok(meta.version===1&&meta.B===3669&&meta.idx.length<=6000,'資料版本不符')
+ return {...meta,block,first:meta.idx[0].d,end:meta.idx.at(-1).d}
+}
+
+
+async function build(opts,source){
+ const frozen=opts.mode==='pack',broadMode=opts.mode==='all'
+ const {idx,first,end}=source,start=idx.findIndex(x=>x.d===first),N=idx.length-start
+ ok(start>=0&&N>=22,'交易日不足')
+ const D=idx.slice(start).map(b=>b.d),I=idx.slice(start).map(b=>b.c/100),R=source.R||[],ix=new Map(D.map((d,i)=>[d,i]))
+ const M={actions:source.actions||{},labels:source.labels||{}},db=new Map(),day=D.map(()=>[]),retire=new Set(source.retire||[])
+ const ord=D.map(d=>Date.UTC(Math.trunc(d/10000),Math.trunc(d/100)%100-1,d%100)/86400000)
+ const regime=[],months=[]
+ let month
+ for(let i=0;i<idx.length;i++){
+ const {d,h,l,c}=idx[i],ym=Math.floor(d/100)
+ if(month?.ym!==ym){if(month)months.push(month);month={ym,h,l}}
+ month.h=Math.max(month.h,h);month.l=Math.min(month.l,l)
+ if(i<start)continue
+ const recent=months.slice(-3),hi=Math.max(...recent.map(r=>r.h)),lo=Math.min(...recent.map(r=>r.l))
+ regime.push(months.length<4?0:c>hi?1:c<lo?-1:hi/lo<=1.10?2:0)
+ }
+ const pct=(x,y)=>100*(x/y-1),clamp=x=>Math.min(100,Math.max(0,x))
+ function pivot(a,t,k,sg){
+ if(!(a[t-k*2]>0))return false
+ for(let j=1;j<=k;j++)for(const i of [t-k-j,t-k+j])if(!(a[i]>0&&sg*(a[t-k]-a[i])>1e-7))return false
+ return true
+}
+
+ function blank(){return Array.from({length:5},()=>new Float64Array(N))}
+ function add(id,[o,h,l,c,v]){
+ const f=new Float64Array(N).fill(1),atr=new Float64Array(N)
+ for(const [t,r] of M.actions[id]||[]){ok(r>0);if(t<N)f[t]*=r}
+ db.set(id,{o,h,l,c,f,atr})
+ let top=0,low=0,ti,li,vol=0,run=0,last=-1,sum=0,tr=0
+ for(let t=0;t<N;t++){
+ if(t)f[t]*=f[t-1]
+ for(let a of [o,h,l,c])a[t]/=100*f[t]
+ if(!(c[t]>0&&v[t]>0)){top=low=vol=run=sum=tr=0;continue}
+ ok(l[t]>0&&l[t]<=Math.min(c[t],o[t])&&h[t]>=Math.max(c[t],o[t]))
+ run++
+ const range=i=>Math.max(h[i],c[i-1]||h[i])-Math.min(l[i],c[i-1]||l[i])
+ tr+=range(t)-(run>14?range(t-14):0);atr[t]=tr/Math.min(run,14)
+ sum+=c[t]-(run>20?c[t-20]:0)
+ if(run>=5){
+ if(pivot(h,t,2,1)){top=h[t-2];ti=t-2}
+ if(pivot(l,t,2,-1)){low=l[t-2];li=t-2}
+ }
+ if(run>=21&&vol>=1e7&&top>low&&low>0&&c[t-1]>=low&&c[t-1]<=top){
+ const s=c[t]>top+1e-7?1:c[t]<low-1e-7?-1:0
+ if(s){
+ const rs=pct(c[t],c[t-20])-pct(I[t],I[t-20]),vr=20*v[t]/vol,width=pct(top,low),distance=s*pct(c[t],s>0?top:low)
+ const av=100*atr[t]/c[t],profit=clamp(40+1.5*s*rs+10*Math.min(vr,3)+10*(s*(c[t]-sum/20)>0)),risk=clamp(6*av+width+2*distance+4*Math.max(0,vr-2))
+ day[t].push({id,t,s,top,low,age:t-(s>0?ti:li),run,amt:c[t]*f[t]*v[t],rs,vr,width,distance,av,profit,risk,score:.6*profit+.4*(100-risk)})
+ }
+ }
+ vol+=v[t]-(run>20?v[t-20]:0)
+ }
+ 
+ }
+ const intraday=new Map()
+ if(frozen){
+ const {B,extra,block}=source
+ for(const ids of source.blocks){
+ const raw=new Int32Array(await block())
+ ok(raw.length===B*ids.length*5)
+ for(const [j,code] of ids.entries()){
+ const id=String(code);ok(/^\d{4}$/.test(id)&&!db.has(id))
+ const arrays=blank()
+ for(let k=0;k<5;k++){
+ let value=0
+ for(let t=0;t<B;t++)arrays[k][t]=(value+=raw[(j*5+k)*B+t])
+ for(let t=B;t<N;t++)arrays[k][t]=(k===4?extra[t-B][id]?.vol:extra[t-B][id]?.q[k])||0
+ }
+ add(id,arrays)
+ }
+ notify('重建研究訊號　'+db.size+' 檔')
+ }
+ ok(db.size===2175&&day.slice(0,B-1).reduce((n,x)=>n+x.filter(y=>y.s>0).length,0)===110371,'歷史訊號校驗不符')
+ let total=0
+ for(const id of source.minutes){
+ const raw=new Int32Array(await block()),v=new Int32Array(3*(B-ix.get(20230522)))
+ for(let j=0;j<raw.length;j+=4){
+ const loc=(raw[j]-ix.get(20230522))*3
+ ok(loc>=0&&loc<v.length,'分 K 日期有誤')
+ v[loc]=raw[j+1];v[loc+1]=raw[j+2];v[loc+2]=raw[j+3];total++
+ }
+ intraday.set(+id,v)
+ }
+ ok(total===1622095,'分 K 筆數有誤')
+ }else if(broadMode){
+ const entries=new Map()
+ for(let t=0;t<N;t++){
+ const {rows,act}=await cache('all:'+D[t])
+ for(const row of rows){
+ const [id,name]=row
+ if(!entries.has(id)){entries.set(id,blank());M.labels[id]=[]}
+ const arrays=entries.get(id)
+ for(let k=0;k<5;k++)arrays[k][t]=row[2+k]
+ if(M.labels[id].at(-1)?.[1]!==name)M.labels[id].push([t,name])
+ if(act[id])(M.actions[id]??=[]).push([t,act[id]])
+ }
+ }
+ for(const [id,a] of entries){add(id,a);entries.delete(id)}
+ }else{
+ for(const id of opts.codes){
+ const {days,actions}=await cache('stock:'+id),a=blank()
+ M.labels[id]=[[0,source.names[id]||id]]
+ for(let t=0;t<N;t++){
+ const row=days[D[t]]
+ if(row)for(let k=0;k<5;k++)a[k][t]=row[k]
+ if(actions[D[t]])(M.actions[id]??=[]).push([t,actions[D[t]]])
+ }
+ add(id,a)
+ }
+ }
+ const minute=()=>({get(key){
+ const v=intraday.get(Math.floor(key/10000)),k=(key%10000-ix.get(20230522))*3
+ return v?[v[k]/1e4,v[k+1]/1e4,v[k+2]/1e4]:undefined
+ }})
+ const defaults={capital:1000000,slots:5,lots:1,size:'auto',exit:'P2',mode:'long',state:9,old:false,rank:'amt',top:5,fee:.001425*.6125,slip:.0005,borrow:.03,short:false,minVR:0,minRS:-999,maxWidth:10000,minScore:0,maxRisk:100,minBreak:0,stop:0,take:0,from:20111219,to:20261218,timing:0,stale:60,conversion:true,codes:''}
+const exits=['SWING',...[1,2,3,4,5].map(x=>'P'+x),...[2,3,5,8,10].map(x=>'B'+x),'ATR2','ATR3','ATR4','WEEK',...[3,5,10,20,30,60,120,240].map(x=>'D'+x),'TRAIL','DYNAMIC','HALF']
+const state=(t,c)=>c.old?+R[t]:regime[t]
+function picks(t,c){
+ const r=state(t,c),codes=c.codes?String(c.codes).split(/[ ,，]+/):null
+ if(c.state!=9&&r!=c.state)return []
+ return day[t].filter(x=>{
+ const s=x.s
+ if(codes&&!codes.includes(x.id))return false
+ if(s<0&&!c.short)return false
+ if(!({long:s>0,short:s<0,both:true,bull:r===1&&s>0,bear:r===-1&&s<0,flat:r!==2,switch:r===s||(r===0&&s>0),avoid:r!==2&&s>0})[c.mode])return false
+ return x.vr>=c.minVR&&s*x.rs>=c.minRS&&x.width<=c.maxWidth&&x.score>=c.minScore&&x.risk<=c.maxRisk&&x.distance>=c.minBreak
+ }).sort((x,y)=>(c.rank==='risk'?x.risk-y.risk:y[c.rank]-x[c.rank])||y.amt-x.amt||+x.id-+y.id)
+}
+function charge(v,s,c,eligible=false){
+ return Math.max(20,v*c.fee)+v*(c.slip+(s<0?(eligible?.0015:.003):0))
+}
+// The backtest and the paper ticket share the same close-only sizing rule.
+function sizeOrder(r,c,nav,cap,cash){
+ const a=db.get(r.id),t=r.t,u=a.c[t]*a.f[t]*1000
+ const ceiling=Math.min(cash,cap)
+ const reserve=n=>n*u+charge(n*u,r.s,c)+(r.s<0?n*u*.0008:0)
+ const perLot=u*(Math.abs(1-(r.s>0?r.low:r.top)/a.c[t])+.01+2*(c.fee+c.slip)+.003)+40
+ const riskLimit=c.size.startsWith('risk')?nav*(+c.size.slice(4))/100:null
+ let qty=c.size==='fixed'?c.lots:Math.floor(ceiling/u)
+ if(riskLimit!==null)qty=Math.min(qty,Math.floor(riskLimit/perLot))
+ if(c.size!=='fixed'&&reserve(qty)>ceiling)qty--
+ const need=reserve(c.size==='fixed'?c.lots:1)
+ const reason=need>cap?'單檔額度不足':need>cash?'可用現金不足':riskLimit!==null&&perLot>riskLimit?'超過風險預算':'無足額張數'
+ if(qty<1||reserve(qty)>ceiling)return {qty:0,amount:0,perLot,riskLimit,reason}
+ return {qty,amount:reserve(qty),perLot,riskLimit,reason:''}
+}
+
+function weekly(a,t,s){
+ const wk=i=>Math.floor((ord[i]+3)/7)
+ if(!t||wk(t-1)===wk(t))return
+ let w=[],k
+ for(let i=t-1;i>=0&&w.length<=5;i--){
+ if(k!==wk(i)){k=wk(i);w.push(s>0?Infinity:0)}
+ if(!a.c[i])return
+ w[w.length-1]=s>0?Math.min(w.at(-1),a.l[i]):Math.max(w.at(-1),a.h[i])
+ }
+ if(w.length>=5&&pivot(w,4,2,-s))return w[2]
+}
+function defend(p,t,c){
+ const {a,s}=p,y=a.c[t],z=c.exit,k=+z.slice(1),gain=s*pct(y,p.entry)
+ const better=(u,v)=>s>0?Math.max(u,v):Math.min(u,v)
+ const prev=p.last
+ p.peak=better(p.peak,y)
+ if(z==='SWING'||z==='HALF'){
+ if(s*(y-p.line)<-1e-7)p.reason=z
+ // Accumulate lowest retracement low (or highest rebound high).
+ if(s*(y-prev)<0)p.pull=s>0?Math.min(p.pull??Infinity,a.l[t]):Math.max(p.pull??0,a.h[t])
+ if(s*(y-prev)>0){if(p.pull!=null)p.line=better(p.line,p.pull);p.pull=null}
+ if(z==='HALF'&&!p.done&&gain>=15&&p.qty>=2)p.partial=true
+ }else if(z.startsWith('D')&&z!=='DYNAMIC'){if(t-p.e+1>=k)p.reason=z}
+ else{
+ const arr=s>0?a.l:a.h
+ if(z[0]==='P'&&pivot(arr,t,k,-s))p.line=arr[t-k]
+ if(z==='WEEK')p.line=weekly(a,t,s)??p.line
+ if(z[0]==='B')p.line=p.peak*(1-s*k/100)
+ if(z.startsWith('ATR'))p.line=better(p.line,p.peak-s*(+z.slice(3))*a.atr[t])
+ if(z==='TRAIL'&&s*pct(p.peak,p.entry)>=10)p.line=better(p.line,p.peak*(1-s*.05))
+ if(z==='DYNAMIC'){
+ if(pivot(arr,t,2,-s))p.line=better(p.line,arr[t-2])
+ p.line=better(p.line,p.peak-s*(s*pct(p.peak,p.entry)>=15?2:4)*a.atr[t])
+ }
+ if(s*(y-p.line)<-1e-7)p.reason=z
+ }
+ if(c.stop&&gain<=-c.stop)p.reason='STOP'
+ if(c.take&&gain>=c.take)p.reason='TAKE'
+ p.last=y;p.seen=t
+}
+function simulate(options={},detail=false){
+ const c={...defaults,...options},C=c.capital,A=D.findIndex(d=>d>=c.from),Z=D.findLastIndex(d=>d<=c.to)
+ ok(A>=0&&Z>A&&C>0&&c.slots>0&&exits.includes(c.exit),'日期或參數無效')
+ const minutes=c.timing?minute():null,annual=[],monthly=[],curve=[],trades=[],live=[],closed=[],legs=[]
+ let cash=C,peak=C,nav=C,dd=0,highAt=D[A],trough=0,ddFrom=0,mix=C,mh=C,md=0,ih=I[A],idd=0,used=0,exposure=0,skip=0,delayed=0,write=0,turn=0,fees=0,borrow=0,streak=0,maxStreak=0,partial=0,weeklyChanges=0,minCash=C,maxLive=0
+ let year=C,month=C,ys=A,ms=A
+ const block=(px,ref,s,t)=>!(px>0)||s*(px/ref-1)>=(D[t]<20150601?.065:.095)-1e-8
+ function value(p,px,t,n){
+ let v=px*p.unit*n,original=p.entry*p.unit*n
+ const interest=p.s<0?original*(ord[t]-ord[p.e])/365*c.borrow:0
+ const fee=charge(v,-p.s,c)
+ return {net:p.s>0?v-fee:2*original-v-fee-interest,fee,interest,v}
+ }
+ function close(p,t,px,n,reason){
+ const v=value(p,px,t,n),lost=reason==='WRITE'
+ if(reason==='CONVERT'){
+ const shares=p.unit*n/p.a.f[t],a=db.get('2883')
+ const common=shares*.8*a.o[t]*a.f[t],pref=shares*.73*9.39
+ v.fee=charge(common,-1,c)+charge(pref,-1,c)
+ v.net=shares*11.5+common+pref-v.fee
+ px=(11.5+.80*a.o[t]*a.f[t]+.73*9.39)/p.a.f[t]
+ }
+ const net=lost?0:v.net
+ cash+=net;p.paid+=net;p.qty-=n;fees+=lost?0:v.fee;borrow+=lost?0:v.interest
+ p.fees+=lost?0:v.fee+v.interest
+ if(detail)legs.push({id:p.id,date:D[t],reason,lots:n,amount:net,fee:lost?0:v.fee,borrow:lost?0:v.interest})
+ if(p.qty===0){
+ const profit=p.paid-p.cost
+ closed.push(profit);streak=profit<0?streak+1:0;maxStreak=Math.max(maxStreak,streak)
+ if(detail)trades.push({code:p.id,side:p.s,signal:D[p.e-1],entry:D[p.e],exit:D[t],lots:p.initial,entryPrice:p.entry*p.a.f[p.e],exitPrice:lost?null:px*p.a.f[t],cost:p.cost,returned:p.paid,fees:p.fees,net:profit,ret:100*profit/p.cost,hold:t-p.e,reason,partial:+p.done})
+ }
+ }
+ for(let t=A+1;t<=Z;t++){
+ mix*=1+exposure*(I[t]/I[t-1]-1)
+ mh=Math.max(mh,mix);md=Math.max(md,1-mix/mh);ih=Math.max(ih,I[t]);idd=Math.max(idd,1-I[t]/ih)
+ let cap=(c.size==='equal'?Math.min(nav,C):nav)/c.slots
+ // Signals and share requests are frozen at yesterday's close. Sale proceeds stay locked until tomorrow.
+ const orders=[]
+ let reserved=0
+ if(live.length<c.slots&&cash>0&&cap>0){
+ for(const r of picks(t-1,c)){
+ if(live.length+orders.length>=c.slots||orders.length>=c.top)break
+ if(live.some(p=>p.id===r.id))continue
+ const a=db.get(r.id),{qty,amount}=sizeOrder(r,c,nav,cap,cash-reserved)
+ if(!qty)continue
+ reserved+=amount;orders.push({r,a,qty})
+ }
+ }
+ for(const {r,a,qty} of orders){
+ const {id,s}=r,minuteRow=minutes?.get(+id*10000+t)
+ const px=c.timing?(minuteRow?.[c.timing===15?1:0]||0)/a.f[t]:a.o[t]
+ if(c.timing===1&&(!minuteRow?.[2]||s*(minuteRow[2]/a.f[t]-a.c[t-1])<=0)){skip++;continue}
+ const unit=a.f[t]*1000,v=px*unit*qty,fee=charge(v,s,c)+(s<0?v*.0008:0),cost=v+fee
+ if((c.size.startsWith('risk')&&s*(px/a.c[t-1]-1)>.01)||block(px,a.c[t-1],s,t)||cost>Math.min(cap,cash)||retire.has(id+'_'+D[t])){skip++;continue}
+ cash-=cost;turn++;fees+=fee
+ live.push({a,id,s,qty,initial:qty,entry:px,unit,e:t,last:px,seen:t,peak:px,line:s>0?r.low:r.top,cost,fees:fee,paid:0,done:false})
+ }
+ maxLive=Math.max(maxLive,live.length);ok(live.length<=c.slots)
+ let invested=0,gross=0
+ for(let i=live.length-1;i>=0;i--){
+ const p=live[i],{a,s}=p
+ if(t>p.e&&(retire.has(p.id+'_'+D[t])||(!a.c[t]&&t-p.seen>=c.stale))){
+ if(c.conversion&&p.id==='2823'&&D[t]===20211230&&p.s>0)close(p,t,0,p.qty,'CONVERT');else{close(p,t,0,p.qty,'WRITE');write++}
+ }else if(t>p.e&&(p.reason||p.partial)){
+ let px=minutes?(minutes.get(+p.id*10000+t)?.[c.timing===15?1:0]||0)/a.f[t]:a.o[t]
+ if(block(px,p.last,-s,t))delayed++
+ else if(p.reason)close(p,t,px,p.qty,p.reason)
+ else{close(p,t,px,Math.floor(p.qty/2),'HALF15');partial++;p.done=true;p.partial=false}
+ }
+ if(!p.qty){live.splice(i,1);continue}
+ if(a.c[t]>0){
+ let line=p.line;defend(p,t,c);if((['flat','avoid','switch'].includes(c.mode)&&state(t,c)===2)||(c.mode==='switch'&&p.s!==(state(t,c)===-1?-1:1)))p.reason='REGIME';if(c.exit==='WEEK'&&line!==p.line)weeklyChanges++
+ }
+ invested+=value(p,p.last,t,p.qty).net
+ gross+=p.last*p.unit*p.qty
+ }
+ nav=cash+invested;minCash=Math.min(minCash,cash)
+ if(!c.short)ok(cash>=-1e-6)
+ if(nav>peak){peak=nav;highAt=D[t]}
+ if(1-nav/peak>dd){dd=1-nav/peak;trough=D[t];ddFrom=highAt}
+ exposure=nav>0?Math.min(1,gross/nav):0;used+=exposure
+ if(detail)curve.push({date:D[t],nav,cash,drawdown:100*(1-nav/peak),index:C*I[t]/I[A],mix,exposure:exposure*100,count:live.length})
+ for(const [k,rows] of [[100,monthly],[10000,annual]])if(t===Z||Math.floor(D[t]/k)!==Math.floor(D[t+1]/k)){
+ const y=k===10000
+ rows.push({end:D[t],ret:pct(nav,y?year:month),equity:nav,index:pct(I[t],I[y?ys:ms])})
+ if(y){year=nav;ys=t}else{month=nav;ms=t}
+ }
+ }
+ const n=closed.length,wins=closed.filter(x=>x>0).sort((a,b)=>b-a),sum=a=>a.reduce((s,x)=>s+x,0),profit=sum(wins),loss=profit-sum(closed)
+ const yrs=annual.filter(x=>Math.floor(x.end/10000)>Math.floor(D[A]/10000)||D[A]%10000<=110)
+ const cy=(ord[Z]-ord[A])/365.2425,ann=x=>x>0?100*((x/C)**(1/cy)-1):-100
+ const summary={start:D[A],end:D[Z],nav,ret:pct(nav,C),cagr:ann(nav),dd:100*dd,ddFrom,trough,n,win:n?100*wins.length/n:null,pf:loss>0?profit/loss:null,pos:yrs.length?100*yrs.filter(x=>x.ret>0).length/yrs.length:null,maxStreak,used:100*used/(Z-A),index:pct(I[Z],I[A]),indexCagr:ann(C*I[Z]/I[A]),indexDD:100*idd,mix:pct(mix,C),mixCagr:ann(mix),mixDD:100*md,top1:profit?100*wins[0]/profit:null,top5:profit?100*sum(wins.slice(0,5))/profit:null,without1:ann(nav-(wins[0]||0)),without5:ann(nav-sum(wins.slice(0,5))),fees,borrow,turn,open:live.length,stale:live.filter(p=>p.seen<Z).length,skip,delayed,write,partial,weeklyChanges,minCash,maxLive}
+ summary.pass=+(summary.cagr>=15&&summary.dd<=15&&summary.pf>=1.5&&summary.pos>=80&&summary.win>=60)
+ ok(turn===n+live.length&&Number.isFinite(nav))
+ const open=live.map(p=>({code:p.id,side:p.s,entry:D[p.e],lots:p.qty,price:p.last*p.a.f[p.seen],seen:D[p.seen],line:p.line*p.a.f[Z],pnl:value(p,p.last,Z,p.qty).net+p.paid-p.cost,pending:p.reason||''}))
+ if(detail)ok(Math.abs(sum(open.map(x=>x.pnl))+sum(closed)+C-nav)<.01)
+ return {summary,annual,monthly,curve,trades,legs,open}
+}
+
+ function pendingCost(id,lots,t=D.length-1){
+ const a=db.get(id)
+ const gross=a.c[t]*a.f[t]*1000*lots*1.10
+ return gross+charge(gross,1,defaults)
+}
+// A manual holding has no automatic exits. Show the most recent confirmed low
+// inside the uninterrupted price history and never fill a trade from this signal.
+function positionInfo(p,sellPending){
+ const a=db.get(p.id),t=ix.get(p.mark)
+ const name=M.labels[p.id]?.findLast(z=>z[0]<=t)?.[1]
+ let line=null,confirmed=null,lowDate=null
+ for(let k=t;k>=4&&a.c[k];k--){
+ if(pivot(a.l,k,2,-1)){
+ line=a.l[k-2]*a.f[t];confirmed=D[k];lowDate=D[k-2];break
+ }
+ }
+ const stale=t<D.length-1
+ const signal=sellPending?'待賣出':stale?'報價中斷':!line?'等待轉折':p.price<line-1e-7?'收盤跌破':'尚未跌破'
+ return {name,line,lowDate,confirmed,signal}
+}
+function plan(t,c,ledger){
+ ok(t===D.length-1,'模擬帳戶只適用最新交易日')
+ const account={...c,fee:defaults.fee,slip:defaults.slip,short:false}
+ const holdings=new Set(ledger.positions.map(p=>p.id))
+ const pending=ledger.history.filter(h=>h.status==='待次日開盤')
+ const waiting=new Set(pending.map(h=>h.id))
+ const queued=pending.filter(h=>h.side>0)
+ const cap=(c.size==='equal'?Math.min(ledger.capital,ledger.nav):ledger.nav)/c.slots
+ const available=ledger.cash-ledger.reserve
+ let rest=available,slots=Math.max(0,c.slots-holdings.size-queued.filter(x=>!holdings.has(x.id)).length)
+ let remaining=Math.max(0,c.top-queued.length),n=0
+ const rows=[]
+ for(const r of picks(t,c)){
+ const a=db.get(r.id),u=a.c[t]*a.f[t]*1000
+ const calc=sizeOrder(r,account,ledger.nav,cap,rest)
+ const {riskLimit,perLot}=calc
+ const reason=r.s<0?'現股帳戶不放空':waiting.has(r.id)?'已有待成交單':holdings.has(r.id)?'已持有':!slots?'已達持股上限':!remaining?'已達每日上限':calc.reason
+ let qty=reason?0:calc.qty
+ if(qty&&pendingCost(r.id,qty,t)>rest){
+ if(c.size==='fixed')qty=0
+ else{
+ let lo=0,hi=qty
+ while(lo<hi){
+ const mid=lo+Math.ceil((hi-lo)/2)
+ if(pendingCost(r.id,mid,t)<=rest)lo=mid
+ else hi=mid-1
+ }
+ qty=lo
+ }
+ }
+ let reserve=0,amount=0
+ if(qty){
+ reserve=pendingCost(r.id,qty,t);amount=qty*u+charge(qty*u,1,account)
+ rest-=reserve;remaining--;slots--;n++
+ }
+ const status=reason||(qty?'可填單':'預留款不足')
+ rows.push({code:r.id,qty,amount,reserve,riskEstimate:r.s===1?perLot*qty:null,riskLimit,planStatus:status})
+ }
+ ok(rest>=-1e-6&&n<=c.slots&&n<=c.top)
+ return {date:D[t],available,cap,count:n,total:available-rest,rest,rows}
+}
+
+ const valid=n=>Number.isSafeInteger(n)&&n>0
+function paper(request={},persist=true){
+ const a=JSON.parse(JSON.stringify(ledger))
+ if(request.action==='start'){ok(!a.orders.length&&valid(request.capital),'已有委託或本金無效');a.capital=request.capital}
+ if(request.action==='order'){
+ const {id,lots,side,date}=request
+ ok(db.has(id)&&valid(lots)&&[1,-1].includes(side)&&ix.has(date),'代號、日期或張數錯誤')
+ ok(date>=(a.orders.at(-1)?.date||0),'不能插入早於前筆的委託')
+ ok(!a.orders.some(x=>x.id===id&&x.date===date),'同一股票每日限一筆')
+ a.orders.push({id,lots,side,date})
+ }
+ if(request.action==='cancel'){ok(a.orders.at(-1)?.date===D.at(-1),'僅能撤回最後一筆待成交單');a.orders.pop()}
+ let realized=0,cash=a.capital,positions=[],history=[],last=-1,available=0,reserve=0
+ for(const x of a.orders){
+ const {date,id,lots,side}=x,t=ix.get(date),e=t+1,b=db.get(id)
+ if(last!==t){last=t;available=cash}
+ const pos=positions.find(p=>p.id===id)
+ const row={...x,fill:'',price:null,amount:null,realized:null,reserve:0,status:'待次日開盤'}
+ history.push(row)
+ if(side<0&&(!pos||pos.lots<lots)){row.status='持股不足';continue}
+ if(!b.c[t]){row.status='委託日缺價';continue}
+ if(e===D.length){
+ if(side>0){const v=pendingCost(id,lots,t);if(v>available){row.status='預留款不足';continue}available-=v;reserve+=v;row.reserve=v}
+ continue
+ }
+ const px=b.o[e],v=px*b.f[e]*lots*1000
+ if(!px||side*(px/b.c[t]-1)>=(D[e]<20150601?.065:.095)-1e-8||retire.has(id+'_'+D[e])){row.status='無法成交';continue}
+ if(side===1){
+ const cost=v+charge(v,1,defaults)
+ if(cost>available){row.status='現金不足';continue}
+ cash-=cost;available-=cost;row.amount=-cost
+ if(pos){pos.cost+=cost;pos.units+=1000*lots*b.f[e];pos.lots+=lots}
+ else positions.push({id,lots,cost,units:1000*lots*b.f[e],entry:D[e]})
+ }else{
+ const value=px*pos.units*lots/pos.lots
+ row.amount=value-charge(value,-1,defaults);cash+=row.amount
+ row.realized=row.amount-pos.cost*lots/pos.lots;realized+=row.realized
+ pos.units*=1-lots/pos.lots;pos.cost*=1-lots/pos.lots;pos.lots-=lots
+ positions=positions.filter(p=>p.lots)
+ }
+ row.fill=D[e];row.status='模擬成交';row.price=px*b.f[e]
+ }
+ if(request.action==='order')ok(['待次日開盤','模擬成交'].includes(history.at(-1).status),history.at(-1).status)
+ let nav=cash
+ for(let p of positions){
+ const b=db.get(p.id),t=b.c.findLastIndex(y=>y>0),v=b.c[t]*p.units
+ p.mark=D[t];p.price=b.c[t]*b.f[t];p.value=v-charge(v,-1,defaults);nav+=p.value;p.pnl=p.value-p.cost
+ Object.assign(p,positionInfo(p,history.some(x=>x.id===p.id&&x.side<0&&x.status==='待次日開盤')))
+ }
+ const floating=positions.reduce((u,p)=>u+p.pnl,0)
+ ok(cash>=reserve-1e-6&&Math.abs(nav-a.capital-realized-floating)<.01,'帳戶損益未對平')
+ if(persist&&request.action)ledger=a
+ return {capital:a.capital,nav,cash,reserve,available:cash-reserve,realized,floating,positions,history}
+}
+
+ const c0={...defaults,exit:'P2',size:'risk0.5',mode:'long',rank:'score',slots:5,top:3,minVR:1.5,minRS:0,from:frozen?20181228:broadMode?D[39]:20181228,to:end,conversion:frozen}
+ const info={mobile:true,exits,init:{...c0,to:frozen?20261218:end},latest:end,first:D[0],count:db.size,mode:opts.mode,delay:source.delay||'',lag:source.lag}
+ const watch=(t,c)=>picks(t,c).map((x,i)=>{
+ const b=db.get(x.id),f=b.f[t]
+ return {rank:i+1,code:x.id,name:M.labels[x.id]?.findLast(z=>z[0]<=t)?.[1],side:x.s,close:b.c[t]*f,upper:x.top*f,lower:x.low*f,vr:x.vr,rs:x.rs,profit:x.profit,risk:x.risk,score:x.score}
+})
+
+ function run(opts){
+ let c={...c0};ok(frozen||!opts.old&&!opts.timing,'此模式僅提供三月箱及日線')
+ for(const [k,v] of Object.entries(opts)){
+ if(!Object.hasOwn(defaults,k))continue
+ ok(typeof v===typeof defaults[k]&&(typeof v!=='number'||Number.isFinite(v)),'參數格式錯誤')
+ c[k]=v
+ }
+ ok(['profit','risk','score','amt'].includes(c.rank)&&c.capital>0&&c.slots>0&&c.slots<=100&&c.top>0&&c.lots>0&&[c.slots,c.top,c.lots].every(Number.isInteger)&&c.slip>=0&&c.fee>=0,'資金或排序參數錯誤')
+ ok(!c.timing||(c.from>=20230522&&c.to<=20261218),'分 K 模式請把期間設在 2023-05-22 至 2026-12-18')
+ ok(!c.old||c.to<=20261218,'原月箱只到 2026-12-18')
+ ok(c.to<=D.at(-1)&&c.from>=D[0],'超出資料期間')
+ const r=simulate(c,true),t=ix.get(r.summary.end),ledger=paper()
+ const sizing=t===D.length-1?plan(t,c,ledger):null
+ const rows=watch(t,c).map((row,i)=>({...row,...sizing?.rows[i]}))
+ if(sizing)delete sizing.rows
+ return {...r,watch:rows,sizing,state:state(t,c),date:D[t],latest:D.at(-1),paper:ledger,config:c}
+}
+
+ return {info,run,paper}
+}
+async function api(route,p){
+ if(!store)await openDB()
+ if(route==='init'){
+ const {mode,span,file}=p
+ ok(['custom','all','pack'].includes(mode))
+ const codes=[...new Set(p.codes||[])].sort()
+ if(mode==='custom')ok(codes.length>0&&codes.length<=40&&codes.every(x=>/^\d{4}$/.test(x)),'請填 1 至 40 個四位數股號')
+ if(mode==='all')ok([60,120,240,480,960].includes(span))
+ const id=mode+'-'+(mode==='custom'?codes.join(','):mode==='all'?span:'773')
+ const opts={mode,span,codes,id}
+ const pack=mode==='pack'?(file||new Blob([(await cache('pack'))||''])):null
+ const source=pack?await localPack(pack):mode==='pack'?null:await series(opts,p.refresh)
+ ok(source,'請先從檔案選取私人研究包')
+ const updated=await build(opts,source)
+ const next=await cache('ledger:'+id)||{capital:1000000,orders:[]}
+ const old=ledger;ledger=next
+ try{updated.paper();if(file&&mode==='pack')await cache('pack',await file.arrayBuffer())}
+ catch(e){ledger=old;throw e}
+ model=updated;ledgerKey='ledger:'+id
+ return model.info
+ }
+ ok(model,'請先載入行情')
+ if(route==='backup')return {format:'twbox-ledger-1',key:ledgerKey,account:ledger}
+ if(route==='restore'){
+ ok(!ledger.orders.length&&ledger.capital===1000000,'只可還原到未修改的空白帳戶')
+ ok(p?.format==='twbox-ledger-1'&&p.key===ledgerKey&&Array.isArray(p.account?.orders)&&p.account.orders.length<=2000,'帳本格式或股票範圍不符')
+ const prev=JSON.stringify(ledger)
+ try{
+ model.paper({action:'start',capital:p.account.capital})
+ for(const x of p.account.orders){
+ ok(typeof x.id==='string'&&/^\d{4}$/.test(x.id),'代號錯誤')
+ model.paper({action:'order',id:x.id,lots:x.lots,side:x.side,date:x.date})
+ }
+ await cache(ledgerKey,ledger,prev)
+ return true
+ }catch(e){ledger=JSON.parse(prev);throw e}
+ }
+
+ if(route==='config')return model.info
+ if(route==='simulate')return model.run(p)
+ if(route==='paper'){
+ ok(p.latest===model.info.latest&&['start','cancel','order'].includes(p.action),'行情已更新，請先重新試算')
+ const prior=JSON.stringify(ledger)
+ try{
+ const result=model.paper(p)
+ await cache(ledgerKey,ledger,prior)
+ return result
+ }catch(e){ledger=JSON.parse(prior);throw e}
+ }
+ throw Error('操作不支援')
+}
+onmessage=async e=>{
+ const {id,route,p}=e.data
+ if(busy)return postMessage({id,error:'處理中，請稍後再試'})
+ busy=true
+ try{postMessage({id,value:await api(route,p)})}
+ catch(e){postMessage({id,error:e.message||'載入未完成'})}
+ finally{busy=false}
+}

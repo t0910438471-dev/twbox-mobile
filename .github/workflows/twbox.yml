@@ -1,0 +1,39 @@
+name: Taiwan after-close update
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 8,10,12,15 * * 1-5'
+  push:
+    branches: [main]
+    paths:
+      - 'afterclose.cjs'
+      - '.github/workflows/twbox.yml'
+permissions:
+  contents: write
+concurrency:
+  group: twbox-after-close
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            afterclose.cjs
+            sealed-days
+          sparse-checkout-cone-mode: false
+      - name: Verify and encrypt the daily file
+        run: |
+          result=0
+          node afterclose.cjs || result=$?
+          if [ "$result" != 0 ] && [ "$result" != 2 ]; then exit "$result"; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- sealed-days/index.json sealed-days/*.bin
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh validated encrypted trading calendar"
+            git push origin HEAD:main
+          fi
+          exit "$result"

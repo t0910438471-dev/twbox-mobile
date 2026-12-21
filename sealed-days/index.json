@@ -1,0 +1,13 @@
+{
+  "asOf": "20261221",
+  "days": [
+    {
+      "day": "20261221",
+      "sha": "4cd453d431ac2d9bc1ea253a60f5b9fbcf7b4649df0b3207a729bb802161aad1",
+      "count": 1962,
+      "source": "TWSE+TPEx"
+    }
+  ],
+  "checked": "20261221",
+  "waiting": false
+}

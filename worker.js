@@ -155,7 +155,7 @@ async function broad(opts,market,last){
  let n=0
  await pool(window,3,async x=>{
  ok(await oneDay(x.d),'兩個市場未齊 '+pretty(x.d)+'，未跨日補價')
- notify('同步上市櫃與除權息　'+(++n)+' / '+window.length+' 日')
+ notify('正在整理盤後資料　'+(++n)+' / '+window.length+' 日')
  })
  return {idx:market.slice(0,i+1),first:window[0].d,end,lag:end!==market.at(-1).d}
 }
@@ -175,6 +175,109 @@ async function localPack(file){
  return {...meta,block,first:meta.idx[0].d,end:meta.idx.at(-1).d}
 }
 
+
+const manifest={"version":1,"base":20261221,"parts":[{"name":"history-00.bin","size":6000028,"sha":"fb4f9fe159d551622b8fbc703dd2c187a4cef486d155924a39c2e0083e4bdbda"},{"name":"history-01.bin","size":6000028,"sha":"c4a467848aee72d56dfde051dc4a9ec02d96263de5c8f3ba39fbaa499abd0fd0"},{"name":"history-02.bin","size":6000028,"sha":"0b0c1443ea10c463b0d01297909484005e7bc3e6a44b277357555e428c8ebc9a"},{"name":"history-03.bin","size":6000028,"sha":"0e56dde2848d89d65e98d38992516ca049f7c0842a79f5f25240274555581cb9"},{"name":"history-04.bin","size":6000028,"sha":"160f715b1d5a16de9df71aceb8131c6f5a4531a01224dc15a9e89481b57374d7"},{"name":"history-05.bin","size":6000028,"sha":"e33c4f374bca97587e0835ec7b6e62b7f12f3b606cebcb954a727c1af7e2a57a"},{"name":"history-06.bin","size":6000028,"sha":"358b422bdd750ff9c3827f2867705c32da37f3df41d9134ba37e953365d5143d"},{"name":"history-07.bin","size":6000028,"sha":"ac448da29727f65b961b571ac45b01440839290889c565452ab17ef175d20fa4"},{"name":"history-08.bin","size":6000028,"sha":"4b06faace8a48bc59f34056026c6d1cf7789d74905c9eba4939838204e7d8695"},{"name":"history-09.bin","size":6000028,"sha":"ac2feaefb595079bdbb4c101baf26e1615649e0449f48c2544f45992fb1f85a7"},{"name":"history-10.bin","size":101272,"sha":"7de5e70fb58c50edc35e12b3f3c7c056085d880440af6bfc164b0b8b8500f492"}],"vault":{"name":"lock.bin","size":1822,"sha":"8124a748cc76ed0b8a02961d1ca669edc805ba073e2bcb017a45b810fe2103d4"}}
+const te=new TextEncoder(),td=new TextDecoder(),sub=crypto.subtle
+const hex=ab=>Array.from(new Uint8Array(ab),b=>b.toString(16).padStart(2,'0')).join('')
+const un64=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='),x=>x.charCodeAt(0))
+async function bin(url,local,sha){
+ const key='774:file:'+local
+ let a=await cache(key)
+ for(let i=0;i<2;i++){
+ if(!a){
+ const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(60000)})
+ ok(r.ok,'下載中斷，請再按一次更新')
+ a=await r.arrayBuffer()
+ }
+ if(hex(await sub.digest('SHA-256',a))===sha){
+ if(i===1||!await cache('774:ok:'+local)){await cache(key,a);await cache('774:ok:'+local,true)}
+ return new Uint8Array(a)
+ }
+ a=null
+ }
+ throw Error('資料核對不符，請稍後再試')
+}
+async function decrypt(key,b,name){
+ return sub.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:te.encode('TW774/'+name)},key,b.subarray(12))
+}
+async function unlock(code){
+ if(!code)return await cache('774:key')
+ ok(/^[a-zA-Z0-9_-]{43}$/.test(code),'請使用專屬連結，勿輸入 API 金鑰')
+ const key=await sub.importKey('raw',un64(code),'AES-GCM',false,['decrypt'])
+ const v=manifest.vault
+ let secret
+ try{secret=await decrypt(key,await bin('./'+v.name,v.sha,v.sha),v.name)}catch{throw Error('無法開通，請重新用自己的專屬連結開啟')}
+ const rsa=await sub.importKey('pkcs8',secret,{name:'RSA-OAEP',hash:'SHA-256'},false,['unwrapKey'])
+ const pair={aes:key,rsa}
+ await cache('774:key',pair)
+ return pair
+}
+const dailyBase='https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/sealed-days/'
+async function extendPrivate(src,keys){
+ let index=await cache('774:daily:index')
+ let stale=false
+ try{
+ const res=await fetch(dailyBase+'index.json?day='+Math.floor(Date.now()/600000),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})
+ const candidate=await res.json()
+ ok(candidate.days?.length&&candidate.days.length<=7000&&candidate.days.every((a,i)=>/^\d{8}$/.test(a.day)&&/^[a-f0-9]{64}$/.test(a.sha)&&(!i||a.day>candidate.days[i-1].day))&&(!index||candidate.asOf>=index.asOf))
+ await cache('774:daily:index',candidate);index=candidate
+ }catch{stale=true}
+ for(const item of index?.days||[]){
+ if(+item.day<=src.end)continue
+ try{
+ const b=await bin(dailyBase+item.day+'.bin',item.sha,item.sha)
+ const dk=await sub.unwrapKey('raw',b.subarray(0,384),keys.rsa,'RSA-OAEP','AES-GCM',false,['decrypt'])
+ const data=await decrypt(dk,b.subarray(384),item.day)
+ const raw=JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+ const bar=raw.index[0],list=raw.list,t=src.idx.length
+ ok(numDate(raw.d)===+item.day&&bar.date===raw.d&&bar.low>0&&bar.high>=bar.close&&bar.low<=bar.close&&Object.keys(list).length>=1400)
+ for(const [id,x] of Object.entries(list))ok(/^\d{4}$/.test(id)&&valid(...x.q,x.vol)&&(!x.ratio||Number.isFinite(x.ratio)&&x.ratio>0))
+ for(const [id,x] of Object.entries(list)){
+ if(x.ratio)(src.actions[id]??=[]).push([t,x.ratio])
+ if(x.name&&src.labels[id]?.at(-1)?.[1]!==x.name)(src.labels[id]??=[]).push([t,x.name])
+ }
+ src.idx.push({d:+item.day,h:Math.round(bar.high*100),l:Math.round(bar.low*100),c:Math.round(bar.close*100)})
+ src.extra.push(list);src.end=+item.day
+ }catch{stale=true;break}
+ }
+ if(stale||index?.waiting)src.delay='新資料還沒齊，先用最近一次核對完成的資料。'
+ src.cloud=index?.checked
+ await addTimes(src,keys)
+ return src
+}
+async function fullSource(keys){
+ const pieces=[]
+ let n=0
+ await pool(manifest.parts,2,async(part,i)=>{
+ const b=await bin('./'+part.name,part.sha,part.sha)
+ pieces[i]=new Blob([await decrypt(keys.aes,b,part.name)])
+ notify('正在讀取完整歷史　'+Math.round(++n/manifest.parts.length*100)+'%')
+ })
+ const file=new Blob(pieces);pieces.length=0
+ return extendPrivate(await localPack(file),keys)
+}
+function compact(a,f){
+ const cents=Int32Array.from(a,(x,t)=>Math.round(x*100*f[t]))
+ return new Proxy(cents,{get:(v,k)=>{
+ if(k==='findLastIndex')return fn=>{for(let i=v.length-1;i>=0;i--)if(fn(v[i]/(100*f[i])))return i;return -1}
+ if(k==='length')return v.length
+ if(typeof k==='string'&&v[k]!==undefined)return v[k]/(100*f[k])
+ }})
+}
+
+
+async function addTimes(src,keys){
+ if(src.end<20261221)return
+ try{
+ const sha='d29d7b0fcb14d88fa8cdf042c4036bb77327b57a3934c007882167f7fa834ded'
+ const b=await bin('./minute-20261221.bin',sha,sha)
+ const dk=await sub.unwrapKey('raw',b.subarray(0,384),keys.rsa,'RSA-OAEP','AES-GCM',false,['decrypt'])
+ const data=await decrypt(dk,b.subarray(384),'minute20261221')
+ const raw=JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+ ok(raw.day==='20261221'&&Object.keys(raw.list).length>1400&&Object.entries(raw.list).every(([k,a])=>/^\d{4}$/.test(k)&&a.length===3&&a.every(x=>Number.isSafeInteger(x)&&x>=0)))
+ src.times=raw.list
+ }catch{src.delay=(src.delay||'')+' 分 K 最新補充檔未讀取，暫時只算到 2026-12-18。'}
+}
 
 async function build(opts,source){
  const frozen=opts.mode==='pack',broadMode=opts.mode==='all'
@@ -245,14 +348,14 @@ async function build(opts,source){
  for(let t=0;t<B;t++)arrays[k][t]=(value+=raw[(j*5+k)*B+t])
  for(let t=B;t<N;t++)arrays[k][t]=(k===4?extra[t-B][id]?.vol:extra[t-B][id]?.q[k])||0
  }
- add(id,arrays)
+ add(id,arrays);const stock=db.get(id);for(const field of ['o','h','l','c'])stock[field]=compact(stock[field],stock.f)
  }
- notify('重建研究訊號　'+db.size+' 檔')
+ notify('正在準備 '+db.size+' 檔股票的歷史紀錄')
  }
  ok(db.size===2175&&day.slice(0,B-1).reduce((n,x)=>n+x.filter(y=>y.s>0).length,0)===110371,'歷史訊號校驗不符')
  let total=0
  for(const id of source.minutes){
- const raw=new Int32Array(await block()),v=new Int32Array(3*(B-ix.get(20230522)))
+ const raw=new Int32Array(await block()),v=new Int32Array(3*(N-ix.get(20230522)))
  for(let j=0;j<raw.length;j+=4){
  const loc=(raw[j]-ix.get(20230522))*3
  ok(loc>=0&&loc<v.length,'分 K 日期有誤')
@@ -261,6 +364,21 @@ async function build(opts,source){
  intraday.set(+id,v)
  }
  ok(total===1622095,'分 K 筆數有誤')
+ if(source.times){
+ const t=ix.get(20261221),offset=(t-ix.get(20230522))*3
+ let matched=0
+ for(const [id,values] of Object.entries(source.times)){
+ const a=db.get(id)
+ if(!a?.c[t])continue
+ if(!values.every(x=>!x||x>=Math.round(100*a.l[t]*a.f[t])&&x<=Math.round(100*a.h[t]*a.f[t])))continue
+ const v=intraday.get(+id)||new Int32Array(3*(N-ix.get(20230522)))
+ v.set(values.map(x=>x*100),offset);intraday.set(+id,v);matched++
+ }
+ ok(matched>1400,'分 K 對照失敗')
+ source.minuteLast=20261221
+ }
+
+
  }else if(broadMode){
  const entries=new Map()
  for(let t=0;t<N;t++){
@@ -484,7 +602,7 @@ function positionInfo(p,sellPending){
  return {name,line,lowDate,confirmed,signal}
 }
 function plan(t,c,ledger){
- ok(t===D.length-1,'模擬帳戶只適用最新交易日')
+ ok(t===D.length-1,'請使用最近一個有資料的交易日')
  const account={...c,fee:defaults.fee,slip:defaults.slip,short:false}
  const holdings=new Set(ledger.positions.map(p=>p.id))
  const pending=ledger.history.filter(h=>h.status==='待次日開盤')
@@ -533,7 +651,7 @@ function paper(request={},persist=true){
  const {id,lots,side,date}=request
  ok(db.has(id)&&valid(lots)&&[1,-1].includes(side)&&ix.has(date),'代號、日期或張數錯誤')
  ok(date>=(a.orders.at(-1)?.date||0),'不能插入早於前筆的委託')
- ok(!a.orders.some(x=>x.id===id&&x.date===date),'同一股票每日限一筆')
+ ok(!a.orders.some(x=>x.id===id&&x.date===date),'這檔股票當天已經練習過，請改選另一天')
  a.orders.push({id,lots,side,date})
  }
  if(request.action==='cancel'){ok(a.orders.at(-1)?.date===D.at(-1),'僅能撤回最後一筆待成交單');a.orders.pop()}
@@ -581,7 +699,7 @@ function paper(request={},persist=true){
 }
 
  const c0={...defaults,exit:'P2',size:'risk0.5',mode:'long',rank:'score',slots:5,top:3,minVR:1.5,minRS:0,from:frozen?20181228:broadMode?D[39]:20181228,to:end,conversion:frozen}
- const info={mobile:true,exits,init:{...c0,to:frozen?20261218:end},latest:end,first:D[0],count:db.size,mode:opts.mode,delay:source.delay||'',lag:source.lag}
+ const info={minuteLast:source.minuteLast||20261218,mobile:true,exits,init:{...c0,to:frozen?20261218:end},latest:end,first:D[0],count:db.size,mode:opts.mode,delay:source.delay||'',lag:source.lag}
  const watch=(t,c)=>picks(t,c).map((x,i)=>{
  const b=db.get(x.id),f=b.f[t]
  return {rank:i+1,code:x.id,name:M.labels[x.id]?.findLast(z=>z[0]<=t)?.[1],side:x.s,close:b.c[t]*f,upper:x.top*f,lower:x.low*f,vr:x.vr,rs:x.rs,profit:x.profit,risk:x.risk,score:x.score}
@@ -595,7 +713,7 @@ function paper(request={},persist=true){
  c[k]=v
  }
  ok(['profit','risk','score','amt'].includes(c.rank)&&c.capital>0&&c.slots>0&&c.slots<=100&&c.top>0&&c.lots>0&&[c.slots,c.top,c.lots].every(Number.isInteger)&&c.slip>=0&&c.fee>=0,'資金或排序參數錯誤')
- ok(!c.timing||(c.from>=20230522&&c.to<=20261218),'分 K 模式請把期間設在 2023-05-22 至 2026-12-18')
+ ok(!c.timing||(c.from>=20230522&&c.to<=info.minuteLast),'請在有分 K 資料的日期內試算')
  ok(!c.old||c.to<=20261218,'原月箱只到 2026-12-18')
  ok(c.to<=D.at(-1)&&c.from>=D[0],'超出資料期間')
  const r=simulate(c,true),t=ix.get(r.summary.end),ledger=paper()
@@ -605,10 +723,12 @@ function paper(request={},persist=true){
  return {...r,watch:rows,sizing,state:state(t,c),date:D[t],latest:D.at(-1),paper:ledger,config:c}
 }
 
- return {info,run,paper}
+ function observe(opts){const t=D.length-1,c={...c0,...opts,old:false,timing:0,to:D[t]},a=paper(),s=plan(t,c,a);return {paper:a,watch:watch(t,c).map((row,i)=>({...row,...s.rows[i]})),date:D[t],eligible:s.count}}
+ return {info,run,paper,observe}
 }
 async function api(route,p){
  if(!store)await openDB()
+ if(route==='unlock')return {ready:!!await unlock(p?.code)}
  if(route==='init'){
  const {mode,span,file}=p
  ok(['custom','all','pack'].includes(mode))
@@ -617,10 +737,10 @@ async function api(route,p){
  if(mode==='all')ok([60,120,240,480,960].includes(span))
  const id=mode+'-'+(mode==='custom'?codes.join(','):mode==='all'?span:'773')
  const opts={mode,span,codes,id}
- const pack=mode==='pack'?(file||new Blob([(await cache('pack'))||''])):null
- const source=pack?await localPack(pack):mode==='pack'?null:await series(opts,p.refresh)
+ const pair=mode==='pack'?await unlock():null;const pack=mode==='pack'&&!pair?(file||new Blob([(await cache('pack'))||''])):null
+ const source=pair?await fullSource(pair):pack?await localPack(pack):mode==='pack'?null:await series(opts,p.refresh)
  ok(source,'請先從檔案選取私人研究包')
- const updated=await build(opts,source)
+ const updated=await build(opts,source);updated.info.unlocked=!!pair;updated.info.cloud=source.cloud||null
  const next=await cache('ledger:'+id)||{capital:1000000,orders:[]}
  const old=ledger;ledger=next
  try{updated.paper();if(file&&mode==='pack')await cache('pack',await file.arrayBuffer())}
@@ -646,6 +766,7 @@ async function api(route,p){
  }
 
  if(route==='config')return model.info
+ if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
  if(route==='paper'){
  ok(p.latest===model.info.latest&&['start','cancel','order'].includes(p.action),'行情已更新，請先重新試算')

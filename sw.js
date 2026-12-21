@@ -1,6 +1,6 @@
 'use strict'
-const key='twbox-mobile-v773-1',root=self.registration.scope
-const entries=['','sim.js','worker.js','view.html'].map(f=>root+f)
+const key='twbox-mobile-v774-1',root=self.registration.scope
+const entries=['','room.css','practice.js','worker.js?v=774','view.html'].map(f=>root+f)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(key);await c.addAll(entries.map(u=>new Request(u,{cache:'reload'})));await self.skipWaiting()
 })()))
@@ -9,7 +9,15 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()
 })()))
 self.addEventListener('fetch',e=>{
- const q=e.request.url===root+'index.html'?root:e.request.url
+ const u=new URL(e.request.url)
+ const q=[root,root+'index.html'].includes(u.origin+u.pathname)?root:e.request.url
  if(e.request.method!=='GET'||!entries.includes(q))return
- e.respondWith(caches.open(key).then(async c=>await c.match(q)||fetch(e.request)))
+ e.respondWith((async()=>{
+ const c=await caches.open(key)
+ try{
+ const response=await fetch(e.request,{cache:'no-cache'})
+ if(response.ok){await c.put(q,response.clone());return response}
+ }catch{}
+ return (await c.match(q))||Response.error()
+ })())
 })

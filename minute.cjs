@@ -118,8 +118,24 @@ async function fallback(d,bar){
  return {d:iso(d),index:[bar],list,source:'TWSE-daily'}
 }
 
-// Compare regular-session open/high/low/close in cents. Keep only three observations.
-function extract(day,id,x,j) {
+// Retain only new session extremes for first-touch orders and next traded minute.
+function touchEvents(bars){
+ let high=0,low=Infinity,prior=-1
+ const out=[]
+ for(let i=0;i<bars.length;i++){
+  const [m,o,h,l]=bars[i],n=bars[i+1]
+  if(m<0||m>273||m<=prior||!(l>0&&l<=o&&h>=o))throw Error('Invalid bar sequence')
+  prior=m
+  if(h>high||l<low){
+   high=Math.max(high,h);low=Math.min(low,l)
+   out.push(m,low,high,n?n[0]:-1,n?n[1]:0)
+  }
+ }
+ return out
+}
+
+function extract(day,id,x,j,touches={}) {
+ const bars=[]
  assert(/^[1-9]\d{3}$/.test(id)&&j.symbol===id&&String(j.timeframe)==='1')
  assert(Array.isArray(j.data)&&j.data.length>0&&j.data.length<=272)
  let p5=0,p15=0,last=0,prev=-1,first,high=-Infinity,low=Infinity,close
@@ -132,22 +148,23 @@ function extract(day,id,x,j) {
   assert(valid(...a,r.volume))
   const [o,h,l,c]=a.map(p=>Math.round(p*100))
   assert(l>0&&[o,h,l,c].every(Number.isSafeInteger))
-  first??=o;high=Math.max(high,h);low=Math.min(low,l);close=c
+  bars.push([m,o,h,l]);first??=o;high=Math.max(high,h);low=Math.min(low,l);close=c
   if(m<5)last=c
   if(!p5&&m>=5&&m<=15)p5=o
   if(!p15&&m>=15&&m<=25)p15=o
   prev=m
  }
  assert.deepEqual([first,high,low,close],x.q)
+ touches[id]=touchEvents(bars)
  return p5||p15?[p5,p15,last]:null
 }
 async function collect(day,book,load,progress=()=>{}){
- const all=Object.keys(book).sort(),list={},fail=[]
+ const all=Object.keys(book).sort(),list={},touches={},fail=[]
  let matched=0,n5=0,n15=0,i=0
  for(const id of all){
   const j=await load(day,id)
   try{
-   const v=extract(day,id,book[id],j)
+   const v=extract(day,id,book[id],j,touches)
    matched++
    if(v){list[id]=v;if(v[0])n5++;if(v[1])n15++}
   }catch{fail.push(id)}
@@ -156,7 +173,8 @@ async function collect(day,book,load,progress=()=>{}){
  }
  const total=all.length,count=Object.keys(list).length
  assert(total>1400&&matched>=Math.ceil(.99*total)&&count>=Math.ceil(.50*total)&&n5>=.25*total&&n15>=.25*total,'insufficient coverage')
- return {day,list,fail,stats:{total,matched,count,n5,n15}}
+ assert(Object.keys(touches).length===matched)
+ return {day,list,touches,fail,stats:{total,matched,count,n5,n15}}
 }
 function encryptTimes(payload){
  const {day,stats}=payload

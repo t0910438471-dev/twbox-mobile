@@ -153,3 +153,33 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #lab .labStock .pair{grid-template-columns:1fr 1fr}
 #lab .labRule .labInput b{flex-shrink:0}
 #lab .labRule p{font-size:15px}
+
+#lab .watchPanel{background:linear-gradient(154deg,#fff 33%,#eff8ff);border:1px solid #c1deff}
+#lab .watchPanel h2,#lab .watchSummary h2{font-size:18px}
+.watchBadge,.inBadge{font-size:13px;font-weight:600;color:#0358c1;background:#deefff;padding:3px 8px;border-radius:9px}
+.inBadge{display:inline-block;margin-top:3px}
+#lab #watchTabs button{font-size:16px;padding:9px 4px;border-radius:13px}
+#lab #watchTabs button[aria-pressed=true]{background:linear-gradient(#227fff,#0048d3)!important;color:white;box-shadow:0 4px 9px #1479ea30;border-color:#0764fa}
+#lab .watchPanel p{margin:6px 0 0}
+#lab .watchChoice{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid #d2e4ff}
+#lab .watchChoice input{appearance:auto;min-height:21px;height:21px;width:21px;flex-shrink:0;margin:3px 0;accent-color:#0466df}
+#lab .watchChoice small{font-weight:400;margin-top:4px}
+#lab #minNote svg{width:100%;display:block;margin:12px 0;font-size:13px;font-weight:600;color:#152f5b}
+#lab #minNote summary{font-size:15px;color:#0558cc}
+#lab .watchKit{background:radial-gradient(ellipse at top right,#226ad5,#093585 74%);color:white;box-shadow:0 7px 17px #0e529533,inset 0 1px #aaccff;padding:16px;border-radius:20px;margin:12px 0}
+#lab .watchKit h2{color:#fff;font-size:19px}
+#lab .watchKit small,#lab #kitWhy{color:#eff7ff}
+#lab .watchKit select{background:white;color:#123877}
+#lab #tryKit{background:#c6f4ff;font-size:17px;color:#053979;border:0;margin:0 0 8px;min-height:46px}
+#lab .watchSummary .pair{margin-top:10px}
+#lab .watchSummary .pair div{background:#eff5fe;border-radius:15px;min-width:0;padding:12px 8px;text-align:center;color:#22436e;font-size:14px}
+#lab .watchSummary .pair div:first-child{background:#dff2ff}
+#lab .watchSummary b{display:block;color:#0044ac;font-size:clamp(15px,4.2vw,20px)}
+#lab .watchSummary p{margin-top:12px}
+#lab .gapWarn{background:#fff0d6;color:#7f3800;border-radius:12px;padding:12px}
+#lab .touchNote{border-left:4px solid #0976e8;padding:4px 10px;margin:8px 0}
+#lab .touchNote p{margin-bottom:5px}
+#lab .labTimeline em{display:block;color:#075fd0;font-weight:700;font-style:normal}
+#lab #kitPicked{margin:10px 0}
+#lab .watchPanel details{padding:0;box-shadow:none;border:none;background:none;margin:6px 0 0}
+

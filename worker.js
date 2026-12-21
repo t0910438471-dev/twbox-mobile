@@ -266,6 +266,85 @@ function compact(a,f){
 }
 
 
+const touchParts=[{"name":"touch-00.bin","sha":"254f0b3b315ae966b09d72907991c9cd48fe1fa983a0e0a03c90cee8ed18c1c5"},{"name":"touch-01.bin","sha":"8231c364f2224f8ec49280491b872e230f9f386519178f8e102e8132dcbc53eb"},{"name":"touch-02.bin","sha":"d51a47234aa2f310abaa75bd9e91680a3526337c7c02a68bb026409a9f657e88"},{"name":"touch-03.bin","sha":"2f14cfecfbbd1e294631bb2f0ab583cc5029776da78321cb5a08acb2bb2df15e"},{"name":"touch-04.bin","sha":"d65c1e6da4ab6ea67b202944b7d5402e4b68ff5760b593d475c91d4de3c8834c"},{"name":"touch-05.bin","sha":"ccb96c8f984d54116a9baecd299eae75acc02fd78eba39d5810f83165ef9c274"},{"name":"touch-06.bin","sha":"cf6e997c4d6e0007ac642fde16e65f33a55a371b2a587043c4c64d9e0e83906e"},{"name":"touch-07.bin","sha":"3b88f1d254f5bbfbf8220a71143bce4e47eb543e09d273da63047c7e2b07907a"},{"name":"touch-08.bin","sha":"3b5c60dec572d47bbb2745a9f005a5f3edfe26f135c37675888de792c4c1720e"},{"name":"touch-09.bin","sha":"5dd04795a682a335ddab180bf7aa9d493ad5ed99f3cae7d859853da44180f4a6"},{"name":"touch-10.bin","sha":"ac07b07c038b51ed33f56f5b205a797e1820ae2a7101b8042776c8001e67e2d1"},{"name":"touch-11.bin","sha":"1b40d8c0e95b4f062fa92fc36a7ac9bc673546289f53917fa0d1c10fdf2ecdd9"},{"name":"touch-12.bin","sha":"7fa4eb696f9604db0b700c65858c2f7c667f14d374d95d90ef09f008d4026517"},{"name":"touch-13.bin","sha":"e1d19167f74b0b73072f2ec8b17cc17a118b070f4b461128d6f5450467d0ebaf"},{"name":"touch-14.bin","sha":"ce33f8086a9da9f9e81faf68886e03112af26cf1c779739273c5e2e1ca1225ba"},{"name":"touch-15.bin","sha":"288acb2fd6dd23075042a70e856b565a21d182ce5304fa0a65bc29a6963c1623"},{"name":"touch-16.bin","sha":"dd26c87390b0bb28b47635ee2a09d23d0d8ce905ca4a2837f17d7e005b08b80e"},{"name":"touch-17.bin","sha":"089084f63e20fe3a413c6b05b8d18d2f2ab8565ab0744a221da73581d7e065a6"},{"name":"touch-18.bin","sha":"01d483d1e2a493490e61a785f88f5740aa80de237eb0e8017f5493c2a7f5d66f"},{"name":"touch-19.bin","sha":"9dc877e4bf1f7e3de639b57330bf91c2eb32869f0d62f14e9693ef085065b443"},{"name":"touch-20.bin","sha":"35f42ed2ab747496e27f91e527b5607c6ace53e016c77b4f9a3d0ad00ede23da"},{"name":"touch-21.bin","sha":"494c3981cf8cc61f17cb01f1c0dfe6aca7357cba48d6f6140f749f3feaf144c3"},{"name":"touch-22.bin","sha":"180f3821096a0e8021975983bdeb4b72497ccca9544aacab8c0f49be50365cbe"},{"name":"touch-23.bin","sha":"956ca8846c701f1e84a6b1e524f624fd7d2a0a905e12c8aeb0a9945993c094a2"},{"name":"touch-24.bin","sha":"3cbc8d9d7cdffffad0fd4cc17231d0d2661c770e77fa890e923cf1c429a854b7"},{"name":"touch-25.bin","sha":"ec790c834832546541a91672b964df55c01db718fc7155cac38dfd56ef0e02af"},{"name":"touch-26.bin","sha":"b74722135110d0cedf35741ade01b2dd28829eba098b362c39c8a765d9d05692"},{"name":"touch-27.bin","sha":"e885d5c650212eb485298162a67aac3251dff3e6de549ba053ba723d3d23db8a"},{"name":"touch-28.bin","sha":"3b3029244892047ffd64cbb401a34a60711b006f86d06de956d2eb0ca3edc5e5"},{"name":"touch-29.bin","sha":"5976722f7889576e4c734ea85d0571178baff4eac0ebf2a758267143fe99f45c"},{"name":"touch-30.bin","sha":"d6ff4b2e28462d55f7475ba0ddf7917ed0fee499505fea1d37ba690ebaf148de"},{"name":"touch-31.bin","sha":"11e1840bef4e1e935ffa1fe9aad673d7413923a5b66302f0bcacacce3080d321"}]
+function decodeTouch(bytes,accept){
+ let pos=0
+ function take(){
+  let v=0,p=1,b
+  do{
+   if(pos>=bytes.length||p>2**28)throw Error('摘要格式錯誤')
+   b=bytes[pos++];v+=(b&127)*p;p*=128
+  }while(b&128)
+  return v
+ }
+ const unzig=n=>n%2?-(n+1)/2:n/2
+ let lastID=0,day=0
+ while(pos<bytes.length){
+  const id=take();if(id!==lastID)day=0
+  lastID=id;day+=take()
+  let m=-1,l=0,h=0
+  const size=take(),v=[]
+  if(!size||size>274)throw Error('摘要筆數錯誤')
+  for(let i=0;i<size;i++){
+   m+=take()
+   const dl=take(),dh=take()
+   if(!i)l=dl,h=l+dh
+   else l-=dl,h+=dh
+   const gap=take(),n=gap?m+gap:-1,fill=gap?(dh?h:l)+unzig(take()):0
+   if(m<0||m>273||l<=0||h<l||gap&&(!(fill>0)||n>273))throw Error('摘要數值錯誤')
+   v.push(m,l,h,n,fill)
+  }
+  accept(String(id),day,v)
+ }
+}
+
+const touchKeys=['stop','floor','trail','take','target']
+function touchOK(a){
+ if(!Array.isArray(a)||!a.length||a.length%5||a.length>1370||!a.every(Number.isSafeInteger))return false
+ for(let j=0;j<a.length;j+=5){
+  const m=a[j],l=a[j+1],h=a[j+2],n=a[j+3],o=a[j+4]
+  if(m<0||m>273||l<=0||h<l||h>21474836||j&&(m<=a[j-5]||l>a[j-4]||h<a[j-3]||a[j-2]<0||a[j-2]>m))return false
+  if(n===-1?o!==0||j+5<a.length:n<=m||n>273||o<=0||o>21474836)return false
+ }
+ return true
+}
+function firstTouch(v,z,r,f){
+ const guards=[
+  ['stop',z.entry*(1-r.stop/100)*f,-1],
+  ['floor',r.floor,-1],
+  ['trail',z.peak*(1-r.trail/100)*f,-1],
+  ['take',z.entry*(1+r.take/100)*f,1],
+  ['target',r.target,1]
+ ].filter(([k])=>Object.hasOwn(r,k))
+ for(let j=0;j<v.length;j+=5){
+  const hit=guards.filter(([,price,sg])=>sg===1?v[j+2]>=price*100-1e-6:v[j+1]<=price*100+1e-6)
+  if(!hit.length)continue
+  const [reason,line,side]=hit[0]
+  return {minute:v[j],line,side,reason,hit:hit.filter(x=>x[2]===side).map(x=>x[0]),tie:hit.some(x=>x[2]!==side),extreme:v[j+(side<0?1:2)]/100,next:v[j+3],open:v[j+4]/100}
+ }
+ return null
+}
+async function loadTouch(ids,lo,hi,keys){
+ const rows=new Map()
+ if(lo>20261221)return rows
+ const wanted=new Set(ids),parts=[...new Set(ids.map(id=>+id%touchParts.length))]
+ ok(keys?.rsa,'請用原本的專屬連結開通，才能讀取盤中摘要。')
+ await pool(parts,2,async i=>{
+  const {name,sha}=touchParts[i],b=await bin('./touch/'+name,sha,sha)
+  const dk=await sub.unwrapKey('raw',b.subarray(0,384),keys.rsa,'RSA-OAEP','AES-GCM',false,['decrypt'])
+  const data=await decrypt(dk,b.subarray(384),name)
+  const raw=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  decodeTouch(new Uint8Array(raw),(id,d,v)=>{
+   if(wanted.has(id)&&d>=lo&&d<=hi){
+    const key=id+'_'+d
+    ok(!rows.has(key)&&touchOK(v),'分鐘摘要核對失敗，請重新整理。')
+    rows.set(key,v)
+   }
+  })
+ })
+ return rows
+}
+
 const minuteRoot='https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/sealed-minutes/'
 async function addTimes(src,keys){
  if(src.end<20261221)return
@@ -283,7 +362,7 @@ async function addTimes(src,keys){
   }catch{state='連不上最新的分 K 目錄，先用已驗證的資料。'}
  }
  const items=[{day:'20261221',sha:'d29d7b0fcb14d88fa8cdf042c4036bb77327b57a3934c007882167f7fa834ded',count:1544},...(catalog?.days||[])]
- src.times=[]
+ src.times=[];src.touchDays=new Map()
  for(const [i,day] of dates.entries()){
   const item=items[i]
   if(!item||item.day!==day){state||='分 K 還沒更新到最近的收盤日，請稍後再看。';break}
@@ -295,6 +374,10 @@ async function addTimes(src,keys){
    const raw=JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
    ok(raw.day===day&&Object.keys(raw.list).length===item.count&&Object.entries(raw.list).every(([k,a])=>/^\d{4}$/.test(k)&&a.length===3&&a.every(x=>Number.isSafeInteger(x)&&x>=0&&x<21474836)&&(a[0]||a[1])))
    if(i)ok(raw.stats.matched===item.matched&&raw.stats.total===item.total&&raw.stats.count===item.count&&raw.fail.length===item.total-item.matched)
+   if(raw.touches){
+    ok(i>0&&Object.keys(raw.touches).length===raw.stats.matched&&Object.entries(raw.touches).every(([id,v])=>/^[0-9]{4}$/.test(id)&&touchOK(v)))
+    src.touchDays.set(+day,raw.touches)
+   }
    src.times.push({day:+day,list:raw.list,missing:i?item.total-item.matched:0})
   }catch{state='部分分 K 未通過檢查，先用最近一份完整資料。';break}
  }
@@ -954,11 +1037,17 @@ function labSearch(p){
  }
  return {rows:arr?rows:rows.sort((a,b)=>b.vol*b.price-a.vol*a.price||+a.id-+b.id),next:D[t+1]}
 }
-function labRun(p){
+function labRun(p,events=new Map()){
  const {orders,sell,capital,at='open'}=p,s=ix.get(p.date),endAt=ix.get(p.to)
  ok(Number.isSafeInteger(capital)&&capital>0&&capital<=1e10&&endAt>s,'請檢查本金或結束日期，至少保留下一個交易日。')
  ok(['open','5','15'].includes(at)&&(at==='open'||frozen&&D[s+1]>=20230522&&p.to<=info.minuteLast),'這段時間缺分 K，請改用開盤，或縮短期間。')
  labCheck(sell,'s')
+ const monitored=p.protect?touchKeys.slice(0,3):touchKeys
+ if(p.touch){
+  ok(frozen&&D[s+1]>=20230523&&p.to<=info.minuteLast,'可用分 K 從 2023-05-23 到 '+pretty(info.minuteLast)+'，請調整日期。')
+  ok(at==='open'&&!p.all,'盤中判斷請選隔天開盤買入，並用「任一符合」。')
+  ok(monitored.some(k=>k in sell),'請加入停損、停利、指定價或從高點回落。')
+ }
  const matches=new Map(labSearch(p).rows.map(x=>[x.id,x]))
  const ids=Object.keys(orders)
  ok(ids.length&&ids.length<=20&&ids.every(id=>matches.has(id)),'請從符合條件的股票挑選 1 至 20 檔。')
@@ -1013,11 +1102,34 @@ function labRun(p){
     }
     z.delay++;z.block=px
    }
+   if(p.touch&&!z.signal&&a.c[t]>0&&(t>z.e||p.same)){
+    const v=events.get(z.id+'_'+D[t])||source.touchDays?.get(D[t])?.[z.id]
+    if(!v||v.at(-4)!==Math.round(a.l[t]*a.f[t]*100)||v.at(-3)!==Math.round(a.h[t]*a.f[t]*100)){
+     z.gaps=(z.gaps||0)+1;z.gapDay??=D[t]
+    }else{
+     z.checked=(z.checked||0)+1
+     const hit=firstTouch(v,z,p.protect?Object.fromEntries(Object.entries(sell).filter(([k])=>monitored.includes(k))):sell,a.f[t])
+     if(hit){
+      const px=hit.open/a.f[t],prev=a.c[t-1]
+      z.reasons=hit.hit;z.signal=D[t];z.touch=hit;z.trigger=hit.extreme
+      z.gain=pct(hit.extreme/a.f[t],z.entry);z.fall=-pct(hit.extreme/a.f[t],z.peak);z.elapsed=t-z.e+1;z.stats={}
+      if(hit.next>=0&&px>0&&prev>0&&px/prev>0.90500001){
+       const gross=px*z.units,fee=charge(gross,-1,defaults)
+       cash+=gross-fee;z.fees=z.buyFee+fee;z.pnl=gross-fee-z.cost;z.ret=100*z.pnl/z.cost
+       z.sale=D[t];z.price=hit.open;z.soldAt=hit.next;z.hold=z.elapsed
+       continue
+      }
+      z.block=hit.next<0?'當天沒有下一根有成交的分 K':'接近跌停或缺少參考價'
+      z.deferred=true
+     }
+    }
+   }
+
    if(a.c[t]>0){
     z.last=a.c[t];z.seen=D[t];z.peak=Math.max(z.peak,z.last)
     if(!z.signal){
      if(sell.swing&&pivot(a.l,t,2,-1))z.swing=a.l[t-2]
-     const st=labStats(a,t),hit=keys.filter(k=>st.test(k,sell[k],z))
+     const st=labStats(a,t),hit=keys.filter(k=>(!p.touch||!monitored.includes(k))&&st.test(k,sell[k],z))
      if(p.all?hit.length===keys.length:hit.length){
       z.signal=D[t];z.reasons=hit;z.trigger=z.last*a.f[t];z.gain=pct(z.last,z.entry);z.fall=-pct(z.last,z.peak);z.elapsed=t-z.e+1;z.stats=st.v
      }
@@ -1033,7 +1145,7 @@ function labRun(p){
  const closed=list.filter(z=>z.sale),open=list.filter(z=>z.buy&&!z.sale&&!z.write),win=closed.filter(z=>z.pnl>0).length
  const sum=(l,k)=>l.reduce((v,z)=>v+z[k],0),value=curve.at(-1).value
  ok(Math.abs(sum(list,'pnl')+capital-value)<.05,'金額核對失敗。')
- return {list,curve,dd,cash,value,win,sold:closed.length,open:open.length,book:sum(closed,'pnl'),pending:sum(open,'pnl'),loss:sum(list.filter(z=>z.write),'pnl'),fees:sum(list,'fees'),pnl:value-capital,ret:pct(value,capital),benchmark:pct(I[endAt],I[s]),exposure:exposure*100/(endAt-s),capital}
+ return {gaps:list.reduce((s,z)=>s+(z.gaps||0),0),checked:list.reduce((s,z)=>s+(z.checked||0),0),list,curve,dd,cash,value,win,sold:closed.length,open:open.length,book:sum(closed,'pnl'),pending:sum(open,'pnl'),loss:sum(list.filter(z=>z.write),'pnl'),fees:sum(list,'fees'),pnl:value-capital,ret:pct(value,capital),benchmark:pct(I[endAt],I[s]),exposure:exposure*100/(endAt-s),capital}
 }
 
 
@@ -1078,6 +1190,12 @@ async function api(route,p){
  }catch(e){ledger=JSON.parse(prev);throw e}
  }
 
+ if(route==='labRun'&&p.touch){
+  const ids=Object.keys(p.orders)
+  ok(ids.length>0&&ids.length<=20&&ids.every(id=>/^[0-9]{4}$/.test(id))&&model.info.mode==='pack','請在完整版選擇 1 至 20 檔股票。')
+  const v=await loadTouch(ids,p.date,p.to,await unlock())
+  return model.labRun(p,v)
+ }
  if(route==='measure')return model.run(p).summary
  if(['findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info

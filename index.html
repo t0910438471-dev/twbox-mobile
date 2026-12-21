@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=777"><script defer src="./practice.js?v=777"></script></head>
+<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=778"><script defer src="./practice.js?v=778"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -31,14 +31,14 @@
 <g font-family="Arial" font-size="43" font-weight="bold" text-anchor="middle"><text y="16" x="1" fill="#d67203">$</text><text y="14" fill="#fff5bc">$</text></g></g>
 <use href="#loop" filter="url(#glow)" stroke="#ffb856" stroke-width="6"/><use href="#loop"/>
 <path d="M0 188 Q65 214 199 175" fill="none" stroke="#9ce6ff" opacity=".42"/></svg></div>
-<div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>回到過去挑幾檔，照規則自動賣</small></span><i class="chev"></i></button>
+<div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>選幾檔，試試盤中停損和收盤賣</small></span><i class="chev"></i></button>
 <button class="card action" data-page="scan"><i class="doc"><i></i></i><span>找股票<small>依條件找，或回到過去找</small></span><i class="chev"></i></button>
 <button class="card action" data-page="deal"><i class="swapArt"><svg viewBox="0 0 64 64"><path d="M8 20H54L42 8M56 44H10L22 56"/></svg></i><span>模擬買賣<small>挑一天買進，看看賺或賠</small></span><i class="chev"></i></button>
 <button class="card action" data-page="stock"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></i><span>個股分析<small>看走勢，讀懂價格和成交量</small></span><i class="chev"></i></button>
 </div>
 <article class="card intro">
 <div class="row"><h2>我的盤後提醒</h2><button class="to-account" id="readNotice">查看名單 ›</button></div>
-<div id="labDailyCard" class="tip" hidden><b>我的自訂選股</b><p id="labDailyText"></p><div class="pair"><button id="labDailyView">看自訂名單</button><button id="labDailyStop">停止提醒</button></div></div><p id="brief">到「找股票」儲存條件，每次更新後就能看到符合的股票。</p>
+<div id="replayBox" class="tip" hidden><b>盤中規則追蹤</b><p id="replaySummary"></p><div class="pair"><button id="seeReplay">看最新結果</button><button id="endReplay">停止追蹤</button></div></div><div id="labDailyCard" class="tip" hidden><b>我的自訂選股</b><p id="labDailyText"></p><div class="pair"><button id="labDailyView">看自訂名單</button><button id="labDailyStop">停止提醒</button></div></div><p id="brief">到「找股票」儲存條件，每次更新後就能看到符合的股票。</p>
 <div class="pair"><button data-page="trial">整套策略試算</button><button data-page="watch">策略觀察名單</button></div>
 
 <p id="minuteUpdate" role="status" hidden></p><button id="asof" data-page="help">查看資料與使用說明</button></article>
@@ -52,14 +52,14 @@
 <div class="card">
 <label class="labField">選股日<input id="labDate" type="date"></label>
 <div id="labDates" class="labTabs"></div><small id="labSpan"></small></div>
-<div class="row"><h2>怎麼挑股票？</h2><button id="labLoad">我的方法</button></div>
+<div class="watchKit"><h2>新手直接套用</h2><select aria-label="新手選股策略" id="kitMenu"><option value="0">小波動練習</option><option value="1">突破後守平均價</option><option value="2" selected>創新高練停損</option></select><p id="kitWhy"></p><button class="wide" id="tryKit">用上面的日期幫我挑 →</button><small>會填入買賣規則，選前三檔，最多看後續 60 個交易日。有完整版分 K 時用盤中判斷。這些方法尚未穩定贏過大盤。</small></div><div class="row"><h2>怎麼挑股票？</h2><button id="labLoad">我的方法</button></div>
 <div id="labPresets" class="labTabs"><button>創新高</button><button>均線排好</button><button>自己選</button></div>
 <div id="labImported" class="tip" hidden></div>
 <div id="labBuy"></div>
 <button id="labSearch" class="primary wide">下一步　挑股票 →</button>
 </div>
 <div id="labTwo" hidden>
-<h2 id="labCount"></h2><p id="labWhen"></p>
+<h2 id="labCount"></h2><p id="labWhen"></p><p id="kitPicked" class="tip" hidden></p>
 <div class="card"><label class="labField">本金（元）<input id="labCapital" type="number" min="1" step="1" inputmode="numeric" value="1000000"></label>
 <div id="labSize" class="labTabs"><button>每檔平均分錢</button><button>自己填張數</button></div>
 <p id="labCost"></p><div class="pair"><button id="labFirst">挑前 3 檔</button><button id="labClear">清空選擇</button></div><div id="labHolding"></div>
@@ -70,13 +70,32 @@
 <button id="labFloat" class="primary wide" hidden></button></div>
 <div id="labThree" hidden>
 <h2>什麼情況要賣？</h2><p id="labPlan"></p>
+<article class="card watchPanel">
+<div class="row"><h2>什麼時候看價格？</h2><span class="watchBadge">模擬</span></div>
+<div class="labTabs" id="watchTabs"><button id="endOnly" aria-pressed="true">每天收盤</button><button id="eachMin" aria-pressed="false">盤中碰價就賣</button></div>
+<div id="endNote"><p>收盤才檢查，最快隔一個交易日賣。盤中跌破又漲回來，可能不會賣。</p></div>
+<div id="minNote" hidden>
+<svg viewBox="0 0 320 125" aria-label="示意圖，停損設 95 元，10 點 03 分跌破，下一分鐘開盤 94 元賣出" role="img">
+<rect x="1" y="1" width="318" height="123" rx="15" fill="#eef6ff"/>
+<path d="M12 68H308" stroke="#c46b12" stroke-dasharray="5 4" stroke-width="1.7"/>
+<path d="M14 32L43 45 69 29 100 44 122 39 154 79" fill="none" stroke="#1263ce" stroke-linejoin="round" stroke-width="3"/>
+<path d="M154 79L213 89 251 43 272 51 306 20" fill="none" stroke="#93b4d9" stroke-width="2.5"/>
+<text x="13" y="18">買在 100 元</text><text x="12" y="63" fill="#97510d">停損 95 元</text>
+<circle cx="154" cy="79" r="5" fill="#de790f"/><circle cx="213" cy="89" r="5" fill="#0054cf"/>
+<text x="149" y="104" text-anchor="end">10:03 跌破</text><text x="198" y="112" fill="#004dad">10:04 賣 94 元</text>
+</svg>
+<p>舉例來說，設 95 元停損，10:03 跌到 95 元以下，就用下一分鐘有成交的第一個價錢試賣。即使收盤漲回來，也已經賣了。</p>
+<label>哪些價位要提早看？<select id="watchScope"><option value="all">停損和停利都看盤中</option><option value="protect">盤中只防跌，停利等收盤</option></select></label><label class="watchChoice"><input id="sameWatch" type="checkbox" checked><span>買進當天也可以賣<small>假設允許當天買賣，保守扣 0.3% 賣出稅。取消後從下一交易日開始看盤中價格。</small></span></label>
+<small id="watchDates"></small>
+<details><summary>哪些條件會在盤中判斷？</summary><p>停損、停利、指定高低價、從高點回落。回落用買進價或前一天為止的最高收盤價，取較高的那個。選「盤中只防跌」時，停利與指定高價仍看收盤。其他條件都看收盤。</p><p>一根分 K 記錄一分鐘內的高低價。若同分鐘上下都碰到，先算停損。有訊號但當天沒下一筆，或下一筆接近跌停，就從下一交易日開盤再試。缺分 K 會註明，當天不猜觸價。</p><p>只適用開盤買、任一條件成立就賣。這是盤後回放，沒有即時監控，也不會下真單。</p></details>
+</div></article>
 <div class="card"><label class="labField">算到哪一天<input id="labEnd" type="date"></label>
 <small>沒達到賣出條件就繼續持有，最後一天只估算賺賠。</small>
 <label class="labField">買賣時段<select id="labAt"><option value="open">隔天開盤</option><option value="5">隔天 09:05 起</option><option value="15">隔天 09:15 起</option></select></label>
 <small id="labMinute"></small></div>
 <div id="labExitPresets" class="labTabs"><button>漲跌目標</button><button>跟著高點</button><button>自己選</button></div>
 <div id="labSell"></div>
-<details class="card"><summary>費用、成交與缺資料怎麼算？</summary><div id="labTerms"><p>每次買賣手續費 0.1425% 打 6.125 折，最低 20 元。賣出另扣 0.3% 稅，買賣各多估 0.05% 的成交價差。帳上費用保留小數，畫面顯示到元。</p><p>每天收盤檢查，觸發後下一交易日按指定時段賣，不做當沖。漲跌幅以股價算，最後結算才扣費。接近漲停買不到會略過，接近跌停或缺價會等到能賣。若本金不足，按股票代號從小到大依序檢查，賣回的錢不會再投入。</p><p>採已知除權息資料換算，實際現金與股數可能不同。缺價沿用最後報價，下市或換股無法估值時保守列為全損。歷史資料可能漏掉已消失的股票。不是實際成交保證。</p><p>平均價含當天，前期高低價和平均量不含今天。RSI、MACD 和 ATR 最多用最近 120 筆連續價格，開頭從簡單平均算起。資料不足時該條件不成立。不同軟體起算日不同，數字可能有小差異。</p></div></details>
+<details class="card"><summary>費用、成交與缺資料怎麼算？</summary><div id="labTerms"><p>每次買賣手續費 0.1425% 打 6.125 折，最低 20 元。賣出另扣 0.3% 稅，買賣各多估 0.05% 的成交價差。帳上費用保留小數，畫面顯示到元。</p><p>收盤模式等下一交易日成交。盤中模式在觸價後找下一根有成交的分 K，若當日無法執行，改等次日開盤。未確認歷史當沖資格，同日交易只是假設，一律扣一般稅。漲跌幅以股價算，最後結算才扣費。接近漲停買不到會略過，接近跌停或缺價會等到能賣。若本金不足，按股票代號從小到大依序檢查，賣回的錢不會再投入。</p><p>採已知除權息資料換算，實際現金與股數可能不同。缺價沿用最後報價，下市或換股無法估值時保守列為全損。歷史資料可能漏掉已消失的股票。不是實際成交保證。</p><p>平均價含當天，前期高低價和平均量不含今天。RSI、MACD 和 ATR 最多用最近 120 筆連續價格，開頭從簡單平均算起。資料不足時該條件不成立。不同軟體起算日不同，數字可能有小差異。</p></div></details>
 <button class="primary wide" id="labGo">開始驗證 →</button></div>
 <div id="labFour" hidden></div>
 <p id="labError" role="alert"></p>
@@ -176,6 +195,6 @@
 <details><summary>切換資料範圍</summary><label>選擇範圍<select id="mode"><option value="pack">已開通的完整歷史和分 K</option><option value="all">免費上市櫃日線</option><option value="custom">只看指定股票的歷史</option></select></label><label id="spans">交易天數<select id="span"><option>60</option><option>120</option><option>240</option><option>480</option><option>960</option></select></label><label id="symbols" hidden>股票代號，用逗號隔開（最多 40 檔）<input id="custom" value="1101,2330,6488"></label><p>每種清單與天數各有一本帳。切回原範圍就能看到舊紀錄。指定股票會把代號送給 FinMind 查詢。</p><button id="apply">切換範圍</button></details></article>
 <article class="card"><h2>第一次用，先了解這幾件事</h2><details open><summary>怎麼開通完整歷史？</summary><p>先在自己的手機用 Safari 開啟專屬連結。第一次約 60 MB，請保持網路暢通。開通後從一般網址進來即可。不要把專屬連結分享給別人。若清除網站資料、換瀏覽器或裝置，請再開一次。</p></details><details><summary>「箱型」和「突破」是什麼？</summary><p>股價一段時間在高點和低點中間來回，就像在箱子裡。收盤超過前一個高點，叫向上突破。有時隔天會跌回去，所以清單只供練習。</p></details><details><summary>分 K 和日線有什麼不同？</summary><p>日線用每天的價格，分 K 可以看開盤後特定分鐘的價格。試算可選 09:05、09:15 起的第一筆可用價格，或先看前 5 分鐘。沒有可靠資料就略過，絕不拿開盤價冒充。</p></details><details><summary>什麼時候會賣？</summary><p>預設找一個比前後各兩天都低的低點，等後兩天收盤才確認。之後收盤跌破最新確認的低點，就在下一個能成交的時點模擬賣出。帳戶裡手動練習的股票仍需自己決定何時賣。</p></details></article>
 <article class="card"><h2>保存我的練習</h2><p>帳本只在這個瀏覽器。清除網站資料可能會遺失，請定期備份。</p><button id="backup">下載帳本備份</button><label>還原到相同範圍的空白帳戶<input id="restore" type="file" accept=".json"></label><p id="restoreMsg"></p><a href="./view.html">查看以前下載的試算檔 ↗</a></article>
-<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後先檢查兩市日線，晚上再核對分 K，開啟網頁時讀回結果。排程可能延遲。開啟頁面時才會顯示你設定的提醒。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.7　僅供模擬，沒有券商連線。</small></article></section>
+<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後先檢查兩市日線，晚上再核對分 K，開啟網頁時讀回結果。排程可能延遲。開啟頁面時才會顯示你設定的提醒。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.8　僅供模擬，沒有券商連線。</small></article></section>
 </main>
 <nav aria-label="主要功能"><button data-page="home">首頁</button><button data-page="scan">找股票</button><button data-page="deal">買賣</button><button data-page="stock">看圖</button><button data-page="account">帳戶</button></nav></body></html>

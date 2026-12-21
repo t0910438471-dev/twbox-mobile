@@ -76,7 +76,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=777')
+ worker=new Worker('./worker.js?v=778')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -148,7 +148,7 @@ async function load(o,refresh=false){
 
 
  message('asof','▣  '+iso(v.latest)+'　·　'+helpText[v.mode]+'　›')
- message('source',helpText[v.mode]+'，共 '+money(v.count)+' 檔。日線從 '+iso(v.first)+' 到 '+iso(v.latest)+'。'+(v.mode==='pack'?'分 K 可試算 2023-05-22 至 '+iso(v.minuteLast)+'。只保留試算時點，沒有完整的每分鐘走勢。':'用你的專屬連結開通後，就可以用分 K 試算。'))
+ message('source',helpText[v.mode]+'，共 '+money(v.count)+' 檔。日線從 '+iso(v.first)+' 到 '+iso(v.latest)+'。'+(v.mode==='pack'?'分 K 可試算 2023-05-22 至 '+iso(v.minuteLast)+'。盤中停損從 2023-05-23 起，按分鐘摘要判斷，不提供完整逐分鐘圖。':'用你的專屬連結開通後，就可以用分 K 試算。'))
  message('syncState',v.cloud?'雲端已檢查到 '+iso(v.cloud)+'。'+(v.delay||''):(v.delay||'以頁面顯示的日期為準。'))
  $('orderDate').max=$('orderDate').value=iso(v.latest);$('orderDate').min=iso(v.first)
  await observe();await refreshTools(!old)
@@ -452,7 +452,7 @@ async function refreshTools(reset){
  saved=storage(key)
  if(!saved||!presets[saved.preset]||!saved.rules)saved=null
  if(reset){chooseSet(saved?.preset||0,saved?.rules);$('filterWord').value=saved?.word||'';$('saveFilter').checked=!!saved}
- await notifications(false);await refreshDaily()
+ await notifications(false);await refreshDaily();await refreshReplay()
  if(!reset&&queryNow&&!queryNow.history){queryNow.from=queryNow.to=config.latest;await searchNow(0,false,true)}
  if(current==='stock'&&!graph)setTimeout(()=>openChart(),0)
 }
@@ -770,7 +770,7 @@ function labPic(k){
 function labExplain(k){
  const [title,,brief,how,ref]=lessons[k],url=ref==='channel'?'https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels':'https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/'+ref
  $('labInfo').innerHTML='<h2>'+title+'</h2>'+labPic(k)+'<small>走勢示意，與實際股價無關</small><p>'+brief+'</p><div class="tip"><b>怎麼判斷？</b><p>'+how+'</p></div>'+(ref?'<p><a href="'+url+'" target="_blank" rel="noreferrer">閱讀原理（英文）↗</a></p>':'')
- $('labLesson').showModal()
+ if(watchMin&&labStep===3&&touchKinds.includes(k)&&($('watchScope').value==='all'||!['target','take'].includes(k)))$('labInfo').insertAdjacentHTML('afterbegin','<p class="tip">你已啟用盤中回放。下方用收盤舉例，這次改用每分鐘的高低價，觸發後等下一根有成交的分 K 試賣。</p>');$('labLesson').showModal()
 }
 
 let labStep=1,labSide='b',labScroll=0,labLimit=12,labResult=null,labPending=null
@@ -791,7 +791,7 @@ function labStage(n,top=true){
   message('labPlan',iso(lab.date)+' 選出 '+Object.keys(lab.orders).length+' 檔，'+iso(next)+' 試買。每天收盤檢查一次，符合時最快下一個交易日賣。')
   $('labEnd').min=iso(next)
   if(asNum($('labEnd').value)<next)$('labEnd').value=iso(config.latest)
-  renderRules('s')
+  watchMode(watchMin&&config.unlocked&&lab.next>=20230523&&lab.next<=config.minuteLast)
  }
  if(top&&current==='lab')window.scrollTo(0,0)
 }
@@ -799,7 +799,7 @@ function initLab(reset){
  if(!config?.dates)return
  const ds=config.dates
  $('labDate').min=iso(config.first);$('labDate').max=iso(ds.at(-2));$('labEnd').max=iso(config.latest)
- if(reset||!$('labDate').value){
+ if(reset||!$('labDate').value){watchMode(false);
   lab.oldScan=null;lab.rows=[];lab.orders={};labResult=null
   $('labDate').value=iso(dateBefore(Math.min(60,Math.max(2,Math.floor(ds.length/2)))))
   $('labEnd').value=iso(config.latest);$('labAt').value='open'
@@ -816,14 +816,15 @@ function oldSummary(x){
 }
 function renderRules(side){
  const isBuy=side==='b',node=$(isBuy?'labBuy':'labSell'),r=lab[ruleKey(side)],ks=Object.keys(r),flag=lab[logicKey(side)]
+ const intra=!isBuy&&watchMin
  const logic=flag===isBuy?'任一':'全部'
  if(isBuy){
   $('labImported').hidden=!lab.oldScan
   if(lab.oldScan)$('labImported').innerHTML=oldSummary(lab.oldScan)+'<button class="wide" id="labDetach">改從所有股票挑</button>'
  }
- node.innerHTML='<div class="labLogic"><strong>'+ks.length+' 個條件</strong><button data-logic="'+side+'">'+logic+'符合 ⇄</button></div><small>'+(isBuy?(flag?'至少中一項就列出。':'每一項都要符合才列出。'):(flag?'同一天必須全部符合才準備賣，連停損也會等。':'只要有一項符合就準備賣，不用等其他條件。'))+'</small>'+
- ks.map(k=>{const s=labSpec[k]
- return '<article class="card labRule">'+labPic(k)+'<div><strong>'+lessons[k][0]+'</strong><p>'+lessons[k][2]+'</p>'+(s.length>1?'<div class="labInput"><input type="number" inputmode="'+(s[4]===1?'numeric':'decimal')+'" step="any" aria-label="'+lessons[k][0]+'" min="'+s[2]+'" max="'+s[3]+'" value="'+Number(r[k])+'" data-val="'+k+'" data-side="'+side+'"><b>'+s[5]+'</b></div>':'')+'</div><div><button class="labQ" data-lesson="'+k+'" aria-label="了解'+lessons[k][0]+'">?</button><button class="labQ" data-remove="'+k+'" data-side="'+side+'" aria-label="移除'+lessons[k][0]+'">×</button></div></article>'}).join('')+
+ node.innerHTML='<div class="labLogic"><strong>'+ks.length+' 個條件</strong><button data-logic="'+side+'" '+(intra?'disabled':'')+'>'+logic+'符合 '+(intra?'':'⇄')+'</button></div><small>'+(isBuy?(flag?'至少中一項就列出。':'每一項都要符合才列出。'):(flag?'同一天必須全部符合才準備賣，連停損也會等。':'只要有一項符合就準備賣，不用等其他條件。'))+'</small>'+
+ ks.map(k=>{const s=labSpec[k],live=intra&&touchKinds.includes(k)&&($('watchScope').value==='all'||!['target','take'].includes(k))
+ return '<article class="card labRule">'+labPic(k)+'<div><strong>'+lessons[k][0]+'</strong>'+(intra?'<span class="inBadge">'+(live?'盤中':'收盤')+'</span>':'')+'<p>'+(live?lessons[k][2].replace('收盤','盤中價格').replace('實際盤中價格','盤中價格'):lessons[k][2])+'</p>'+(s.length>1?'<div class="labInput"><input type="number" inputmode="'+(s[4]===1?'numeric':'decimal')+'" step="any" aria-label="'+lessons[k][0]+'" min="'+s[2]+'" max="'+s[3]+'" value="'+Number(r[k])+'" data-val="'+k+'" data-side="'+side+'"><b>'+s[5]+'</b></div>':'')+'</div><div><button class="labQ" data-lesson="'+k+'" aria-label="了解'+lessons[k][0]+'">?</button><button class="labQ" data-remove="'+k+'" data-side="'+side+'" aria-label="移除'+lessons[k][0]+'">×</button></div></article>'}).join('')+
  (!ks.length?'<p class="tip">'+(isBuy?'目前不加限制，列出當天有交易的股票。':'請選至少一種賣法。')+'</p>':'')+
  '<button class="wide labAdd" data-add="'+side+'">＋ 選擇更多'+(isBuy?'選股':'賣出')+'條件</button>'
  const arr=isBuy?[{hi:20,vol:1.5},{stack:true,small:3},{}]:[{stop:7,take:15,days:20},{trail:8,swing:true},{}]
@@ -864,7 +865,7 @@ document.addEventListener('click',e=>{
  if(d.step&&+d.step<labStep)labStage(+d.step)
  if(btn.id==='labDetach'){lab.oldScan=null;renderRules('b')}
  if(d.remove){delete lab[ruleKey(d.side)][d.remove];renderRules(d.side)}
- if(d.logic){const k=logicKey(d.logic);lab[k]=!lab[k];renderRules(d.logic)}
+ if(d.logic&&!(watchMin&&d.logic==='s')){const k=logicKey(d.logic);lab[k]=!lab[k];renderRules(d.logic)}
  if(d.add){
   labSide=d.add;labPending={...lab[ruleKey(labSide)]};$('labFind').value=''
   message('labTitle',labSide==='b'?'想挑哪種股票？':'想在何時賣？')
@@ -900,7 +901,7 @@ async function labSearchNow(pre){
   const x=await api('labSearch',query)
   if(!x.rows.length)throw Error('這天沒有符合的股票。可以拿掉一個條件，或把「全部符合」切成「任一符合」。')
   if(key!==lab.key)lab.orders={}
-  lab.key=key;lab.date=date;lab.rows=x.rows;lab.next=x.next
+  $('kitPicked').hidden=true;lab.key=key;lab.date=date;lab.rows=x.rows;lab.next=x.next
   if(pre&&x.rows.some(z=>z.id===pre))lab.orders={[pre]:1}
   $('labWord').value='';$('labSort').value='original';labLimit=12;labStage(2)
  }catch(e){labErr(e.message)}finally{message('labSearch','下一步　挑股票 →');disable(false)}
@@ -981,21 +982,21 @@ function labReasons(z,p){
  return z.reasons.map(k=>labLabel(k,p.sell[k])+(actual[k]?'（當天 '+actual[k]+'）':'')).join('、')+(!z.sale?'。已達條件，仍在等成交。':'')+(z.delay?' 因'+z.block+'，等了 '+z.delay+' 個交易日。':'')
 }
 function labDeal(z,p){
- const point=(label,date,px)=>'<div><small>'+(date?iso(date):'—')+'</small><i></i>'+label+'<b>'+(px?price(px)+' 元':'—')+'</b></div>'
+ const point=(label,date,px,at)=>'<div><small>'+(date?iso(date):'—')+'</small>'+(at?'<em>'+at+'</em>':'')+'<i></i>'+label+'<b>'+(px?price(px)+' 元':'—')+'</b></div>'
  return '<article class="card labDeal"><div class="row"><h2>'+esc(z.name)+' '+z.id+'</h2><strong class="'+(z.pnl>0?'earned':'spent')+'">'+(z.skip?'未買入':z.sale?'已賣出':z.write?'列為全損':'持有中')+'</strong></div>'+
- (z.skip?'':'<div class="row"><b>'+z.lots+' 張 · '+(z.write?'停止估值':z.hold+' 個交易日')+'</b><b>'+labMoney(z.pnl)+'（'+signed(z.ret,'%')+'）</b></div><div class="labTimeline">'+point('買進',z.buy,z.buyPrice)+point('達到條件',z.signal,z.trigger)+point(z.sale?'賣出':z.write?'下市紀錄':'最後報價',z.sale||z.write||z.seen,z.write?null:z.price)+'</div>')+
- '<p class="tip">'+esc(labReasons(z,p))+'</p>'+
+ (z.skip?'':'<div class="row"><b>'+z.lots+' 張 · '+(z.write?'停止估值':z.hold+' 個交易日')+'</b><b>'+labMoney(z.pnl)+'（'+signed(z.ret,'%')+'）</b></div><div class="labTimeline">'+point('買進',z.buy,z.buyPrice,p.touch?'開盤':'')+point(z.touch?'盤中觸價':'達到條件',z.signal,z.trigger,p.touch?(z.touch?minuteClock(z.touch.minute):z.signal?'收盤':'—'):'')+point(z.sale?'賣出':z.write?'下市紀錄':'最後報價',z.sale||z.write||z.seen,z.write?null:z.price,p.touch?(z.sale?(minuteClock(z.soldAt)||'開盤'):'—'):'')+'</div>')+
+ touchNote(z)+'<p class="tip">'+esc(labReasons(z,p))+'</p>'+
  (z.skip?'':'<small>含買進費用投入 '+money(z.cost)+' 元。買賣費用共 '+money(z.fees)+' 元'+(!z.sale&&!z.write?'（含預估賣出費用）':'')+'。'+(z.missing?'期間缺 '+z.missing+' 天報價，部分日期只能沿用舊價。':'')+'</small>')+
  '<button data-chartlab="'+z.id+'" data-asof="'+(z.sale||z.seen||p.date)+'" data-buyday="'+(z.buy||'')+'" data-sellday="'+(z.sale||0)+'" class="wide labLink">'+(z.skip?'看選股時走勢':'在走勢圖上看這筆交易')+' ›</button></article>'
 }
 function labFinish(p,x){
  const closed=x.list.filter(z=>z.sale),n=x.list.filter(z=>z.buy).length,best=closed.slice().sort((a,b)=>b.pnl-a.pnl)[0]
  const metric=(a,b)=>'<div>'+a+'<b>'+b+'</b></div>'
- const history=storage('labRecent777')||[],brief={date:p.date,to:p.to,cap:p.capital,ret:x.ret,dd:x.dd,pnl:x.pnl,sell:(p.all?'全部':'任一')+' · '+ruleText(p.sell),ids:Object.keys(p.orders).map(k=>k+(p.equal?'':'×'+p.orders[k])).join('、'),timing:$('labAt').selectedOptions[0].textContent}
+ const history=storage('labRecent777')||[],brief={date:p.date,to:p.to,cap:p.capital,ret:x.ret,dd:x.dd,pnl:x.pnl,sell:(p.all?'全部':'任一')+' · '+ruleText(p.sell),ids:Object.keys(p.orders).map(k=>k+(p.equal?'':'×'+p.orders[k])).join('、'),timing:p.touch?'開盤買 · '+(p.protect?'盤中只防跌':'盤中判斷')+(p.same?'（含買進當天）':'（從隔天起）'):$('labAt').selectedOptions[0].textContent}
  const prior=history.find(h=>h.date===p.date&&h.to===p.to&&h.cap===p.capital&&h.ids===brief.ids&&h.timing===brief.timing)
  storage('labRecent777',[brief,...history.slice(0,9)])
- $('labFour').innerHTML='<h2>這次賺了多少？</h2><p>'+iso(p.date)+' 到 '+iso(p.to)+' · 本金 '+money(p.capital)+' 元</p><div class="labHero"><div>'+(x.open?'已賣出加上持有中估計':'已扣除交易費用')+'</div><strong>'+labMoney(x.pnl)+'</strong><div>整筆本金 '+signed(x.ret,'%')+'　·　大盤 '+signed(x.benchmark,'%')+'</div>'+labGraph(x)+'<div class="labLegend">━ 我的總資產　　 ┄ 同本金跟著大盤</div><div class="labMetrics">'+metric('買到',n+' 檔')+metric('賣出',x.sold+' 檔')+metric('賣出有賺',x.sold?x.win+' / '+x.sold:'—')+'</div></div>'+
- '<article class="card"><h2>錢去哪了？</h2>'+[['已賣出賺賠',labMoney(x.book)],['還有 '+x.open+' 檔，估計賺賠',labMoney(x.pending)],...(x.loss?[['列為全損',labMoney(x.loss)]]:[]),['結束時總資產',money(x.value)+' 元'],['已扣的費用與預估費用',money(x.fees)+' 元'],['從高點最多跌過',pc(x.dd)],['平均有多少錢在股票裡',pc(x.exposure)]].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+
+ $('labFour').innerHTML=(x.gaps?'<p class="gapWarn">有 '+x.gaps+' 個持股交易日缺少完整分 K，可能漏賣。以下僅供檢查，請勿用來判定哪種賣法較好。</p>':'')+'<h2>這次賺了多少？</h2><p>'+iso(p.date)+' 到 '+iso(p.to)+' · 本金 '+money(p.capital)+' 元</p><div class="labHero"><div>'+(x.open?'已賣出加上持有中估計':'已扣除交易費用')+'</div><strong>'+labMoney(x.pnl)+'</strong><div>整筆本金 '+signed(x.ret,'%')+'　·　大盤 '+signed(x.benchmark,'%')+'</div>'+labGraph(x)+'<div class="labLegend">━ 我的總資產　　 ┄ 同本金跟著大盤</div><div class="labMetrics">'+metric('買到',n+' 檔')+metric('賣出',x.sold+' 檔')+metric('賣出有賺',x.sold?x.win+' / '+x.sold:'—')+'</div></div>'+
+ minSummary(p,x)+'<article class="card"><h2>錢去哪了？</h2>'+[['已賣出賺賠',labMoney(x.book)],['還有 '+x.open+' 檔，估計賺賠',labMoney(x.pending)],...(x.loss?[['列為全損',labMoney(x.loss)]]:[]),['結束時總資產',money(x.value)+' 元'],['已扣的費用與預估費用',money(x.fees)+' 元'],['從高點最多跌過',pc(x.dd)],['平均有多少錢在股票裡',pc(x.exposure)]].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+
  '<p class="tip">'+(!n?'沒有買到任何股票，請看下面的原因。':x.sold?'已賣 '+x.sold+' 筆，其中 '+x.win+' 筆賺錢（'+pc(x.win/x.sold*100)+'）。'+(best?.pnl>0?'若拿掉最賺的 '+best.id+'，其餘已賣合計 '+labMoney(x.book-best.pnl)+'。':''):'還沒有賣出，不能算賺錢比例。')+'</p><small>大盤用同期間加權指數漲跌，不扣費且全程投入。你的資金可能有部分沒用到。單次結果不能預測未來。</small></article>'+
  (prior?'<article class="card"><h2>跟上次比一比</h2><p>上次同一批股票和期間：'+esc(prior.sell)+'。上次 '+labMoney(prior.pnl)+'，從高點最多跌 '+pc(prior.dd)+'。</p>這次差額 '+labMoney(x.pnl-prior.pnl)+'。</article>':'')+
  '<details class="card"><summary>核對這次的買賣規則</summary><p>'+(p.oldScan?oldSummary(p.oldScan)+'。':'')+'選股（'+(p.any?'任一':'全部')+'）：'+esc(ruleText(p.buy))+'</p><p>賣出（'+(p.all?'全部':'任一')+'）：'+esc(ruleText(p.sell))+'</p><p>'+brief.timing+'，'+(p.equal?'平均分錢':'自己填張數')+'。實際成交價可能與觸發日不同。</p></details><div class="pair"><button id="labChange">換賣法再試</button><button id="labRestart">換選股日</button></div><h2 class="labHeading">逐筆看原因</h2>'+
@@ -1003,10 +1004,10 @@ function labFinish(p,x){
  $('labChange').onclick=()=>labStage(3);$('labRestart').onclick=()=>labStage(1)
  $('labJSON').onclick=()=>download(JSON.stringify({params:p,result:x}),'選股驗證-'+p.date+'.json')
  $('labCSV').onclick=()=>{
-  const csv=[['代號','名稱','選股日','張數','買進日','買價','達到條件','判斷收盤價','成交日','賣價或估價','最後報價日','狀態','原因','費用','淨損益含估計','報酬率%'],...x.list.map(z=>[z.id,z.name,p.date,z.lots,z.buy,z.buyPrice,z.signal||'',z.trigger,z.sale||'',z.write?'':z.price,z.sale||z.seen,z.skip?'未買入':z.sale?'已賣出':z.write?'全損':'持有估計',labReasons(z,p),z.fees,z.pnl,z.ret])]
+  const csv=[['代號','名稱','選股日','張數','買進日','買價','達到條件','觸發參考價','觸發方式或時間','設定門檻','同分鐘雙觸','缺分K天數','賣出時間','成交日','賣價或估價','最後報價日','狀態','原因','費用','淨損益含估計','報酬率%'],...x.list.map(z=>[z.id,z.name,p.date,z.lots,z.buy,z.buyPrice,z.signal||'',z.trigger,z.touch?minuteClock(z.touch.minute):z.signal?'收盤':'',z.touch?.line,z.touch?.tie?'是':'',z.gaps||0,z.sale?(minuteClock(z.soldAt)||$('labAt').selectedOptions[0].textContent):'',z.sale||'',z.write?'':z.price,z.sale||z.seen,z.skip?'未買入':z.sale?'已賣出':z.write?'全損':'持有估計',labReasons(z,p),z.fees,z.pnl,z.ret])]
   download('\ufeff'+csv.map(a=>a.map(v=>'"'+(typeof v==='string'&&/^[=+@-]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n'),'選股驗證-'+p.date+'.csv','text/csv')
  }
- labStage(4)
+ labStage(4);attachReplay(p,x)
 }
 $('labGo').onclick=async()=>{
  if(busy)return
@@ -1014,9 +1015,9 @@ $('labGo').onclick=async()=>{
   checkRules('s')
   const to=asNum($('labEnd').value)
   if(!config.dates.includes(to)||to<=lab.date)throw Error('結束日要選比選股日晚的交易日。可用 '+iso(config.dates.findLast(d=>d<=to&&d>lab.date)||config.latest)+'。')
-  const p=JSON.parse(JSON.stringify({...labQuery(),capital:+$('labCapital').value,orders:lab.orders,equal:lab.equal,sell:lab.sell,all:lab.all,to,at:$('labAt').value}))
+  const p=JSON.parse(JSON.stringify({...labQuery(),capital:+$('labCapital').value,orders:lab.orders,equal:lab.equal,sell:lab.sell,all:lab.all,to,protect:watchMin&&$('watchScope').value==='protect',at:$('labAt').value,touch:watchMin,same:watchMin&&$('sameWatch').checked}))
   disable(true);message('labGo','逐日檢查賣出條件…')
-  labResult=await api('labRun',p);labFinish(p,labResult)
+  labResult=await runWatch(p);labFinish(p,labResult)
  }catch(e){labErr(e.message)}finally{disable(false);message('labGo','開始驗證 →')}
 }
 const shelfKey='labMethods777'
@@ -1025,7 +1026,7 @@ $('labSave').onclick=()=>{
   checkRules('b');checkRules('s');if(!Object.keys(lab.sell).length)throw Error('請先設定賣出條件。')
   const all=storage(shelfKey)||[]
   if(all.length>=30)throw Error('已保存 30 種方法，請先移除一種。')
-  const item={...labQuery(),all:lab.all,sell:lab.sell,date:asNum($('labDate').value)}
+  const item={...labQuery(),protect:$('watchScope').value==='protect',touch:watchMin,same:$('sameWatch').checked,all:lab.all,sell:lab.sell,date:asNum($('labDate').value)}
   if(!storage(shelfKey,[item,...all]))throw Error('裝置沒有可用的儲存空間。')
   message('labSaved','已存到「選條件 → 我的方法」。可換日期再試。')
  }catch(e){labErr(e.message)}
@@ -1033,12 +1034,12 @@ $('labSave').onclick=()=>{
 $('labLoad').onclick=()=>{
  const arr=storage(shelfKey)||[]
  function paint(){
-  $('labMethods').innerHTML=arr.map((z,i)=>'<article><b>'+iso(z.date)+' 的方法</b><p>'+(z.oldScan?oldSummary(z.oldScan)+'。':'')+'挑股票（'+(z.any?'任一':'全部')+'）：'+esc(ruleText(z.buy))+'</p><p>賣出（'+(z.all?'全部':'任一')+'）：'+esc(ruleText(z.sell))+'</p><div class="pair"><button data-use="'+i+'">套用條件</button><button data-del="'+i+'">移除</button></div></article>').join('')||'<p>還沒儲存方法，請按頁面下方的「儲存我的選法和賣法」。</p>'
+  $('labMethods').innerHTML=arr.map((z,i)=>'<article><b>'+iso(z.date)+' 的方法'+(z.touch?' · 盤中':' · 收盤')+'</b><p>'+(z.oldScan?oldSummary(z.oldScan)+'。':'')+'挑股票（'+(z.any?'任一':'全部')+'）：'+esc(ruleText(z.buy))+'</p><p>賣出（'+(z.all?'全部':'任一')+'）：'+esc(ruleText(z.sell))+'</p><div class="pair"><button data-use="'+i+'">套用條件</button><button data-del="'+i+'">移除</button></div></article>').join('')||'<p>還沒儲存方法，請按頁面下方的「儲存我的選法和賣法」。</p>'
  }
  paint();$('labShelf').showModal()
  $('labMethods').onclick=e=>{
   const d=e.target.dataset
-  if(d.use!=null){const z=arr[+d.use];Object.assign(lab,{buy:z.buy,sell:z.sell,oldScan:z.oldScan,any:z.any,all:z.all,orders:{}});labStage(1);$('labShelf').close()}
+  if(d.use!=null){const z=arr[+d.use];$('watchScope').value=z.protect?'protect':'all';watchMode(z.touch&&config.unlocked);$('sameWatch').checked=z.same!==false;Object.assign(lab,{buy:z.buy,sell:z.sell,oldScan:z.oldScan,any:z.any,all:z.all,orders:{}});labStage(1);$('labShelf').close()}
   if(d.del!=null){arr.splice(+d.del,1);storage(shelfKey,arr);paint()}
  }
 }
@@ -1084,13 +1085,141 @@ $('labNewsClose').onclick=()=>$('labNews').close()
 $('labDailyStop').onclick=()=>{storage(labDailyKey(),null);$('labDailyCard').hidden=true}
 $('labNewsMore').onclick=()=>{dailyLimit+=10;dailyList()}
 $('labNewsBody').onclick=e=>{const id=e.target.closest('button')?.dataset.readstock;if(!id||busy)return;$('labNews').close();jumpChart(id,config.latest)}
-$('labExample').onclick=()=>{
+$('labExample').onclick=()=>{watchMode(false);
  const date=config.dates.find(d=>d>=20240601&&d<=20240607)
  $('labDate').value=iso(date||dateBefore(Math.min(60,Math.floor(config.dates.length/2))))
  $('labEnd').value=iso(date?config.dates.find(d=>d>=20240901)||config.latest:config.latest);$('labAt').value='open'
  $('labCapital').value='1000000';lab.equal=true;lab.orders={};lab.oldScan=null
  lab.buy={hi:20,vol:1.5};lab.sell={stop:7,take:15,days:20};lab.any=lab.all=false;renderRules('b')
  message('labGuide','已填入範例。往下看兩個條件，再按「下一步」和「挑前 3 檔」。')
+}
+
+
+let watchMin=false
+const touchKinds=['stop','take','target','floor','trail']
+const minuteClock=n=>n==null?'':String(9+Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+const Kits=[
+ ['小波動練習','挑最近波動小的股票。漲 8%、跌 5% 或放滿 15 天就準備賣。',{above:60,small:2.5,liquid:500},{stop:5,take:8,days:15}],
+ ['突破後守平均價','挑突破前高、量增兩成的股票。跌 7%、收盤低於 20 天平均價或放滿 40 天就準備賣。',{box:true,vol:1.2},{stop:7,below:20,days:40}],
+ ['創新高練停損','成交量放大到 1.5 倍、收盤超過前 20 天高點。漲 15%、跌 7% 或放滿 20 天就準備賣。',{hi:20,vol:1.5},{stop:7,take:15,days:20}]
+]
+function watchMode(on){
+ watchMin=!!on
+ panel('watchTabs',+watchMin)
+ $('endNote').hidden=watchMin;$('minNote').hidden=!watchMin
+ $('labAt').disabled=watchMin
+ if(watchMin){$('labAt').value='open';lab.all=false}
+ $('labMinute').hidden=watchMin
+ message('watchDates',watchMin?'用開盤價買，逐分鐘檢查。可用期間從 2023-05-23 到 '+iso(config.minuteLast)+'，各檔資料可能不齊。':'')
+ if(labStep===3){
+  message('labPlan',iso(lab.date)+' 挑出 '+Object.keys(lab.orders).length+' 檔，預計 '+iso(lab.next)+' 買進。')
+  renderRules('s')
+ }
+}
+$('endOnly').onclick=()=>{labErr('');watchMode(false)}
+$('eachMin').onclick=()=>{
+ labErr('')
+ if(!config.unlocked)return labErr('盤中回放需要完整版。請先在這個瀏覽器用原本的專屬連結開通，選完整歷史再試。')
+ if(lab.next<20230523||lab.next>config.minuteLast)return labErr('這天沒有可核對的分 K。請回第一步改選 2023-05-23 之後、有分鐘資料的選股日。')
+ watchMode(true)
+ if(!touchKinds.some(k=>k in lab.sell))message('watchDates','請在下方加一個盤中條件，例如跌到這裡就停損。')
+}
+function kitExplain(){
+ message('kitWhy',Kits[+$('kitMenu').value][1])
+}
+$('kitMenu').onchange=kitExplain
+kitExplain()
+$('tryKit').onclick=async()=>{
+ if(!ready||busy)return
+ $('watchScope').value='all';const [name,,buy,sell]=Kits[+$('kitMenu').value]
+ lab.buy={...buy};lab.sell={...sell};lab.any=false;lab.all=false;lab.oldScan=null;lab.orders={};lab.equal=true
+ $('labAt').value='open';$('sameWatch').checked=true
+ const t=config.dates.indexOf(asNum($('labDate').value))
+ const okM=config.unlocked&&t>=0&&config.dates[t+1]>=20230523&&config.dates[t+1]<=config.minuteLast
+ watchMode(okM)
+ if(t>=0)$('labEnd').value=iso(Math.min(config.dates[t+60]||config.latest,okM?config.minuteLast:config.latest))
+ renderRules('b')
+ await labSearchNow()
+ if(labStep===2){
+  $('labFirst').click()
+  message('kitPicked',name+' · 已按成交金額估計值選前 3 檔，不足就全選。可換股票或改本金。'+(okM?'已開啟盤中判斷。':'本次用收盤判斷。'))
+  $('kitPicked').hidden=false
+ }
+}
+function minSummary(p,x){
+ if(!p.touch)return ''
+ const sold=x.list.filter(z=>z.soldAt!=null).length
+ const other=x.compare
+ return '<section class="card watchSummary"><h2>盤中賣，結果有差嗎？</h2><div class="pair"><div>盤中'+(p.protect?'只防跌':'碰價')+'<b>'+labMoney(x.pnl)+'</b><small>最多跌 '+pc(x.dd)+'</small></div><div>等到收盤<b>'+labMoney(other.pnl)+'</b><small>最多跌 '+pc(other.dd)+'</small></div></div><p>同一批股票和本金，盤中判斷'+(Math.abs(x.pnl-other.pnl)<.5?'結果相同。':(x.pnl>other.pnl?'多了 ':'少了 ')+money(Math.abs(x.pnl-other.pnl))+' 元。')+'共核對 '+x.checked+' 個持股交易日，'+sold+' 檔在觸價當天賣出。</p><small>跌幅用每天結束時的資產計算。'+(p.same?'買入日也可賣，未套用當沖稅率優惠。':'買入日不檢查盤中價。')+'</small></section>'
+}
+function touchNote(z){
+ const a=z.touch
+ const missing=z.gaps?'<p class="gapWarn">缺 '+z.gaps+' 天可核對的分 K，第一次在 '+iso(z.gapDay)+'，可能漏掉交易。</p>':''
+ if(!a)return missing
+ return missing+'<div class="touchNote"><b>'+minuteClock(a.minute)+' '+(a.side<0?'跌到':'漲到')+'門檻</b><p>設定的價位是 '+Number(a.line.toFixed(5)).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:5})+' 元。這分鐘'+(a.side<0?'最低':'最高')+'到 '+price(a.extreme)+' 元。'+(z.soldAt!=null?'下一根有成交的分 K 在 '+minuteClock(z.soldAt)+' 開出 '+price(z.price)+' 元，按此價試賣。':z.deferred?'當天無法成交，改等後續開盤。':'')+'</p>'+(a.tie?'<small>同一分鐘上下都碰到，先後無法確認，先算下跌的條件。</small>':'')+(z.sale===z.buy?'<small>假設當天能買賣，按一般賣出稅計費。</small>':'')+'</div>'
+}
+async function runWatch(p){
+ if(p.touch){
+  if(!touchKinds.some(k=>k in p.sell&&(!p.protect||!['target','take'].includes(k))))throw Error('請加一個盤中條件，例如跌到這裡就停損。')
+  if(p.to>config.minuteLast)throw Error('分 K 只到 '+iso(config.minuteLast)+'，請縮短日期或改用收盤。')
+  message('labGo','正在核對分 K 和賣出時間…')
+ }
+ const x=await api('labRun',p)
+ if(p.touch){
+  const y=await api('labRun',{...p,touch:false})
+  x.compare={pnl:y.pnl,dd:y.dd,sold:y.sold,ret:y.ret,list:y.list}
+ }
+ return x
+}
+$('watchScope').onchange=()=>renderRules('s')
+function watchTerms(){
+ return watchMin?'盤中價格只要碰到門檻就會觸發。停損和停利按買入價算，回落按買價和先前最高收盤價中較高的那個算。':''
+}
+
+
+const replayKey='M778:ongoing'
+let watchReplay=null
+async function refreshReplay(){
+ const source=storage(replayKey)
+ watchReplay=null
+ $('replayBox').hidden=!source||!config.unlocked
+ if($('replayBox').hidden)return
+ $('seeReplay').disabled=true
+ try{
+  const p={...source,to:Math.min(config.latest,config.minuteLast)}
+  if(p.to<=p.date||p.to<source.to)throw Error('這次的資料不足，暫時保留原設定。')
+  const x=await api('labRun',p)
+  watchReplay={x,p}
+  message('replaySummary',iso(p.date)+' 選股，已重算到 '+iso(p.to)+'。已賣 '+x.sold+' 檔，還有 '+x.open+' 檔。含持有中估算 '+labMoney(x.pnl)+'。'+(x.gaps?'缺 '+x.gaps+' 個持股日分 K，結果可能不完整。':'')+(p.to<config.latest?'分 K 尚未追上日線。':''))
+  $('seeReplay').disabled=false
+ }catch(e){message('replaySummary',e.message||'請重新整理再試。')}
+}
+function attachReplay(p,x){
+ if(!p.touch||!x.open)return
+ const node=document.createElement('article');node.className='card'
+ node.innerHTML='<h2>還沒賣完，想繼續看嗎？</h2><p>每次開啟或更新首頁，用這批股票重算到最新分 K，符合條件就記下模擬賣出。只在這個瀏覽器追蹤一組，不改練習帳戶。</p><button class="wide" id="saveReplay">'+(storage(replayKey)?'改為追蹤這一組':'接著追蹤這一組')+'</button><p id="trackingMsg" role="status"></p>'
+ $('labFour').querySelector('.watchSummary').after(node)
+ $('saveReplay').onclick=async()=>{
+  if(busy)return
+  if(!storage(replayKey,p))return message('trackingMsg','裝置空間不足，無法儲存。')
+  disable(true)
+  try{await refreshReplay();message('trackingMsg','已儲存。回首頁看「盤中規則追蹤」。')}finally{disable(false)}
+ }
+}
+$('endReplay').onclick=()=>{storage(replayKey,null);watchReplay=null;$('replayBox').hidden=true}
+$('seeReplay').onclick=async()=>{
+ if(!watchReplay||busy)return
+ const {x,p}=watchReplay
+ disable(true)
+ try{
+  const y=await api('labRun',{...p,touch:false})
+  x.compare={pnl:y.pnl,dd:y.dd,sold:y.sold,ret:y.ret,list:y.list}
+  const {rows,next}=await api('labSearch',p)
+  Object.assign(lab,JSON.parse(JSON.stringify(p)),{rows,next,key:null})
+  $('labCapital').value=p.capital;$('labDate').value=iso(p.date);$('labEnd').value=iso(p.to)
+  $('labWord').value='';$('labSort').value='original';$('sameWatch').checked=p.same;$('watchScope').value=p.protect?'protect':'all'
+  watchMode(true);labResult=x;page('lab');labFinish(p,x)
+ }catch(e){message('replaySummary','這次無法重算。'+e.message)}finally{disable(false)}
 }
 
 

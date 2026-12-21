@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css"><script defer src="./practice.js"></script></head>
+<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css"><script defer src="./practice.js?v=775"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -35,7 +35,7 @@
 <button class="card action" data-page="trial"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></i><span>以前買會怎樣？<small>用歷史資料試算</small></span><i class="chev"></i></button></div>
 <article class="card intro"><div class="row"><h2>第一次使用</h2><button data-page="account" class="to-account">去練習買賣 ›</button></div>
 <ol><li><div><strong>先看觀察名單</strong>，了解股票為什麼入選。</div></li><li><div><strong>用過去的資料試算</strong>，看可能賺或賠多少。</div></li><li><div><strong>練習買一張</strong>，到帳戶看手上有哪些股票。</div></li></ol>
-<button id="asof" data-page="help">查看資料與使用說明</button></article>
+<p id="minuteUpdate" role="status" hidden></p><button id="asof" data-page="help">查看資料與使用說明</button></article>
 </section>
 <section id="watch" hidden><h1><span class="symbol" data-icon="watch"></span>盤後觀察名單</h1>
 <p id="watchDate"></p><p>收盤價超過前一段時間的高點，才會列入買進觀察。入選不代表接下來一定上漲。</p>
@@ -48,7 +48,7 @@
 <article class="card"><h2><i>1</i>你想投入多少錢？</h2><label class="cash"><input name="capital" type="number" min="1" max="1000000000000" required inputmode="numeric" aria-label="試算本金"><span>元</span></label><div class="chips" id="cashQuick"></div></article>
 <article class="card"><h2><i>2</i>要試多久？</h2><div class="chips" id="timeQuick"></div>
 <details><summary id="range">自己選日期</summary><div class="pair"><label>從哪天開始<input name="from" type="date" required></label><label>算到哪天<input name="to" type="date" required></label></div></details>
-<label>用什麼時候的價格？<select name="timing"><option value="0">隔天開盤時</option><option value="5">早上 9 點 05 分起（分 K）</option><option value="15">早上 9 點 15 分起（分 K）</option><option value="1">先看開盤 5 分鐘，再決定買賣</option></select></label><small id="minuteNote"></small></article>
+<label>用什麼時候的價格？<select name="timing"><option value="0">隔天開盤時</option><option value="5">早上 9 點 05 分起（分 K）</option><option value="15">早上 9 點 15 分起（分 K）</option><option value="1">先看開盤 5 分鐘，再決定買賣</option></select></label><small id="minuteNote"></small><button type="button" id="latestDay">算到最新可用日</button></article>
 <article class="card"><h2><i>3</i>同時最多買幾檔？</h2><div class="chips" id="slotQuick"></div><input name="slots" type="hidden"></article>
 <details class="card" id="advanced"><summary>進階設定（選填）</summary><div id="advancedFields"></div><button type="button" id="reset">恢復原本的試算條件</button></details>
 <p id="strategy"></p><button class="primary wide" id="go">▶　開始試算</button><p id="err" role="alert"></p></form>
@@ -61,11 +61,11 @@
 <details class="card" id="ticket"><summary>練習買進或賣出</summary><div class="pair"><label>股票代號<input id="code" maxlength="4" inputmode="numeric"></label><label>練習哪一種？<select id="side"><option value="1">買進</option><option value="-1">賣出</option></select></label><label>哪一天決定？<input id="orderDate" type="date"></label><label>幾張？<input id="lots" type="number" min="1" value="1" inputmode="numeric"></label></div><p id="preview"></p><p>一張是 1,000 股。送出後用下一個交易日的開盤價模擬，若遇漲跌停或現金不足，可能買賣不成。</p><button class="primary wide" id="send">確認送出模擬單</button></details>
 <div id="paperMsg" role="status"></div><article class="card"><h2>買賣紀錄</h2><div id="history"></div><button id="cancel" hidden>撤回最後一筆等待中的練習單</button></article></section>
 <section id="help" hidden><h1>新手說明與資料</h1>
-<article class="card"><h2>我正在用哪些資料？</h2><p id="source"></p><p id="syncState"></p><button id="refresh">檢查最新資料</button>
+<article class="card"><h2>我正在用哪些資料？</h2><p id="source"></p><p id="syncState"></p><p id="minuteInfo"></p><button id="refresh">檢查最新資料</button>
 <details><summary>切換資料範圍</summary><label>選擇範圍<select id="mode"><option value="pack">已開通的完整歷史和分 K</option><option value="all">免費上市櫃日線</option><option value="custom">只看指定股票的歷史</option></select></label><label id="spans">交易天數<select id="span"><option>60</option><option>120</option><option>240</option><option>480</option><option>960</option></select></label><label id="symbols" hidden>股票代號，用逗號隔開（最多 40 檔）<input id="custom" value="1101,2330,6488"></label><p>每種清單與天數各有一本帳。切回原範圍就能看到舊紀錄。指定股票會把代號送給 FinMind 查詢。</p><button id="apply">切換範圍</button></details></article>
 <article class="card"><h2>第一次用，先了解這幾件事</h2><details open><summary>怎麼開通完整歷史？</summary><p>先在自己的手機用 Safari 開啟專屬連結。第一次約 60 MB，請保持網路暢通。開通後從一般網址進來即可。不要把專屬連結分享給別人。若清除網站資料、換瀏覽器或裝置，請再開一次。</p></details><details><summary>「箱型」和「突破」是什麼？</summary><p>股價一段時間在高點和低點中間來回，就像在箱子裡。收盤超過前一個高點，叫向上突破。有時隔天會跌回去，所以清單只供練習。</p></details><details><summary>分 K 和日線有什麼不同？</summary><p>日線用每天的價格，分 K 可以看開盤後特定分鐘的價格。試算可選 09:05、09:15 起的第一筆可用價格，或先看前 5 分鐘。沒有可靠資料就略過，絕不拿開盤價冒充。</p></details><details><summary>什麼時候會賣？</summary><p>預設找一個比前後各兩天都低的低點，等後兩天收盤才確認。之後收盤跌破最新確認的低點，就在下一個能成交的時點模擬賣出。帳戶裡手動練習的股票仍需自己決定何時賣。</p></details></article>
 <article class="card"><h2>保存我的練習</h2><p>帳本只在這個瀏覽器。清除網站資料可能會遺失，請定期備份。</p><button id="backup">下載帳本備份</button><label>還原到相同範圍的空白帳戶<input id="restore" type="file" accept=".json"></label><p id="restoreMsg"></p><a href="./view.html">查看以前下載的試算檔 ↗</a></article>
-<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後自動檢查兩市日線，開啟網頁時讀回結果。排程可能延遲。分 K 只算到已驗證的日期。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.4　僅供模擬，沒有券商連線。</small></article></section>
+<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後自動檢查兩市日線，開啟網頁時讀回結果。排程可能延遲。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.5　僅供模擬，沒有券商連線。</small></article></section>
 </main>
 <nav aria-label="主要功能"><button data-page="home">首頁</button><button data-page="watch">觀察</button><button data-page="trial">試算</button><button data-page="account">帳戶</button></nav>
 </body></html>

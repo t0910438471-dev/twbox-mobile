@@ -76,7 +76,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=774')
+ worker=new Worker('./worker.js?v=775')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -136,6 +136,16 @@ async function load(o,refresh=false){
  if(!old||!fields.length){build();$('err').textContent='';r=settings=null;$('result').hidden=true;draft={};$('sort').value='score';$('paperMsg').textContent='';$('ticket').open=false}
  else{dates();if(r&&r.latest!==config.latest){r=null;$('result').hidden=true}}
  message('stamp',iso(v.latest)+' 收盤 · '+(v.mode==='pack'?'已開通':'日線'))
+ $('minuteUpdate').hidden=v.mode!=='pack'
+ if(v.mode==='pack'){
+  const same=v.minuteLast===v.latest
+  message('minuteUpdate','分 K 已更新至 '+iso(v.minuteLast)+(same?'，和日線同一天。':'，尚未追上日線。')+(v.minuteState?' '+v.minuteState:''))
+  $('minuteUpdate').className=same?'':'notice'
+  message('minuteInfo',(v.minuteCount?'最近一天有 '+money(v.minuteCount)+' 檔股票在指定時段有價格。':'')+(v.minuteOmitted?'另有 '+v.minuteOmitted+' 檔未通過核對，已排除。':'')+(v.minuteState||'')+' 選「試算」再選早上 9 點 05 分或 9 點 15 分，就可以用這些價格。')
+ }else message('minuteInfo','完整歷史需要先開通。請在原本電腦打開「M774_開通完整版」，再用 iPhone 相機掃一次，在 Safari 一般分頁開啟。手機不用下載或匯入檔案。')
+
+
+
  message('asof','▣  '+iso(v.latest)+'　·　'+helpText[v.mode]+'　›')
  message('source',helpText[v.mode]+'，共 '+money(v.count)+' 檔。日線從 '+iso(v.first)+' 到 '+iso(v.latest)+'。'+(v.mode==='pack'?'分 K 可試算 2023-05-22 至 '+iso(v.minuteLast)+'。只保留試算時點，沒有完整的每分鐘走勢。':'用你的專屬連結開通後，就可以用分 K 試算。'))
  message('syncState',v.cloud?'雲端已檢查到 '+iso(v.cloud)+'。'+(v.delay||''):(v.delay||'以頁面顯示的日期為準。'))
@@ -227,6 +237,7 @@ function start(n,end){
  d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-n+1);d.setUTCDate(0);d.setUTCDate(Math.min(day,d.getUTCDate()))
  return d.toISOString().slice(0,10)
 }
+$('latestDay').onclick=()=>{if(!ready||busy)return;el('to').value=iso(bounds()[1]);dates();changed()}
 function dates(){
  const [a,b]=bounds().map(iso)
  for(let k of ['from','to']){
@@ -234,7 +245,7 @@ function dates(){
  if(e.value<a||e.value>b)e.value=k==='from'?a:b
  }
  if(el('from').value>=el('to').value){el('from').value=a;el('to').value=b}
- message('minuteNote',config.mode!=='pack'?'目前只用每天的價格。用專屬連結開通後，就能選開盤後的分鐘。':+el('timing').value?'已將可選日期限制在 '+a+' 到 '+b+'。有日期缺少分鐘價格時會略過買進，賣出則等待有資料的交易日。':'選「分 K」可試試晚幾分鐘買賣，日期會依資料範圍調整。')
+ message('latestDay','算到最新可用日 '+b);message('minuteNote',config.mode!=='pack'?'目前只用每天的價格。用專屬連結開通後，就能選開盤後的分鐘。':+el('timing').value?'已將可選日期限制在 '+a+' 到 '+b+'。有日期缺少分鐘價格時會略過買進，賣出則等待有資料的交易日。':'選「分 K」可試試晚幾分鐘買賣，日期會依資料範圍調整。')
  describe()
 }
 function describe(){
@@ -291,7 +302,7 @@ function build(){
  add('slip','每次成交多算的價差 %',null,'模擬買貴一點、賣便宜一點。')
  chips('cashQuick',[10,50,100,300].map(n=>[n*1e4,n+' 萬']),v=>el('capital').value=v)
  chips('slotQuick',[1,3,5,10,15,20].map(n=>[n,n+' 檔']),v=>el('slots').value=v)
- chips('timeQuick',[[3,'3 個月'],[6,'半年'],[12,'1 年'],[36,'3 年'],[60,'5 年'],[0,'全部']],n=>{el('to').value||=iso(bounds()[1]);el('from').value=start(n,el('to').value)})
+ chips('timeQuick',[[3,'3 個月'],[6,'半年'],[12,'1 年'],[36,'3 年'],[60,'5 年'],[0,'全部']],n=>{el('to').value=iso(bounds()[1]);el('from').value=start(n,el('to').value)})
  dates()
 }
 function changed(){dirty=true;if(r){$('result').hidden=true;message('err','你已修改條件，請再按一次「開始試算」。')}}

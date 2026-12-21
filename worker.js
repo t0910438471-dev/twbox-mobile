@@ -266,18 +266,41 @@ function compact(a,f){
 }
 
 
+const minuteRoot='https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/sealed-minutes/'
 async function addTimes(src,keys){
  if(src.end<20261221)return
- try{
- const sha='d29d7b0fcb14d88fa8cdf042c4036bb77327b57a3934c007882167f7fa834ded'
- const b=await bin('./minute-20261221.bin',sha,sha)
- const dk=await sub.unwrapKey('raw',b.subarray(0,384),keys.rsa,'RSA-OAEP','AES-GCM',false,['decrypt'])
- const data=await decrypt(dk,b.subarray(384),'minute20261221')
- const raw=JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
- ok(raw.day==='20261221'&&Object.keys(raw.list).length>1400&&Object.entries(raw.list).every(([k,a])=>/^\d{4}$/.test(k)&&a.length===3&&a.every(x=>Number.isSafeInteger(x)&&x>=0)))
- src.times=raw.list
- }catch{src.delay=(src.delay||'')+' 分 K 最新補充檔未讀取，暫時只算到 2026-12-18。'}
+ const dates=src.idx.filter(x=>x.d>=20261221).map(x=>String(x.d))
+ const prefix='775:minute:index'
+ let catalog=await cache(prefix),state=''
+ if(dates.length>1){
+  try{
+   const resp=await fetch(minuteRoot+'index.json?v='+Math.floor(Date.now()/600000),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})
+   ok(resp.ok)
+   const data=await resp.json()
+   ok(data.days.length<=7000&&data.days.length>=(catalog?.days.length||0)&&data.days.every((x,i)=>/^\d{8}$/.test(x.day)&&/^[a-f0-9]{64}$/.test(x.sha)&&x.day>(data.days[i-1]?.day||'20261221')&&x.matched>=Math.ceil(.99*x.total)&&x.total>1400&&x.count<=x.matched&&x.count>=x.total*.5))
+   ok(data.asOf===(data.days.at(-1)?.day||'20261221'))
+   await cache(prefix,data);catalog=data
+  }catch{state='連不上最新的分 K 目錄，先用已驗證的資料。'}
+ }
+ const items=[{day:'20261221',sha:'d29d7b0fcb14d88fa8cdf042c4036bb77327b57a3934c007882167f7fa834ded',count:1544},...(catalog?.days||[])]
+ src.times=[]
+ for(const [i,day] of dates.entries()){
+  const item=items[i]
+  if(!item||item.day!==day){state||='分 K 還沒更新到最近的收盤日，請稍後再看。';break}
+  try{
+   const url=i===0?'./minute-20261221.bin':minuteRoot+day+'.bin'
+   const b=await bin(url,item.sha,item.sha)
+   const dk=await sub.unwrapKey('raw',b.subarray(0,384),keys.rsa,'RSA-OAEP','AES-GCM',false,['decrypt'])
+   const data=await decrypt(dk,b.subarray(384),'minute'+day)
+   const raw=JSON.parse(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+   ok(raw.day===day&&Object.keys(raw.list).length===item.count&&Object.entries(raw.list).every(([k,a])=>/^\d{4}$/.test(k)&&a.length===3&&a.every(x=>Number.isSafeInteger(x)&&x>=0&&x<21474836)&&(a[0]||a[1])))
+   if(i)ok(raw.stats.matched===item.matched&&raw.stats.total===item.total&&raw.stats.count===item.count&&raw.fail.length===item.total-item.matched)
+   src.times.push({day:+day,list:raw.list,missing:i?item.total-item.matched:0})
+  }catch{state='部分分 K 未通過檢查，先用最近一份完整資料。';break}
+ }
+ src.minuteState=state
 }
+
 
 async function build(opts,source){
  const frozen=opts.mode==='pack',broadMode=opts.mode==='all'
@@ -364,22 +387,29 @@ async function build(opts,source){
  intraday.set(+id,v)
  }
  ok(total===1622095,'分 K 筆數有誤')
- if(source.times){
- const t=ix.get(20261221),offset=(t-ix.get(20230522))*3
- let matched=0
- for(const [id,values] of Object.entries(source.times)){
- const a=db.get(id)
- if(!a?.c[t])continue
- if(!values.every(x=>!x||x>=Math.round(100*a.l[t]*a.f[t])&&x<=Math.round(100*a.h[t]*a.f[t])))continue
- const v=intraday.get(+id)||new Int32Array(3*(N-ix.get(20230522)))
- v.set(values.map(x=>x*100),offset);intraday.set(+id,v);matched++
+ for(const row of source.times||[]){
+ const t=ix.get(row.day),offset=(t-ix.get(20230522))*3
+ let eligible=0,matched=0
+ for(const [id,values] of Object.entries(row.list)){
+  const a=db.get(id)
+  if(!a?.c[t])continue
+  eligible++
+  if(!values.every(x=>!x||x>=Math.round(100*a.l[t]*a.f[t])&&x<=Math.round(100*a.h[t]*a.f[t])))continue
+  const v=intraday.get(+id)||new Int32Array(3*(N-ix.get(20230522)))
+  v.set(values.map(x=>x*100),offset);intraday.set(+id,v);matched++
  }
- ok(matched>1400,'分 K 對照失敗')
- source.minuteLast=20261221
+ if(!matched||matched<eligible*.99){
+  source.minuteState='分 K 與日線的價格不一致，保留上一個交易日。'
+  break
  }
+ source.minuteLast=row.day
+ source.minuteCount=matched
+ source.minuteOmitted=row.missing+eligible-matched
+ row.list=null
+}
 
 
- }else if(broadMode){
+}else if(broadMode){
  const entries=new Map()
  for(let t=0;t<N;t++){
  const {rows,act}=await cache('all:'+D[t])
@@ -699,7 +729,7 @@ function paper(request={},persist=true){
 }
 
  const c0={...defaults,exit:'P2',size:'risk0.5',mode:'long',rank:'score',slots:5,top:3,minVR:1.5,minRS:0,from:frozen?20181228:broadMode?D[39]:20181228,to:end,conversion:frozen}
- const info={minuteLast:source.minuteLast||20261218,mobile:true,exits,init:{...c0,to:frozen?20261218:end},latest:end,first:D[0],count:db.size,mode:opts.mode,delay:source.delay||'',lag:source.lag}
+ const info={minuteCount:source.minuteCount||0,minuteOmitted:source.minuteOmitted||0,minuteState:source.minuteState||'',minuteLast:source.minuteLast||20261218,mobile:true,exits,init:{...c0,to:frozen?20261218:end},latest:end,first:D[0],count:db.size,mode:opts.mode,delay:source.delay||'',lag:source.lag}
  const watch=(t,c)=>picks(t,c).map((x,i)=>{
  const b=db.get(x.id),f=b.f[t]
  return {rank:i+1,code:x.id,name:M.labels[x.id]?.findLast(z=>z[0]<=t)?.[1],side:x.s,close:b.c[t]*f,upper:x.top*f,lower:x.low*f,vr:x.vr,rs:x.rs,profit:x.profit,risk:x.risk,score:x.score}

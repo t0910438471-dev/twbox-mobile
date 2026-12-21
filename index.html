@@ -2,9 +2,9 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css"><script defer src="./practice.js?v=775"></script></head>
+<title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=776"><script defer src="./practice.js?v=776"></script></head>
 <body>
-<header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
+<header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
 <div id="status" role="status">正在準備你的練習室…</div>
 <section id="home">
@@ -31,13 +31,80 @@
 <g font-family="Arial" font-size="43" font-weight="bold" text-anchor="middle"><text y="16" x="1" fill="#d67203">$</text><text y="14" fill="#fff5bc">$</text></g></g>
 <use href="#loop" filter="url(#glow)" stroke="#ffb856" stroke-width="6"/><use href="#loop"/>
 <path d="M0 188 Q65 214 199 175" fill="none" stroke="#9ce6ff" opacity=".42"/></svg></div>
-<div class="actions"><button class="card action" data-page="watch"><i class="doc"><i></i></i><span>哪些股票值得觀察？<small>從盤後名單開始</small></span><i class="chev"></i></button>
-<button class="card action" data-page="trial"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></i><span>以前買會怎樣？<small>用歷史資料試算</small></span><i class="chev"></i></button></div>
-<article class="card intro"><div class="row"><h2>第一次使用</h2><button data-page="account" class="to-account">去練習買賣 ›</button></div>
-<ol><li><div><strong>先看觀察名單</strong>，了解股票為什麼入選。</div></li><li><div><strong>用過去的資料試算</strong>，看可能賺或賠多少。</div></li><li><div><strong>練習買一張</strong>，到帳戶看手上有哪些股票。</div></li></ol>
+<div class="actions">
+<button class="card action" data-page="scan"><i class="doc"><i></i></i><span>找股票<small>依條件找，或回到過去找</small></span><i class="chev"></i></button>
+<button class="card action" data-page="deal"><i class="swapArt"><svg viewBox="0 0 64 64"><path d="M8 20H54L42 8M56 44H10L22 56"/></svg></i><span>模擬買賣<small>挑一天買進，看看賺或賠</small></span><i class="chev"></i></button>
+<button class="card action" data-page="stock"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></i><span>個股分析<small>看走勢，讀懂價格和成交量</small></span><i class="chev"></i></button>
+</div>
+<article class="card intro">
+<div class="row"><h2>我的盤後提醒</h2><button class="to-account" id="readNotice">查看名單 ›</button></div>
+<p id="brief">到「找股票」儲存條件，每次更新後就能看到符合的股票。</p>
+<div class="pair"><button data-page="trial">整套策略試算</button><button data-page="watch">策略觀察名單</button></div>
+
 <p id="minuteUpdate" role="status" hidden></p><button id="asof" data-page="help">查看資料與使用說明</button></article>
 </section>
-<section id="watch" hidden><h1><span class="symbol" data-icon="watch"></span>盤後觀察名單</h1>
+<dialog id="news"><h2>新的盤後名單</h2><p id="noticeText"></p><button id="seeNew" class="primary wide">看入選原因</button><button id="later" class="plainBtn">稍後再看</button></dialog>
+<section id="scan" class="studio" hidden>
+<h1><span class="symbol" data-icon="scan"></span>找股票</h1><p>先找收盤價突破前高的股票，再加上你在意的條件。</p>
+<div class="toggleBar" id="periodTabs"><button aria-pressed="true">最新收盤</button><button aria-pressed="false">過去一段時間</button></div>
+<details class="card" id="study"><summary>哪種條件以前表現比較好？</summary><p>比較 6 種找法和 3 種賣法。用 100 萬元、最多 5 檔，每天最多挑 3 檔，下一個交易日開盤試買，每筆預估風險 0.5%。</p><p>期間為 2019 至 2025 年，已扣除模擬交易費用。賺錢比例只計已賣出的交易。「最多跌」是整個帳戶從高點到低點的跌幅。交易少時，比例容易被少數幾次買賣影響。挑出過去第一名不代表未來還能贏。</p><button id="compareNow" class="primary wide">比較 18 組歷史表現</button><p id="compareState" role="status"></p><label hidden>我比較在意<select id="sortStudy"><option value="win">賺錢比例高</option><option value="dd">最多跌幅小</option><option value="cagr">每年複利高</option></select></label><div id="studyResults"></div></details><form id="filter">
+<article class="card" id="past" hidden><h2>想回到哪段時間？</h2>
+<div class="pair"><label>從哪一年<select id="yearA"></select></label><label>到哪一年<select id="yearB"></select></label></div>
+<details><summary>精確到某一天</summary><div class="pair"><label>開始<input type="date" id="since" required></label><label>結束<input type="date" id="until" required></label></div></details>
+<small id="spanLabel"></small></article>
+<article class="card"><h2>從哪種股票開始？</h2>
+<div class="tiles" id="presetList">
+<button type="button" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 26v-6m7 6V15m7 11V17m7 9V9M3 14l9-9 6 5 9-8m-7 0h7v7"/></svg>量變大</button>
+<button type="button" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M3 5h26M3 27h26M4 19l5-7 6 8 6-9 7 6"/></svg>整理後漲</button>
+<button type="button" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M4 27V5m0 22h24M9 20l6-6 4 3 9-12m-7 0h7v7"/></svg>大盤也漲</button>
+</div><div class="tip"><b id="presetTitle"></b><p id="presetWhy"></p></div>
+<label>想找哪一檔？（可留空）<input type="search" id="filterWord" placeholder="代號或名稱，例如 2330 或台積電"></label>
+<details id="tune"><summary>自訂條件</summary>
+<p>下面的條件要同時符合。重新點上面的圖示，就能恢復該組預設值。</p>
+<label>使用其他條件組合<select id="otherSet"><option value="0">成交量比平常多一半</option><option value="2">整理區間小於或等於 12%</option><option value="4">大盤也突破高點</option><option value="1">量變兩倍，表現又領先</option><option value="3">波動分數較低</option><option value="5">近期強勢，突破至少 2%</option><option value="6">全部向上突破</option></select></label>
+<div class="pair"><label>最低股價（元）<input name="priceMin" type="number" min="0" step="any"></label><label>最高股價（元）<input name="priceMax" type="number" min="0" step="any"></label></div>
+<label>成交量至少是平常的幾倍？<input name="minVR" type="number" min="0" step="any"></label><small>填 1.5，代表平常成交 1,000 張，這天至少 1,500 張。</small>
+<label>近 20 天至少贏大盤幾個百分點？<input name="minRS" type="number" step="any"></label><small>大盤漲 3%、股票漲 8%，就是贏了 5 個百分點。</small>
+<label>整理時高低相差最多幾 %？<input name="maxWidth" type="number" min="0" step="any"></label><small>前低 100 元、前高 112 元，相差 12%。</small>
+<label>收盤要超過前高幾 %？<input name="minBreak" type="number" min="0" step="any"></label><small>前高 100 元、收盤 102 元，就超過 2%。</small>
+<label>波動分數上限（0 至 100）<input name="maxRisk" type="number" min="0" max="100" step="any"></label><small>分數考慮價格起伏和成交量，分數越低代表這些數字較小，無法保證不虧錢。</small>
+<label>市場狀況<select name="mode"><option value="long">都可以</option><option value="bull">加權指數也超過前三個月高點</option></select></label>
+<label>哪種排前面？<select name="rank"><option value="score">整體分數高</option><option value="profit">上漲潛力分數高</option><option value="risk">波動分數低</option><option value="amt">成交金額大</option></select></label>
+</details>
+<label class="tick"><input id="saveFilter" type="checkbox">儲存條件，每天提醒我</label><small>按「找出股票」後記住這組條件。新資料到時，在這個瀏覽器開啟或回到首頁會顯示提醒。關閉網頁時不會推播。</small>
+<button class="primary wide findBtn">找出股票</button><small id="savedText"></small>
+</article></form><p id="hits" role="status"></p><div id="matches"></div>
+<div class="pair" id="moreHits" hidden><button id="backHits">上一頁</button><button id="nextHits">下一頁</button></div>
+<article class="card"><h2>想知道整套規則的結果？</h2><p>用相同的突破、成交量、強弱和市場條件，試算整個投資組合。股價範圍和名稱搜尋只用在上方名單。</p><button id="tryRule" class="wide">把條件帶到策略試算</button><small>會先填好設定，可調整日期和賣出方式，再按「開始試算」。</small></article></section>
+
+<section id="deal" class="studio" hidden>
+<h1><span class="symbol" data-icon="deal"></span>模擬買賣</h1><p>先練習一筆，買賣都用模擬金。</p>
+<div class="toggleBar" id="dealTabs"><button aria-pressed="true">過去買了會怎樣？</button><button aria-pressed="false">今天買入追蹤</button></div>
+<form id="tradeForm">
+<label>選擇股票<input type="search" required id="tradeID" list="stockNames" autocomplete="off" placeholder="輸入代號或名稱"></label>
+<article class="card"><h2><i>1</i>設定買進</h2><div class="pair"><label>買進日期<input type="date" id="inDate" required></label><label>用什麼價格？<select id="inTime"></select></label></div><small id="buyNote"></small></article>
+<article class="card" id="sale"><h2><i>2</i>設定賣出</h2><div class="pair"><label>賣出日期<input type="date" id="outDate" required></label><label>用什麼價格？<select id="outTime"></select></label></div><small>請選下一個交易日或之後的日期。休市時不會自動換日。</small></article>
+<article class="card"><h2><i id="stepNo">3</i>設定交易數量</h2><label>買幾張？（1 張 = 1,000 股）</label>
+<div class="quantity"><button id="less" type="button" aria-label="減少一張">−</button><input id="amountLots" aria-label="交易張數" type="number" min="1" max="10000" value="1" required inputmode="numeric"><button id="more" type="button" aria-label="增加一張">＋</button></div>
+</article>
+<button class="primary wide" id="estimate">算算賺或賠</button><p id="tradeError" role="alert"></p>
+</form>
+<article id="tradeReport" class="card" hidden><h2>模擬結果</h2><div id="tradeTotal"></div><div id="tradeDetails"></div><p id="tradeStory"></p><div class="pair"><button id="drawTrade">看買賣位置</button><button data-page="account">我的帳戶</button></div><button id="record" class="primary wide" hidden>確認用練習金買進</button><p id="recordResult" role="status"></p></article>
+<button data-page="trial" class="wide">試算同時買多檔股票</button></section>
+
+<section id="stock" class="studio" hidden><h1><span class="symbol" data-icon="stock"></span>個股分析</h1><p>看走勢、看成交量，了解這檔股票最近的變化。</p>
+<form id="tickerForm"><div class="lookup"><input id="ticker" required type="search" list="stockNames" placeholder="輸入股票代號或名稱" autocomplete="off" aria-label="查詢股票"><button class="primary">看圖</button></div><details><summary id="asAt">查看過去的圖</summary><label>只看到這一天<input type="date" required id="graphEnd"></label><button type="button" id="currentDay">回最新收盤日</button></details></form>
+<p id="chartError" role="alert"></p><div id="graphArea" hidden>
+<article class="card graphCard"><h2 id="company"></h2><div class="row quote"><b id="lastClose"></b><strong id="delta"></strong></div><small id="quoteDate"></small>
+<div class="chips" id="lens"></div>
+<div id="maValues"></div>
+<canvas id="candles" aria-label="紅漲綠跌的日線圖，附均線和成交量。可左右滑動查看各日數字" tabindex="0"></canvas>
+<div id="crossInfo"></div><small id="marks"></small>
+<details><summary>這張圖怎麼看？</summary><p>一根柱子是一天。收盤比開盤高畫紅色，低畫綠色，細線是當天最高與最低。下排柱子越高，代表成交越多。彩色線是最近幾天的平均收盤價。</p><p>遇到除權息時，舊價格換算到所選日期的基準，和當時的成交價可能不同。時間按有交易資料的日期排列。</p></details>
+</article><article class="card analysisBox"><h2>這些數字告訴我什麼？</h2><div id="insights"></div><button id="useTicker" class="primary wide">用這檔試算買賣</button></article></div>
+<datalist id="stockNames"></datalist></section>
+
+<section id="watch" hidden><h1><span class="symbol" data-icon="watch"></span>策略觀察名單</h1><button data-page="scan">回到條件找股票</button>
 <p id="watchDate"></p><p>收盤價超過前一段時間的高點，才會列入買進觀察。入選不代表接下來一定上漲。</p>
 <div class="card switch"><label for="onlyReady">只顯示可練習買進的股票</label><input type="checkbox" id="onlyReady" role="switch" checked></div>
 <details class="fold"><summary>搜尋股票或改變順序</summary><input id="lookup" type="search" placeholder="輸入名稱或股票代號" aria-label="搜尋觀察名單"><label>優先顯示<select id="sort"><option value="score">整體分數較高</option><option value="risk">下跌風險分數較低</option><option value="profit">上漲潛力分數較高</option><option value="amt">成交金額較高</option></select></label><p>使用目前試算的篩選條件，張數按練習帳戶計算。可到「試算」更改條件。</p></details>
@@ -55,7 +122,7 @@
 <article id="result" class="card" hidden><h2>試算結果</h2><p id="period"></p><div id="outcome"></div><div id="metrics"></div>
 <details open><summary>看看錢是怎麼變化的</summary><p class="legend">━ 這次試算　<span>━ 加權指數</span>　<em>━ 相近投入</em></p><canvas id="plot" aria-label="本金隨時間的變化"></canvas><small id="cursor"></small><p>加權指數代表台股整體表現。「相近投入」是每天照前一天投入股票的比例跟著大盤走，其餘留現金。</p></details>
 <div id="notes"></div><label>看更多結果<select id="tableMode"></select></label><div id="table"></div><div class="pair"><button id="csv">下載表格</button><button id="export">儲存完整結果</button></div></article></section>
-<section id="account" hidden><h1><span class="symbol" data-icon="account"></span>我的練習帳戶</h1><p>這裡只用模擬金。歷史試算不會改變你的帳戶。</p>
+<section id="account" hidden><h1><span class="symbol" data-icon="account"></span>我的練習帳戶</h1><button data-page="deal">模擬今天買入</button><p>這裡只用模擬金。歷史試算不會改變你的帳戶。</p>
 <article class="card"><div id="balance"></div><details id="initial"><summary>改變練習金額</summary><label>開始時有多少元？<input id="paperCash" type="number" min="1" inputmode="numeric"></label><button id="setCash">確認金額</button></details></article>
 <article class="card"><h2>我手上的股票</h2><div id="holdings"></div></article>
 <details class="card" id="ticket"><summary>練習買進或賣出</summary><div class="pair"><label>股票代號<input id="code" maxlength="4" inputmode="numeric"></label><label>練習哪一種？<select id="side"><option value="1">買進</option><option value="-1">賣出</option></select></label><label>哪一天決定？<input id="orderDate" type="date"></label><label>幾張？<input id="lots" type="number" min="1" value="1" inputmode="numeric"></label></div><p id="preview"></p><p>一張是 1,000 股。送出後用下一個交易日的開盤價模擬，若遇漲跌停或現金不足，可能買賣不成。</p><button class="primary wide" id="send">確認送出模擬單</button></details>
@@ -65,7 +132,6 @@
 <details><summary>切換資料範圍</summary><label>選擇範圍<select id="mode"><option value="pack">已開通的完整歷史和分 K</option><option value="all">免費上市櫃日線</option><option value="custom">只看指定股票的歷史</option></select></label><label id="spans">交易天數<select id="span"><option>60</option><option>120</option><option>240</option><option>480</option><option>960</option></select></label><label id="symbols" hidden>股票代號，用逗號隔開（最多 40 檔）<input id="custom" value="1101,2330,6488"></label><p>每種清單與天數各有一本帳。切回原範圍就能看到舊紀錄。指定股票會把代號送給 FinMind 查詢。</p><button id="apply">切換範圍</button></details></article>
 <article class="card"><h2>第一次用，先了解這幾件事</h2><details open><summary>怎麼開通完整歷史？</summary><p>先在自己的手機用 Safari 開啟專屬連結。第一次約 60 MB，請保持網路暢通。開通後從一般網址進來即可。不要把專屬連結分享給別人。若清除網站資料、換瀏覽器或裝置，請再開一次。</p></details><details><summary>「箱型」和「突破」是什麼？</summary><p>股價一段時間在高點和低點中間來回，就像在箱子裡。收盤超過前一個高點，叫向上突破。有時隔天會跌回去，所以清單只供練習。</p></details><details><summary>分 K 和日線有什麼不同？</summary><p>日線用每天的價格，分 K 可以看開盤後特定分鐘的價格。試算可選 09:05、09:15 起的第一筆可用價格，或先看前 5 分鐘。沒有可靠資料就略過，絕不拿開盤價冒充。</p></details><details><summary>什麼時候會賣？</summary><p>預設找一個比前後各兩天都低的低點，等後兩天收盤才確認。之後收盤跌破最新確認的低點，就在下一個能成交的時點模擬賣出。帳戶裡手動練習的股票仍需自己決定何時賣。</p></details></article>
 <article class="card"><h2>保存我的練習</h2><p>帳本只在這個瀏覽器。清除網站資料可能會遺失，請定期備份。</p><button id="backup">下載帳本備份</button><label>還原到相同範圍的空白帳戶<input id="restore" type="file" accept=".json"></label><p id="restoreMsg"></p><a href="./view.html">查看以前下載的試算檔 ↗</a></article>
-<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後自動檢查兩市日線，開啟網頁時讀回結果。排程可能延遲。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.5　僅供模擬，沒有券商連線。</small></article></section>
+<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後先檢查兩市日線，晚上再核對分 K，開啟網頁時讀回結果。排程可能延遲。開啟頁面時才會顯示你設定的提醒。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.7.6　僅供模擬，沒有券商連線。</small></article></section>
 </main>
-<nav aria-label="主要功能"><button data-page="home">首頁</button><button data-page="watch">觀察</button><button data-page="trial">試算</button><button data-page="account">帳戶</button></nav>
-</body></html>
+<nav aria-label="主要功能"><button data-page="home">首頁</button><button data-page="scan">找股票</button><button data-page="deal">買賣</button><button data-page="stock">看圖</button><button data-page="account">帳戶</button></nav></body></html>

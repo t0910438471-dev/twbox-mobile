@@ -66,17 +66,17 @@ let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
 if(location.hash)history.replaceState(null,'',location.pathname)
 let current='home',worker,seq=0,ready=false,busy=false,plan,chosen,unlocked=false,refreshAt=Date.now(),draft={},dirty=false
 const now=()=>new Date(Date.now()+8*3600000).toISOString()
-const icons={home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
+const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=775')
+ worker=new Worker('./worker.js?v=776')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -94,6 +94,7 @@ function api(route,p){
 }
 function page(k){
  current=k
+ onPage(k)
  for(const id of list)$(id).hidden=id!==k
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',b.dataset.page===k?'page':'false')
  if(k==='trial'&&r)requestAnimationFrame(plot)
@@ -106,7 +107,7 @@ document.addEventListener('click',e=>{
 })
 document.querySelector('.splash').onkeydown=e=>{if(['Enter',' '].includes(e.key))page('account')}
 function disable(v){
- busy=v;form.inert=v||!ready;$('ticket').inert=v||!ready;$('initial').inert=v||!ready
+ busy=v;for(const id of ['scan','stock','deal'])$(id).inert=busy||!ready;form.inert=v||!ready;$('ticket').inert=v||!ready;$('initial').inert=v||!ready
  for(const k of ['apply','refresh','backup','restore','cancel','send','setCash','go','sort'])$(k).disabled=v||!ready&&k!=='apply'&&k!=='refresh'
 }
 function mode(){
@@ -150,7 +151,7 @@ async function load(o,refresh=false){
  message('source',helpText[v.mode]+'，共 '+money(v.count)+' 檔。日線從 '+iso(v.first)+' 到 '+iso(v.latest)+'。'+(v.mode==='pack'?'分 K 可試算 2023-05-22 至 '+iso(v.minuteLast)+'。只保留試算時點，沒有完整的每分鐘走勢。':'用你的專屬連結開通後，就可以用分 K 試算。'))
  message('syncState',v.cloud?'雲端已檢查到 '+iso(v.cloud)+'。'+(v.delay||''):(v.delay||'以頁面顯示的日期為準。'))
  $('orderDate').max=$('orderDate').value=iso(v.latest);$('orderDate').min=iso(v.first)
- await observe()
+ await observe();await refreshTools(!old)
  message('status',v.delay||(v.lag?'最新交易日還沒收齊，先看 '+iso(v.latest)+' 的資料。':''))
  refreshAt=Date.now()
  }catch(e){
@@ -184,7 +185,7 @@ function ticket(code,lots,side){
  message('paperMsg','');preview();$('ticket').scrollIntoView({block:'center'})
 }
 $('picks').onclick=e=>{const x=plan?.watch.find(x=>x.code===e.target.dataset.buy);if(x?.qty)ticket(x.code,x.qty,1)}
-$('holdings').onclick=e=>{const x=plan?.paper.positions.find(x=>x.id===e.target.dataset.sell);if(x)ticket(x.id,x.lots,-1)}
+$('holdings').onclick=e=>{if(e.target.dataset.stock&&!busy)return jumpChart(e.target.dataset.stock,config.latest);const x=plan?.paper.positions.find(x=>x.id===e.target.dataset.sell);if(x)ticket(x.id,x.lots,-1)}
 function preview(){
  const id=$('code').value,n=+$('lots').value,side=+$('side').value
  const z=plan?.watch.find(x=>x.code===id)||plan?.paper.positions.find(x=>x.id===id)
@@ -196,8 +197,8 @@ function renderAccount(){
  message('myValue','NT$ '+money(a.nav));$('myValue').classList.toggle('long',a.nav>=1e7)
  $('balance').innerHTML=metric('總共還有',money(a.nav)+' 元')+metric('還能花',money(a.available)+' 元')+metric('已賣出的賺賠',money(a.realized)+' 元')+metric('還沒賣的賺賠',money(a.floating)+' 元')
  $('paperCash').value=a.capital;$('initial').hidden=!!a.history.length
- $('holdings').innerHTML=a.positions.map(x=>'<div><b>'+esc(x.id)+' '+esc(x.name)+'　'+x.lots+' 張</b><p>最近價格 '+num(x.price)+' 元，估計'+(x.pnl>=0?'賺 ':'賠 ')+fmt(x.pnl)+'。'+(x.line?'可留意最近的低點 '+num(x.line)+' 元。':'')+esc(x.signal)+'</p>'+(!['待賣出','報價中斷'].includes(x.signal)?'<button data-sell="'+x.id+'">練習賣出</button>':'')+'</div>').join('')||'<p>目前沒有股票。先去看看哪些股票符合條件。</p><button data-page="watch">去看名單</button>'
- $('history').innerHTML=a.history.slice().reverse().map(x=>'<div><b>'+x.id+'　'+(x.side===1?'買進':'賣出')+' '+x.lots+' 張</b>　'+esc(x.status)+'<small>'+iso(x.date)+' 決定'+(x.fill?'，'+iso(x.fill)+' 每股 '+num(x.price)+' 元成交':x.reserve?'，預留 '+fmt(x.reserve):'')+'</small></div>').join('')||'<p>送出練習單後，會在這裡看到結果。</p>'
+ $('holdings').innerHTML=a.positions.map(x=>'<div><b>'+esc(x.id)+' '+esc(x.name)+'　'+x.lots+' 張</b><p>'+iso(x.mark)+' 最近價格 '+num(x.price)+' 元，估計'+(x.pnl>=0?'賺 ':'賠 ')+fmt(x.pnl)+'（'+signed(100*x.pnl/x.cost,'%')+'）。'+(x.line?'可留意最近的低點 '+num(x.line)+' 元。':'')+esc(x.signal)+'</p><button data-stock="'+x.id+'">看圖</button> '+(!['待賣出','報價中斷'].includes(x.signal)?'<button data-sell="'+x.id+'">練習賣出</button>':'')+'</div>').join('')||'<p>目前沒有股票。先去看看哪些股票符合條件。</p><button data-page="watch">去看名單</button>'
+ $('history').innerHTML=a.history.slice().reverse().map(x=>'<div><b>'+x.id+(x.atClose?' 收盤練習':'')+'　'+(x.side===1?'買進':'賣出')+' '+x.lots+' 張</b>　'+esc(x.status)+'<small>'+iso(x.date)+' 決定'+(x.fill?'，'+iso(x.fill)+' 每股 '+num(x.price)+' 元成交':x.reserve?'，預留 '+fmt(x.reserve):'')+'</small></div>').join('')||'<p>送出練習單後，會在這裡看到結果。</p>'
  $('cancel').hidden=a.history.at(-1)?.status!=='待次日開盤'
 }
 async function submitPaper(action){
@@ -356,9 +357,352 @@ function boot(){
  create();page('home');let prev=null
  try{prev=JSON.parse(localStorage.getItem('twbox-selection'))}catch{}
  load(prev)
- const check=()=>{if(ready&&!busy&&!document.hidden&&current==='home'&&Date.now()-refreshAt>1800000)load(chosen,true)}
+ const check=()=>{if(ready&&!busy&&!document.hidden&&['home','scan','account'].includes(current)&&Date.now()-refreshAt>900000)load(chosen,true)}
  document.addEventListener('visibilitychange',check);setInterval(check,120000)
  window.onresize=plot;$('plot').parentElement.ontoggle=plot
 }
-boot()
+const presets=[
+ ['量變大','今天成交量至少是前 20 天平均的 1.5 倍，最近 20 天表現不輸大盤。例如平常成交 100 張，今天要有至少 150 張。',{minVR:1.5,minRS:0}],
+ ['量增且領先','成交量至少變成兩倍，而且近 20 天贏大盤至少 5 個百分點。例如大盤漲 3%，股票至少漲 8%。',{minVR:2,minRS:5}],
+ ['整理後漲','前高比前低高出不超過 12%，成交量至少多一半，近 20 天不輸大盤。例如在 100 至 112 元間整理後，收盤漲過 112 元。',{minVR:1.5,minRS:0,maxWidth:12}],
+ ['波動分數較低','量變大、近 20 天不輸大盤，再排除波動分數超過 45 的股票。例如 40 分會留下，50 分會略過。',{minVR:1.5,minRS:0,maxRisk:45}],
+ ['大盤也漲','股票突破前高，成交量至少多一半，近 20 天不輸大盤，且加權指數也超過前三個完整月份的最高點。例如前高 2 萬點，今天收在 20,100 點。',{minVR:1.5,minRS:0,mode:'bull'}],
+ ['近期強勢','量多一半，近 20 天領先大盤至少 10 個百分點，且突破至少 2%。例如前高 100 元，收盤至少 102 元。',{minVR:1.5,minRS:10,minBreak:2}],
+ ['所有向上突破','前一天還在區間內，今天收盤高過已確認的前高。例如前高 100 元，今天收在 101 元。仍須有至少 21 天資料且前 20 天合計成交至少一千萬股。',{}]
+]
+const filter=$('filter'),field=k=>filter.elements.namedItem(k),inputs=['minVR','minRS','maxWidth','minBreak','maxRisk','priceMin','priceMax']
+const emptyRules={minVR:0,minRS:-999,maxWidth:10000,minBreak:0,maxRisk:100,mode:'long',rank:'score',priceMin:0,priceMax:1e9}
+let pickIndex=0,historyMode=false,tracking=false,queryNow,atPage=0,saved=null,noticeRows=[],newsKey='',recentExperiment=null
+const price=v=>num(v,2),signed=(n,u='')=>n==null?'—':(n>0?'+':'')+num(n)+u
+const spanText=()=>message('spanLabel',$('since').value+' 至 '+$('until').value)
+function storage(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
+function panel(id,i){[...$(id).children].forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)))}
+function setMode(h){
+ historyMode=h;panel('periodTabs',+h);$('past').hidden=!h
+ $('since').disabled=$('until').disabled=!h
+}
+function chooseSet(i,custom){
+ pickIndex=i;const [label,desc,rules]=presets[i],r=custom||rules
+ $('otherSet').value=i
+ panel('presetList',[0,2,4].indexOf(i))
+ for(const k of inputs)field(k).value=r[k]===emptyRules[k]&&k!=='minRS'?'':r[k]===-999?'':r[k]??''
+ field('mode').value=r.mode||'long';field('rank').value=r.rank||'score'
+ message('presetTitle',label+'是什麼？');message('presetWhy',desc+' 所有組合都要求向上突破。')
+}
+function rules(){
+ const v={...emptyRules}
+ for(const k of inputs)if(field(k).value!=='')v[k]=Number(field(k).value)
+ v.rank=field('rank').value;v.mode=field('mode').value
+ if(v.priceMin>v.priceMax)throw Error('最低股價不能超過最高股價。')
+ return {rules:v,word:$('filterWord').value.trim(),preset:pickIndex}
+}
+function setYears(){
+ const from=+$('yearA').value,to=+$('yearB').value
+ $('since').value=iso(Math.max(config.first,from*10000+101));$('until').value=iso(Math.min(config.latest,to*10000+1231));spanText()
+}
+$('yearA').onchange=()=>{if($('yearA').value>$('yearB').value)$('yearB').value=$('yearA').value;setYears()}
+$('yearB').onchange=()=>{if($('yearB').value<$('yearA').value)$('yearA').value=$('yearB').value;setYears()}
+for(const k of ['since','until'])$(k).onchange=()=>{if($(k).value)$(k==='since'?'yearA':'yearB').value=$(k).value.slice(0,4);spanText()}
+for(const [i,b] of [...$('periodTabs').children].entries())b.onclick=()=>setMode(!!i)
+for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseSet([0,2,4][i])
+$('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
+$('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
+function onPage(k){
+ if(k==='stock')requestAnimationFrame(()=>{if(!ready||busy)return;if(!graph)openChart();else drawChart()})
+ if(k==='home'&&ready&&!busy&&Date.now()-refreshAt>900000)load(chosen,true)
+}
+const dbKey=()=> 'studioRules:'+config.mode+':'+(config.mode==='custom'?chosen.codes.join(','):config.mode==='all'?chosen.span:'pack')
+function activeStock(s){
+ const key=s.trim().replaceAll('臺','台'),match=config.universe.find(x=>x.id===key.split(' ')[0]||x.name&&x.name.replaceAll('臺','台')===key)
+ if(match)return match.id
+ const a=config.universe.filter(x=>key&&x.name.replaceAll('臺','台').includes(key))
+ if(a.length===1)return a[0].id
+ throw Error(a.length?'找到多檔符合的股票，請輸入完整代號。':'找不到這檔股票，請輸入 4 位數代號或完整名稱。')
+}
+const dateBefore=n=>config.dates[Math.max(0,config.dates.length-1-n)]
+async function refreshTools(reset){
+ const end=iso(config.latest),key=dbKey()
+ for(const id of ['since','until','inDate','outDate','graphEnd']){
+  const b=$(id),atEnd=b.max===b.value
+  b.min=iso(config.first);b.max=end
+  if(reset||!b.value||atEnd)b.value=end
+ }
+ if(reset){
+  summaries=[];$('studyResults').replaceChildren();$('sortStudy').parentElement.hidden=true;message('compareState','');graph=null;$('graphArea').hidden=true;$('tradeReport').hidden=true;queryNow=null
+  $('matches').replaceChildren();$('moreHits').hidden=true
+  message('hits','');message('chartError','');message('tradeError','')
+  $('stockNames').replaceChildren(...config.universe.map(x=>new Option(x.name,x.id)))
+  const startID=config.universe.find(x=>x.id==='2330')?.id||config.universe[0].id
+  $('ticker').value=$('tradeID').value=startID
+  for(const id of ['inTime','outTime']){
+   const opts=[['open','開盤'],['close','收盤']]
+   if(config.mode==='pack')opts.push(['5','09:05 起'],['15','09:15 起'])
+   $(id).replaceChildren(...opts.map(([k,v])=>new Option(v,k)))
+  }
+  setTrade(false)
+  for(const id of ['yearA','yearB']){
+   $(id).replaceChildren()
+   for(let y=Math.floor(config.latest/10000);y>=Math.floor(config.first/10000);y--)$(id).add(new Option(y+' 年',y))
+  }
+  setYears();setMode(false)
+ }
+ if(tracking)$('inDate').value=end
+ saved=storage(key)
+ if(!saved||!presets[saved.preset]||!saved.rules)saved=null
+ if(reset){chooseSet(saved?.preset||0,saved?.rules);$('filterWord').value=saved?.word||'';$('saveFilter').checked=!!saved}
+ await notifications(false)
+ if(!reset&&queryNow&&!queryNow.history){queryNow.from=queryNow.to=config.latest;await searchNow(0,false,true)}
+ if(current==='stock'&&!graph)setTimeout(()=>openChart(),0)
+}
+async function notifications(justSet){
+ if(!saved){
+  message('brief','到「找股票」儲存條件，每次更新後就能看到符合的股票。')
+  message('savedText','目前沒有設定盤後提醒。');return
+ }
+ const result=await api('findStocks',{...saved,from:config.latest,to:config.latest,limit:5})
+ noticeRows=result.rows;newsKey=dbKey()+':last'
+ const msg=iso(config.latest)+' 有 '+result.unique+' 檔符合你儲存的條件。'+result.rows.map(x=>x.id+' '+x.name).join('、')+(result.unique>5?' 等。':'')
+ message('brief',msg);message('savedText','已儲存。取消勾選再搜尋就會停止提醒。')
+ const prior=storage(newsKey)
+ if(!justSet&&prior!==config.latest&&result.count&&$('news').showModal&&!$('news').open){
+  message('noticeText',msg);$('news').showModal()
+ }
+ storage(newsKey,config.latest)
+}
+function goSaved(){
+ if($('news').open)$('news').close()
+ page('scan');setMode(false)
+ if(saved&&!busy){chooseSet(saved.preset,saved.rules);$('filterWord').value=saved.word;$('saveFilter').checked=true;runSearch(false)}
+}
+$('readNotice').onclick=$('seeNew').onclick=goSaved;$('later').onclick=()=>$('news').close()
+async function searchNow(n,scroll=true,keep=true){
+ if(!keep||!queryNow){
+  queryNow={...rules(),history:historyMode,from:historyMode?asNum($('since').value):config.latest,to:historyMode?asNum($('until').value):config.latest}
+ }
+ const x=await api('findStocks',{...queryNow,page:n});atPage=n
+ message('hits',x.dates===0?'這段期間沒有交易日。':x.count?iso(queryNow.from)+(queryNow.to!==queryNow.from?' 至 '+iso(queryNow.to):'')+' · '+x.unique+' 檔，'+money(x.count)+' 次突破 · 第 '+(n+1)+' 頁':'沒有符合的突破。可試試放寬條件，或到「看圖」查單一股票。')
+ $('matches').innerHTML=x.rows.map(z=>'<article class="card pick"><div class="row"><h2>'+esc(z.name)+' '+z.id+'</h2><b>'+price(z.price)+' 元</b></div><small>'+iso(z.date)+' 收盤</small><p>突破前高 '+price(z.upper)+' 元，成交量是平常的 '+num(z.vr,1)+' 倍。近 20 天比大盤'+(z.rs>=0?'多漲':'少漲')+num(Math.abs(z.rs),1)+' 個百分點。</p><div class="pair"><button data-graph="'+z.id+'" data-on="'+z.date+'">看當時走勢</button><button data-trade="'+z.id+'" data-on="'+z.date+'" class="primary">模擬買入</button></div></article>').join('')
+ $('moreHits').hidden=x.count<=25;$('backHits').disabled=!n;$('nextHits').disabled=(n+1)*25>=x.count
+ if(scroll)$('hits').scrollIntoView({block:'start'})
+}
+async function runSearch(save,n=0,keep=false){
+ if(!ready||busy)return
+ disable(true)
+ try{
+  await searchNow(n,true,keep)
+  if(save){
+   saved=$('saveFilter').checked?rules():null
+   if(!storage(dbKey(),saved))throw Error('這個瀏覽器無法儲存條件，請檢查網站儲存空間。')
+   await notifications(true)
+  }
+ }catch(e){message('hits',e.message);$('matches').replaceChildren();$('moreHits').hidden=true;$('hits').scrollIntoView()}finally{disable(false)}
+}
+filter.onsubmit=e=>{e.preventDefault();runSearch(true)}
+$('nextHits').onclick=()=>runSearch(false,atPage+1,true);$('backHits').onclick=()=>runSearch(false,atPage-1,true)
+$('tryRule').onclick=()=>{
+ if(!ready||busy)return
+ try{
+ const f=rules()
+ build()
+ for(const k of ['mode','rank','minVR','minRS','maxWidth','minBreak','maxRisk'])el(k).value=f.rules[k]
+ el('exit').value=[2,4].includes(f.preset)?'D60':'P2'
+ if(historyMode){el('from').value=$('since').value;el('to').value=$('until').value}
+ else el('to').value=iso(config.latest)
+ dates();changed();page('trial')
+ }catch(e){message('hits',e.message)}
+}
+$('matches').onclick=e=>{
+ const b=e.target.closest('button');if(!b||busy)return
+ if(b.dataset.graph)jumpChart(b.dataset.graph,+b.dataset.on)
+ if(b.dataset.trade)prepareDeal(b.dataset.trade,+b.dataset.on)
+}
+function setTrade(live){
+ tracking=live;panel('dealTabs',+live);$('sale').hidden=live
+ $('inDate').disabled=$('inTime').disabled=live;$('outDate').disabled=live
+ $('inDate').value=iso(live?config.latest:dateBefore(20));$('outDate').value=iso(config.latest)
+ $('inTime').value=live?'close':'open';$('outTime').value='close'
+ message('stepNo',live?'2':'3');message('estimate',live?'先看要花多少錢':'算算賺或賠')
+ message('buyNote',live?'用最近一次收盤價，當作當時買進。確認後才扣練習金，下次更新就能在帳戶看損益。':'指定日期與價格來回看一筆假設交易。這不會動用帳戶的練習金。')
+ clearDeal()
+}
+function clearDeal(){recentExperiment=null;$('tradeReport').hidden=true;message('tradeError','');message('recordResult','')}
+for(const [i,b] of [...$('dealTabs').children].entries())b.onclick=()=>setTrade(!!i)
+$('tradeForm').oninput=clearDeal
+$('less').onclick=()=>{$('amountLots').stepDown();clearDeal()};$('more').onclick=()=>{$('amountLots').stepUp();clearDeal()}
+function prepareDeal(id,on){
+ const j=config.dates.findIndex(d=>d>on)
+ setTrade(j<0);$('tradeID').value=id;page('deal')
+ if(j>=0){
+ $('inDate').value=iso(config.dates[j]);$('outDate').value=iso(config.dates[Math.min(j+20,config.dates.length-1)])
+ message('buyNote',j===config.dates.length-1?'訊號後只有一天資料，還沒有隔日賣價。請等更新或改選更早的買入日。':'收盤後才知道突破，所以先用下一個交易日的開盤價。你可以自行改日期。')
+ }
+}
+$('tradeForm').onsubmit=async e=>{
+ e.preventDefault();if(!ready||busy)return
+ disable(true);clearDeal()
+ try{
+ const o={id:activeStock($('tradeID').value),buy:asNum($('inDate').value),sell:asNum($('outDate').value),bt:$('inTime').value,st:$('outTime').value,lots:+$('amountLots').value,track:tracking}
+ const x=await api('experiment',o);recentExperiment={o,x}
+ $('tradeReport').hidden=false;$('record').hidden=!tracking
+ $('tradeTotal').innerHTML='<b>'+esc(x.name)+' '+x.id+' · '+x.lots+' 張</b><div class="big '+(tracking?'':x.net>0?'earn':'loss')+'">'+(tracking?'需要 '+fmt(x.cost):(x.net>=0?'賺了 ':'賠了 ')+fmt(x.net)+'　'+signed(x.ret,'%'))+'</div>'
+ $('tradeDetails').innerHTML=metric('買進價',price(x.entry)+' 元')+metric('買進共付',fmt(x.cost))+(tracking?metric('可用練習金',fmt(plan.paper.available))+metric('買進費用',fmt(x.cost-x.value)):metric('賣出價',price(x.exit)+' 元')+metric('賣出實收',fmt(x.amount))+metric('費用、稅與價差',fmt(x.fees))+metric('從高點最多跌',pc(x.dd)))
+ message('tradeStory',tracking?'練習帳戶會先估算未來賣出的費用，因此剛買入也可能顯示小幅虧損。這不是實際下單。':iso(x.buy)+' 至 '+iso(x.sell)+'，相隔 '+x.days+' 個交易日。'+(x.gaps?'期間有 '+x.gaps+' 天缺價。':'')+(x.adj?'已用還原因子估計除權息後的變化，不能只用兩個股價相減。':x.exit>x.entry&&x.net<0?'雖然股價上漲，漲幅還不夠支付交易成本。':x.exit>x.entry?'賣出時股價高於買進時，交易成本會減少最後的獲利。':'賣出時價格沒有比買進高，還要支付買賣成本。')+'跌幅看買入價、期間收盤價與賣出價，未含費用。'+(x.market==null?'':'同一期間大盤漲跌 '+signed(x.market,'%')+'。'))
+ $('tradeReport').scrollIntoView({block:'start'})
+ }catch(e){message('tradeError',e.message)}finally{disable(false)}
+}
+$('record').onclick=async()=>{
+ if(!ready||busy||!recentExperiment?.o.track)return
+ const {o}=recentExperiment;disable(true)
+ try{
+ await api('paper',{action:'order',atClose:true,id:o.id,date:o.buy,lots:o.lots,latest:config.latest,side:1})
+ $('record').hidden=true;await observe();message('recordResult','已記入練習帳戶。下一個交易日更新後，到「帳戶」看賺賠。')
+ }catch(e){message('recordResult',e.message)}finally{disable(false)}
+}
+$('drawTrade').onclick=()=>{if(recentExperiment){const {o,x}=recentExperiment;jumpChart(o.id,x.sell,{buy:o.buy,sell:o.track?0:x.sell})}}
 
+
+let graph=null,period=60,pointer=-1,tradeMarks=null
+const canvas=$('candles')
+const tickColor=x=>x>0?'#db364a':x<0?'#05816a':'#62718d'
+function jumpChart(id,d,marks=null){
+ $('ticker').value=id;$('graphEnd').value=iso(d);tradeMarks=marks
+ if(marks)period=[20,60,120,240].find(n=>n>config.dates.indexOf(d)-config.dates.indexOf(marks.buy))||240
+ page('stock');openChart()
+}
+$('tickerForm').onsubmit=e=>{e.preventDefault();tradeMarks=null;openChart()}
+$('graphEnd').onchange=()=>{tradeMarks=null;openChart()}
+$('currentDay').onclick=()=>{$('graphEnd').value=iso(config.latest);tradeMarks=null;openChart()}
+$('ticker').oninput=()=>{graph=null;$('graphArea').hidden=true;tradeMarks=null}
+$('useTicker').onclick=()=>{if(graph)prepareDeal(graph.id,graph.date)}
+for(const [v,label] of [[20,'1 個月'],[60,'3 個月'],[120,'半年'],[240,'1 年']]){
+ const b=document.createElement('button');b.textContent=label;b.dataset.span=v
+ b.onclick=()=>{if(!busy){period=v;openChart()}};$('lens').append(b)
+}
+async function openChart(){
+ if(!ready||busy)return
+ disable(true);message('chartError','')
+ try{
+ const id=activeStock($('ticker').value),to=asNum($('graphEnd').value)
+ graph=await api('profile',{id,to,span:period});pointer=-1
+ const x=graph,bar=x.rows.at(-1)
+ $('graphArea').hidden=false
+ message('asAt','資料看到 '+iso(to)+'　·　換日期')
+ message('company',(x.name||'')+' '+x.id)
+ message('lastClose',price(bar.c)+' 元');message('delta',x.change==null?'無前日價格':signed(x.change,'%'))
+ $('delta').style.color=tickColor(x.change);$('delta').style.background=x.change>0?'#ffe5e9':'#ddf8ee'
+ message('quoteDate',iso(x.date)+' 收盤'+(x.missing?' · 當天缺價，顯示最近可用日':'')+(x.retired?' · 下市紀錄':''))
+ for(const b of $('lens').children)b.setAttribute('aria-pressed',+b.dataset.span===period)
+ const lines=[]
+ if(x.signal===1)lines.push('收盤剛突破前高。這代表今天比之前的高點更高，仍有可能再跌回去。')
+ if(x.signal===-1)lines.push('收盤已跌破前低，近期走勢轉弱。')
+ if(bar.m20)lines.push('收盤'+(bar.c>=bar.m20?'站在':'低於')+'近 20 天平均價 '+price(bar.m20)+' 元'+(bar.m60?'，'+(bar.c>=bar.m60?'高於或等於':'低於')+'近 60 天平均價 '+price(bar.m60)+' 元':'')+'。')
+ if(x.volRatio!=null)lines.push('當天成交量是前 20 天平均的 '+num(x.volRatio,1)+' 倍。量大只代表買賣活躍，不保證會漲。')
+ if(x.ret!=null)lines.push('這 20 天股價變動 '+signed(x.ret,'%')+'，同期大盤 '+signed(x.benchmark,'%')+'，相差 '+signed(x.ret-x.benchmark)+' 個百分點。')
+ if(x.upper&&x.lower)lines.push('最近確認的高點是 '+price(x.upper.px)+' 元，低點是 '+price(x.lower.px)+' 元。要等前後各兩天才確認，之後才用來判斷突破。')
+ if(x.adjusted)lines.push('這段期間有除權息等調整，圖上的舊價格已換算到所選日期。')
+ if(!bar.m20)lines.push('連續資料不足 20 天，部分比較暫時無法計算。')
+ $('insights').innerHTML=lines.map(s=>'<p>'+s+'</p>').join('')
+ const dates=new Set(x.rows.map(a=>a.d))
+ message('marks',tradeMarks?(!dates.has(tradeMarks.buy)?'買進日超出目前顯示的時間範圍。':'買、賣標記代表所選日期，實際試算價格請看交易結果。'):'在圖上滑動，查看每天的價格。')
+ drawChart()
+ }catch(e){graph=null;$('graphArea').hidden=true;message('chartError',e.message)}finally{disable(false)}
+}
+function drawChart(){
+ if(!graph||!canvas.clientWidth||current!=='stock')return
+ const rows=graph.rows,N=rows.length,w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1,c=canvas.getContext('2d')
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);c.scale(dpr,dpr)
+ const high=Math.max(...rows.map(x=>Math.max(x.h,x.m5||0,x.m20||0,x.m60||0))),low=Math.min(...rows.map(x=>Math.min(x.l,x.m5||Infinity,x.m20||Infinity,x.m60||Infinity)))
+ const range=high-low||1,left=2,right=w-54,top=21,bottom=h-94,step=(right-left)/N,volBottom=h-22
+ const X=i=>left+(i+.5)*step,Y=p=>top+(high-p)/range*(bottom-top)
+ c.font='11px system-ui';c.textAlign='left'
+ const line=(x1,y1,x2,y2,col,size=1)=>{c.strokeStyle=col;c.lineWidth=size;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+ for(let i=0;i<=4;i++){
+  const value=high-i*range/4,y=Y(value);line(left,y,right,y,'#dae6f3')
+  c.fillStyle='#425471';c.fillText(num(value,high>999?1:2),right+4,y+4,50)
+ }
+ const vol=Math.max(1,...rows.map(x=>x.v)),bw=Math.max(.8,step*.68)
+ c.fillStyle='#486187';c.fillText('成交量',left,bottom+22)
+ line(left,volBottom,right,volBottom,'#cbdaed')
+ rows.forEach((b,i)=>{
+  const col=tickColor(b.c-b.o),x=X(i);line(x,Y(b.h),x,Y(b.l),col)
+  c.fillStyle=col;c.fillRect(x-bw/2,Y(Math.max(b.o,b.c)),bw,Math.max(1,Math.abs(Y(b.o)-Y(b.c))))
+  c.globalAlpha=.79;const v=Math.max(.6,42*b.v/vol)
+  c.fillRect(x-bw/2,volBottom-v,bw,v);c.globalAlpha=1
+ })
+ const cursorRow=rows[pointer]||rows.at(-1),leg=[]
+ for(const [key,col] of [['m5','#de8200'],['m20','#0663ef'],['m60','#8249d9']]){
+  c.beginPath();c.strokeStyle=col;c.lineWidth=1.5;let active=false
+  rows.forEach((b,i)=>{if(b[key]){if(active)c.lineTo(X(i),Y(b[key]));else c.moveTo(X(i),Y(b[key]));active=true}else active=false})
+  c.stroke()
+  leg.push('<span style="color:'+col+'">'+key.slice(1)+'日 '+(cursorRow[key]?price(cursorRow[key]):'—')+'</span>')
+ }
+ $('maValues').innerHTML=leg.join(' ')
+ for(const [i,b] of rows.entries())if(tradeMarks&&(b.d===tradeMarks.buy||b.d===tradeMarks.sell)){
+  const x=Math.max(10,Math.min(X(i),right-8)),buy=tradeMarks.buy===b.d
+  c.fillStyle=buy?'#1259db':'#6843af';c.fillRect(x-9,0,18,17);c.fillStyle='white';c.textAlign='center';c.fillText(buy?'買':'賣',x,12)
+  c.setLineDash([2,3]);line(x,18,x,bottom,'#5175bc');c.setLineDash([])
+ }
+ if(pointer>=0){c.setLineDash([3,3]);line(X(pointer),top,X(pointer),volBottom,'#233351');line(left,Y(cursorRow.c),right,Y(cursorRow.c),'#233351');c.setLineDash([])}
+ c.fillStyle='#425471'
+ const ids=[...new Set([0,Math.floor(N/2),N-1])]
+ for(const [i,k] of ids.entries()){
+  c.textAlign=i===0?'left':i===ids.length-1?'right':'center'
+  c.fillText(iso(rows[k].d).slice(5),i===0?left:i===ids.length-1?right:X(k),h-4)
+ }
+ const b=cursorRow
+ message('crossInfo',iso(b.d)+'　開 '+price(b.o)+'　高 '+price(b.h)+'　低 '+price(b.l)+'　收 '+price(b.c)+'　成交 '+money(b.v)+' 股')
+}
+function touchChart(e){
+ if(!graph)return
+ const x=e.clientX-canvas.getBoundingClientRect().left-2
+ pointer=Math.max(0,Math.min(graph.rows.length-1,Math.floor(x/(canvas.clientWidth-56)*graph.rows.length)))
+ drawChart()
+}
+canvas.onpointerdown=touchChart
+canvas.onpointermove=touchChart
+canvas.onkeydown=e=>{if(!graph||!['ArrowRight','ArrowLeft'].includes(e.key))return;e.preventDefault();pointer=Math.min(graph.rows.length-1,Math.max(0,(pointer<0?graph.rows.length-1:pointer)+(e.key==='ArrowRight'?1:-1)));drawChart()}
+window.addEventListener('resize',drawChart)
+
+
+const combinations=presets.slice(0,6).flatMap((a,i)=>['P2','D20','D60'].map(exit=>({i,exit,label:a[0]+' · '+(exit==='P2'?'跌破低點賣':exit.slice(1)+' 天賣')})))
+let summaries=[]
+const comparisonOptions=x=>({...config.init,...presets[x.i][2],exit:x.exit,from:20190101,to:20251231})
+$('compareNow').onclick=async()=>{
+ if(busy||!ready)return
+ if(config.mode!=='pack'){message('compareState','完整歷史資料開通後，才能比較 2019 至 2025 年的表現。');return}
+ disable(true)
+ try{
+  const batch=[]
+  for(const [k,x] of combinations.entries()){
+   message('compareState','正在核對 '+(k+1)+' / 18 組…')
+   const s=await api('measure',comparisonOptions(x))
+   batch.push({...x,k,...s})
+  }
+  summaries=batch
+  $('sortStudy').parentElement.hidden=false;showComparison()
+  message('compareState','18 組已算完。點一組可以把條件帶回找股票，或看逐筆交易。')
+ }catch(e){message('compareState',e.message)}finally{disable(false)}
+}
+function showComparison(){
+ const key=$('sortStudy').value
+ $('studyResults').innerHTML=[...summaries].sort((a,b)=>key==='dd'?a.dd-b.dd:b[key]-a[key]).map(s=>'<div><b>'+s.label+'</b><small>完成 '+s.n+' 筆 · 賺錢比例 '+pc(s.win)+'</small><p>每年複利 '+pc(s.cagr)+'　最多跌 '+pc(s.dd)+'<br>同投入比例的大盤每年 '+pc(s.mixCagr)+'</p><div class="pair"><button data-choose="'+s.k+'">用來找股票</button><button data-audit="'+s.k+'">看試算明細</button></div></div>').join('')
+}
+$('sortStudy').onchange=showComparison
+$('studyResults').onclick=e=>{
+ if(busy||!ready)return
+ const b=e.target.closest('button');if(!b)return
+ const item=combinations[Number(b.dataset.choose??b.dataset.audit)]
+ if(!item)return
+ if(b.hasAttribute('data-choose')){
+  chooseSet(item.i);setMode(false);$('filterWord').value='';$('study').open=false;filter.scrollIntoView()
+  message('savedText','已套用買進條件。按「找出股票」查看，不會自動買進。')
+ }else{
+  build();const opt=comparisonOptions(item)
+  for(const k of ['from','to'])el(k).value=iso(opt[k])
+  for(const k of ['mode','minVR','minRS','minBreak','maxWidth','maxRisk','exit'])el(k).value=opt[k]
+  dates();changed();page('trial');form.requestSubmit()
+ }
+}
+
+
+boot()

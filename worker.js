@@ -330,7 +330,7 @@ async function build(opts,source){
  function add(id,[o,h,l,c,v]){
  const f=new Float64Array(N).fill(1),atr=new Float64Array(N)
  for(const [t,r] of M.actions[id]||[]){ok(r>0);if(t<N)f[t]*=r}
- db.set(id,{o,h,l,c,f,atr})
+ const volume=v.some(x=>x>4294967295)?v:Uint32Array.from(v);db.set(id,{o,h,l,c,f,atr,volume})
  let top=0,low=0,ti,li,vol=0,run=0,last=-1,sum=0,tr=0
  for(let t=0;t<N;t++){
  if(t)f[t]*=f[t-1]
@@ -682,12 +682,13 @@ function paper(request={},persist=true){
  ok(db.has(id)&&valid(lots)&&[1,-1].includes(side)&&ix.has(date),'代號、日期或張數錯誤')
  ok(date>=(a.orders.at(-1)?.date||0),'不能插入早於前筆的委託')
  ok(!a.orders.some(x=>x.id===id&&x.date===date),'這檔股票當天已經練習過，請改選另一天')
- a.orders.push({id,lots,side,date})
+ if(request.atClose){ok(date===D.at(-1)||!persist||request.restoring,'請使用最近收盤日');ok(!a.orders.some(x=>x.date===date&&!x.atClose),'已有等待開盤的委託，請先撤回當天等待中的單。')}
+ a.orders.push({id,lots,side,date,...(request.atClose?{atClose:true}:{})})
  }
- if(request.action==='cancel'){ok(a.orders.at(-1)?.date===D.at(-1),'僅能撤回最後一筆待成交單');a.orders.pop()}
+ if(request.action==='cancel'){ok(!a.orders.at(-1)?.atClose&&a.orders.at(-1)?.date===D.at(-1),'僅能撤回最後一筆待成交單');a.orders.pop()}
  let realized=0,cash=a.capital,positions=[],history=[],last=-1,available=0,reserve=0
  for(const x of a.orders){
- const {date,id,lots,side}=x,t=ix.get(date),e=t+1,b=db.get(id)
+ const {date,id,lots,side}=x,t=ix.get(date),e=x.atClose?t:t+1,b=db.get(id)
  if(last!==t){last=t;available=cash}
  const pos=positions.find(p=>p.id===id)
  const row={...x,fill:'',price:null,amount:null,realized:null,reserve:0,status:'待次日開盤'}
@@ -698,8 +699,9 @@ function paper(request={},persist=true){
  if(side>0){const v=pendingCost(id,lots,t);if(v>available){row.status='預留款不足';continue}available-=v;reserve+=v;row.reserve=v}
  continue
  }
- const px=b.o[e],v=px*b.f[e]*lots*1000
- if(!px||side*(px/b.c[t]-1)>=(D[e]<20150601?.065:.095)-1e-8||retire.has(id+'_'+D[e])){row.status='無法成交';continue}
+ const px=x.atClose?b.c[e]:b.o[e],v=px*b.f[e]*lots*1000
+ const ref=x.atClose?b.c[t-1]:b.c[t]
+ if(!px||!ref||side*(px/ref-1)>=(D[e]<20150601?.065:.095)-1e-8||retire.has(id+'_'+D[e])){row.status='無法成交';continue}
  if(side===1){
  const cost=v+charge(v,1,defaults)
  if(cost>available){row.status='現金不足';continue}
@@ -754,7 +756,101 @@ function paper(request={},persist=true){
 }
 
  function observe(opts){const t=D.length-1,c={...c0,...opts,old:false,timing:0,to:D[t]},a=paper(),s=plan(t,c,a);return {paper:a,watch:watch(t,c).map((row,i)=>({...row,...s.rows[i]})),date:D[t],eligible:s.count}}
- return {info,run,paper,observe}
+ 
+// Per-stock tools run inside the private data worker. Price levels are on the selected date's share basis.
+const labelAt=(id,t)=>M.labels[id]?.findLast(z=>z[0]<=t)?.[1]||''
+const universe=[...db.keys()].sort().map(id=>({id,name:labelAt(id,N-1)}))
+info.universe=universe
+info.dates=D
+function findStocks(p){
+ const {from,to,limit=25,page=0}=p
+ ok(Number.isInteger(from)&&Number.isInteger(to)&&from>=D[0]&&to<=end&&from<=to,'請選擇資料範圍內的起訖日期。')
+ const filters={...c0,...p.rules,short:false,old:false,mode:p.rules?.mode==='bull'?'bull':'long',state:9,codes:''}
+ const word=String(p.word||'').trim()
+ const result=[],skip=page*limit
+ let count=0,dates=0,unique=new Set()
+ for(let t=N-1;t>=0&&D[t]>=from;t--){
+  if(D[t]>to)continue
+  dates++
+  for(const x of picks(t,filters)){
+   const name=labelAt(x.id,t)
+   if(word&&!(x.id+name).replaceAll('臺','台').includes(word.replaceAll('臺','台')))continue
+   const a=db.get(x.id),price=a.c[t]*a.f[t]
+   if(price>filters.priceMax||price<filters.priceMin)continue
+   unique.add(x.id)
+   if(count++<skip||result.length>=limit)continue
+   result.push({id:x.id,name,date:D[t],price,upper:x.top*a.f[t],lower:x.low*a.f[t],width:x.width,vr:x.vr,rs:x.rs,breakout:x.distance,risk:x.risk,score:x.score})
+  }
+ }
+ return {rows:result,count,unique:unique.size,dates,page}
+}
+function profile({id,to,span=60}){
+ const a=db.get(id)
+ ok(a,'找不到這檔股票，請檢查代號或改用完整歷史資料。')
+ ok([20,60,120,240].includes(span)&&to<=end&&to>=D[0],'請檢查圖表日期。')
+ let t=D.findLastIndex(d=>d<=to)
+ const requested=D[t]
+ while(t>=0&&!a.c[t])t--
+ ok(t>=0,'在這個日期以前沒有這檔股票的價格。')
+ const f=a.f[t],rows=[]
+ const mean=(v,j,n)=>{if(j<n-1)return null;let s=0;for(let k=j-n+1;k<=j;k++){if(!v[k])return null;s+=v[k]}return s/n}
+ let upper=null,lower=null
+ for(let j=t;j>=4&&a.c[j]&&(!upper||!lower);j--){
+  if(!upper&&pivot(a.h,j,2,1))upper={d:D[j-2],px:a.h[j-2]*f,known:D[j]}
+  if(!lower&&pivot(a.l,j,2,-1))lower={d:D[j-2],px:a.l[j-2]*f,known:D[j]}
+ }
+ for(let j=Math.max(0,t-span+1);j<=t;j++)if(a.c[j]){
+  const avg=n=>{const value=mean(a.c,j,n);return value?value*f:null}
+  rows.push({d:D[j],o:a.o[j]*f,c:a.c[j]*f,h:a.h[j]*f,l:a.l[j]*f,v:a.volume[j],m5:avg(5),m20:avg(20),m60:avg(60)})
+ }
+ const change=(n)=>t>=n&&a.c[t-n]?pct(a.c[t],a.c[t-n]):null
+ const ret=change(20),benchmark=t>=20?pct(I[t],I[t-20]):null,v=mean(a.volume,t-1,20)
+ return {id,name:labelAt(id,t),date:D[t],requested,rows,upper,lower,change:change(1),ret,benchmark,volRatio:v?a.volume[t]/v:null,
+ signal:day[t].find(x=>x.id===id)?.s||0,adjusted:rows.some(x=>a.f[ix.get(x.d)]!==f),retired:retire.has(id+'_'+D[t]),missing:requested!==D[t],regime:regime[t]}
+}
+function experiment({id,buy,sell,bt,st,lots,track=false}){
+ const a=db.get(id)
+ ok(a,'請選有效的股票代號。')
+ ok(Number.isInteger(lots)&&lots>0&&lots<=10000,'請填 1 到 10,000 張之間的整數。')
+ const i=ix.get(buy),j=track?N-1:ix.get(sell)
+ ok(i!==undefined,'買入日沒有開市或不在資料範圍，請換一天。')
+ ok(j!==undefined,'賣出日沒有開市或不在資料範圍，請換一天。')
+ ok(track?j>=i:j>i,'賣出日請選買進後的交易日。這裡不試算當日買賣。')
+ function price(t,at,side){
+  ok(a.c[t]&&!retire.has(id+'_'+D[t]),pretty(D[t])+' 沒有可用的成交資料或已下市。')
+  ok(['open','close','5','15'].includes(at),'請選擇交易時間。')
+  let px=at==='open'?a.o[t]:a.c[t]
+  if(at==='5'||at==='15'){
+   ok(frozen&&D[t]>=20230522&&D[t]<=info.minuteLast,'當天沒有可用分 K，請改選開盤或收盤。')
+   px=(minute().get(+id*10000+t)?.[at==='5'?0:1]||0)/a.f[t]
+   ok(px>0,pretty(D[t])+' 在指定分鐘範圍沒有核對過的成交價。')
+  }
+  if(t&&a.c[t-1])ok(side*(px/a.c[t-1]-1)<(D[t]<20150601?.065:.095)-1e-8,'當時接近漲跌停，可能無法成交，請換個時點。')
+  return px
+ }
+ const p=price(i,bt,1)
+ let mark=j
+ if(track)while(mark>i&&!a.c[mark])mark--
+ let peak=p,dd=0,gaps=0,adj=false
+ for(let t=i;t<=mark;t++){
+  ok(!retire.has(id+'_'+D[t]),'持有期間遇到下市或換股，無法可靠結算。')
+  if(a.f[t]!==a.f[i])adj=true
+  if(!a.c[t]){gaps++;continue}
+  if(t===j&&!track&&st!=='close')break
+  peak=Math.max(peak,a.c[t]);dd=Math.max(dd,1-a.c[t]/peak)
+ }
+ const q=track?a.c[mark]:price(j,st,-1)
+ const units=lots*1000*a.f[i],value=p*units,gross=q*units,entryCost=charge(value,1,defaults),exitCost=charge(gross,-1,defaults)
+ const cost=value+entryCost,amount=gross-exitCost,net=amount-cost
+ dd=Math.max(dd,1-q/peak)
+ const same=bt===st||track&&bt==='close'
+ return {id,name:labelAt(id,mark),buy,sell:D[mark],track,entry:p*a.f[i],exit:q*a.f[mark],lots,value,cost,amount,net,
+  fees:entryCost+exitCost,tax:gross*.003,slippage:(value+gross)*defaults.slip,ret:100*net/cost,days:mark-i,dd:100*dd,
+  market:same&&bt==='close'?pct(I[mark],I[i]):null,adj,gaps,stale:mark!==j}
+}
+
+
+return {info,run,paper,observe,findStocks,profile,experiment}
 }
 async function api(route,p){
  if(!store)await openDB()
@@ -788,13 +884,15 @@ async function api(route,p){
  model.paper({action:'start',capital:p.account.capital})
  for(const x of p.account.orders){
  ok(typeof x.id==='string'&&/^\d{4}$/.test(x.id),'代號錯誤')
- model.paper({action:'order',id:x.id,lots:x.lots,side:x.side,date:x.date})
+ model.paper({action:'order',id:x.id,lots:x.lots,side:x.side,date:x.date,atClose:x.atClose===true,restoring:true})
  }
  await cache(ledgerKey,ledger,prev)
  return true
  }catch(e){ledger=JSON.parse(prev);throw e}
  }
 
+ if(route==='measure')return model.run(p).summary
+ if(['findStocks','profile','experiment'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
@@ -802,7 +900,7 @@ async function api(route,p){
  ok(p.latest===model.info.latest&&['start','cancel','order'].includes(p.action),'行情已更新，請先重新試算')
  const prior=JSON.stringify(ledger)
  try{
- const result=model.paper(p)
+ const result=model.paper({...p,restoring:false})
  await cache(ledgerKey,ledger,prior)
  return result
  }catch(e){ledger=JSON.parse(prior);throw e}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>台股箱型研究室｜手機工具</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f6;color:#173449;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#123344;color:#fff;border-top:4px solid #35c4a6;padding:22px 0 38px}
+header div,main{width:min(93%,760px);margin:auto}main{margin-top:-18px;padding-bottom:3em}
+section{padding:18px;border-radius:14px;background:white;margin-bottom:14px;border:1px solid #dce7eb}
+h1,h2,p{margin:0}h1{font-size:23px}header span{font-size:13px;color:#a9e1d8}h2{font-size:18px;margin-bottom:6px}
+p,small{color:#546d7e;font-size:14px}button,input,select,.file{font:inherit;border:1px solid #bccfd8;border-radius:9px;background:#fff;color:inherit;padding:9px;min-height:44px;width:100%;min-width:0;font-size:16px}
+button,.file{display:block;background:#08755f;color:white;font-weight:600;text-align:center;border:0;cursor:pointer;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}label{font-size:14px}output,.stat{background:#edf7f5;color:#0c5f54;padding:12px;border-radius:9px;display:block;margin-top:10px}
+strong{display:block;font-size:20px}summary{cursor:pointer;font-weight:600}details{margin-top:12px}
+canvas{width:100%;height:170px}.scroll{overflow:auto;max-height:380px}table{white-space:nowrap;border-collapse:collapse;width:100%}td,th{text-align:right;padding:9px;border-bottom:1px solid #dde8ea}th{position:sticky;top:0;background:#f2f7f9}
+#note,#error{color:#993b25}footer{text-align:center;color:#547180;font-size:13px}#view select{margin:12px 0}button:focus-visible{outline:3px solid #53d6be}
+</style></head><body>
+<header><div><span>行動版　／　研究工具</span><h1>台股箱型研究室</h1></div></header>
+<main>
+<section><h2>連接電腦模擬器</h2><p>初次使用請用 iPhone 相機掃描電腦上的配對碼，點提示用 Safari 開啟。完成配對後，可在原 Safari 分頁回測、查看盤後訊號及模擬下單。</p>
+<details><summary>已配對，重新開啟臨時入口</summary>
+<p>只填自己電腦顯示的完整臨時網址。不要輸入密碼、配對碼或金鑰。</p>
+<input type="url" autocorrect="off" autocapitalize="none" autocomplete="off" id="url" aria-label="臨時網址" placeholder="https://….trycloudflare.com">
+<button id="go">前往手機模擬器</button><p role="alert" id="note"></p></details></section>
+<section><h2>檢視已下載的結果</h2><p>選擇手機版「下載結果」儲存的 JSON 檔。檔案只在此瀏覽器讀取，關閉頁面即清除顯示。</p>
+<label for="file" class="file">從「檔案」選擇模擬結果</label><input id="file" type="file" hidden accept="application/json,.json">
+<p role="alert" id="error"></p>
+<div id="view" hidden><div id="stats" class="grid"></div><canvas width="1080" height="480" aria-label="策略與大盤淨值走勢"></canvas>
+<p style="color:#08755f">━ 策略淨值　<span style="color:#4268b4">━ 大盤</span></p>
+<select id="tab" aria-label="檢視明細"></select><div class="scroll"><table></table></div><button id="clear">清除目前顯示</button></div>
+</section>
+<section><h2>現股張數試算</h2><p>依本金、部位上限與防守價試算整張數。數字可自行調整。</p>
+<div class="grid"><label>可用本金（元）<input id="cash" type="number" inputmode="numeric" value="1000000"></label>
+<label>單檔上限（%）<input id="cap" inputmode="decimal" type="number" value="20"></label>
+<label>預計買價（元）<input id="buy" type="number" inputmode="decimal" placeholder="輸入股價"></label>
+<label>防守價（元）<input id="stop" type="number" inputmode="decimal" placeholder="低於買價"></label>
+<label>每筆風險（%）<input id="risk" type="number" inputmode="decimal" value="0.5"></label></div>
+<output id="qty">請輸入買價與防守價。</output><small>每張 1,000 股。此處僅估算價差風險，未計成本、滑價、跳空與無法成交的風險。實際模擬請使用完整程式。</small></section>
+<footer>僅供研究與模擬　·　無券商連線</footer></main>
+<script>
+'use strict'
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+const $=id=>document.getElementById(id),num=x=>typeof x==='number'&&Number.isFinite(x)?x.toLocaleString('zh-TW',{maximumFractionDigits:2}):'—'
+$('go').onclick=()=>{
+ const s=$('url').value.trim()
+ if(!/^https:\/\/[a-z0-9-]{1,63}\.trycloudflare\.com\/?$/.test(s))return $('note').textContent='請核對電腦上的 HTTPS 臨時網址，不含配對碼。'
+ location.assign(s)
+}
+for(const id of ['cash','cap','buy','stop','risk'])$(id).oninput=()=>{
+ const [c,m,b,s,r]=['cash','cap','buy','stop','risk'].map(k=>Number($(k).value))
+ if(![c,m,b,s,r].every(n=>Number.isFinite(n)&&n>0)||s>=b||m>100||r>100)return $('qty').textContent='請確認金額為正、防守價低於買價，百分比不超過 100。'
+ const lots=Math.floor(Math.min(c*m/b,c*r/(b-s))/100000)
+ $('qty').textContent=num(lots)+' 張　｜　本金占用 '+num(lots*b*1000)+' 元，價差風險 '+num(lots*(b-s)*1000)+' 元'
+}
+let data
+const tabs={watch:['隔日觀察','code name rank score qty','代號 名稱 排名 綜合 試算張數'],annual:['年度績效','end ret index equity','日期 報酬% 大盤% 淨值'],monthly:['月度績效','end ret index equity','日期 報酬% 大盤% 淨值'],trades:['已平倉交易','code entry exit lots net ret','代號 進場 出場 張數 淨利 報酬%'],positions:['模擬持股','id name lots price pnl','代號 名稱 張數 估值 損益'],history:['模擬委託','id date side lots status','代號 日期 方向 張數 狀態']}
+for(const [k,[name]] of Object.entries(tabs))$('tab').add(new Option(name,k))
+function draw(){
+ const k=$('tab').value,rows=data[k]||data.paper[k],table=document.querySelector('table')
+ table.replaceChildren()
+ const head=table.createTHead().insertRow()
+ for(const x of tabs[k][2].split(' ')){const th=document.createElement('th');th.textContent=x;head.append(th)}
+ const body=table.createTBody()
+ for(const row of (k==='watch'?rows:[...rows].reverse()).slice(0,500)){
+ const tr=body.insertRow()
+ for(const j of tabs[k][1].split(' ')){
+ let v=row[j]
+ tr.insertCell().textContent=j==='side'?(v>0?'買進':'賣出'):j==='date'||j==='end'||j==='entry'||j==='exit'?String(v):typeof v==='number'?num(v):String(v??'—').slice(0,80)
+ }}
+ if(!rows.length)body.insertRow().insertCell().textContent='目前沒有紀錄'
+ if(rows.length>500)body.insertRow().insertCell().textContent='僅顯示前 500 筆'
+}
+$('tab').onchange=draw
+function clearView(){
+ data=null;$('view').hidden=true;$('stats').replaceChildren();document.querySelector('table').replaceChildren();document.querySelector('canvas').width=1080;$('error').textContent='';$('file').value=''
+}
+$('clear').onclick=clearView
+$('file').onchange=async e=>{
+ const f=e.target.files[0];clearView();if(!f)return
+ try{
+ if(f.size>32000000)throw Error()
+ data=JSON.parse(await f.text())
+ if(data.format!=='twbox-1'||!data.curve?.length||data.curve.length>30000||!Object.keys(tabs).every(k=>Array.isArray(data[k]||data.paper[k])))throw Error()
+ const s=data.summary
+ for(const [k,v] of [['截止日期',data.date],['期末淨值',num(s.nav)],['年化報酬',num(s.cagr)+'%'],['最大回撤',num(s.dd)+'%']]){
+ const a=document.createElement('div'),b=document.createElement('strong');a.className='stat';a.textContent=k;b.textContent=String(v).slice(0,16);a.append(b);$('stats').append(a)
+ }
+ const ctx=document.querySelector('canvas').getContext('2d'),all=data.curve.flatMap(x=>[x.nav,x.index])
+ if(!all.every(Number.isFinite))throw Error()
+ const lo=Math.min(...all),dy=Math.max(...all)-lo||1
+ for(const [key,color] of [['index','#4268b4'],['nav','#08755f']]){
+ ctx.beginPath();ctx.lineWidth=5;ctx.strokeStyle=color;data.curve.forEach((x,i)=>ctx.lineTo(i*1070/Math.max(1,data.curve.length-1)+5,460-(x[key]-lo)*440/dy));ctx.stroke()
+ }
+ draw();$('view').hidden=false
+ }catch{clearView();$('error').textContent='請選擇手機模擬器下載的完整 JSON 檔（上限 32 MB）。'}
+}
+</script></body></html>
+

@@ -850,7 +850,194 @@ function experiment({id,buy,sell,bt,st,lots,track=false}){
 }
 
 
-return {info,run,paper,observe,findStocks,profile,experiment}
+const labSpec={
+ box:['b'],hi:['b',20,2,100,1,'天'],vol:['b',1.5,.1,100,.1,'倍'],liquid:['b',500,1,1e7,1,'張'],min:['b',10,.01,1e6,.01,'元'],max:['b',120,.01,1e6,.01,'元'],rise:['b',2,0,100,.1,'%'],rs:['b',5,-100,1000,.1,'點'],above:['b',20,2,100,1,'天'],stack:['b'],up:['b'],small:['b',3,.1,100,.1,'%'],market:['b'],positive:['b'],strong:['b',55,1,100,1,'分'],weak:['bs',35,1,100,1,'分'],fast:['b'],boll:['b'],inflow:['b'],gap:['b',3,0,100,.1,'%'],
+ stop:['s',7,.1,99,.1,'%'],take:['s',15,.1,5000,.1,'%'],trail:['s',8,.1,99,.1,'%'],days:['s',20,1,5000,1,'天'],below:['s',20,2,100,1,'天'],down:['s'],low:['s',10,2,100,1,'天'],swing:['s'],atr:['s',3,.1,100,.1,'倍'],slow:['s'],drop:['s'],hot:['s',75,1,100,1,'分'],outflow:['s'],burst:['s',2,.1,100,.1,'倍'],slump:['s',4,.1,99,.1,'%'],bear:['s'],target:['s',100,.01,1e6,.01,'元'],floor:['s',50,.01,1e6,.01,'元'],lost:['s']
+}
+
+
+function labCheck(r,side){
+ ok(r&&Object.keys(r).length<50&&(side==='b'||Object.keys(r).length),'請至少選一個賣出條件。')
+ for(const [k,v] of Object.entries(r)){
+  const s=labSpec[k]
+  ok(Array.isArray(s)&&s[0].includes(side)&&(s.length===1?v===true:Number.isFinite(v)&&v>=s[2]&&v<=s[3]&&(s[4]!==1||Number.isInteger(v))),'有條件超出範圍，請重新設定。')
+ }
+}
+function labStats(a,t){
+ const c=[],f=a.f[t]
+ for(let i=t;i>=0&&i>t-120&&a.c[i]>0&&a.volume[i]>0;i--)c.unshift(a.c[i])
+ const n=c.length,last=c[n-1],mean=(m,d=0)=>n>=m+d?c.slice(n-d-m,n-d).reduce((x,y)=>x+y,0)/m:NaN
+ const ma=mean(20),dev=Math.sqrt(c.slice(-20).reduce((x,y)=>x+(y-ma)**2,0)/20)
+ let gain=0,loss=0,em12=0,em26=0,sig=0,mac=NaN,prior=NaN,signedVol=0,tr=0
+ for(let j=0;j<n;j++){
+  let v=c[j],i=t+j+1-n,d=v-c[j-1]
+  if(j){
+   if(j>=n-5)signedVol+=Math.sign(d)*a.volume[i]
+   const u=Math.max(0,d),l=Math.max(0,-d)
+   gain=j<=14?gain+u/14:(13*gain+u)/14
+   loss=j<=14?loss+l/14:(13*loss+l)/14
+   const range=Math.max(a.h[i],c[j-1])-Math.min(a.l[i],c[j-1])
+   tr=j<=14?tr+range/14:(13*tr+range)/14
+  }
+  em12=j<12?em12+v/12:em12+(v-em12)*2/13
+  em26=j<26?em26+v/26:em26+(v-em26)*2/27
+  if(j>=25){
+   const dif=em12-em26
+   sig=j<34?sig+dif/9:sig+(dif-sig)*.2
+   if(j>=33){prior=mac;mac=dif-sig}
+  }
+ }
+ const av=n>=21?a.volume.subarray(t-20,t).reduce((x,y)=>x+y,0)/20:NaN
+ const vr=a.volume[t]/av,rs=n>=21?pct(last,c[n-21])-pct(I[t],I[t-20]):NaN
+ const atr=n>=15?tr:NaN,rsi=n>=15?gain+loss?100*gain/(gain+loss):50:NaN
+ const edge=(m,h)=>{if(n<=m)return NaN;let z=h?0:Infinity;for(let i=t-m;i<t;i++)z=h?Math.max(z,a.h[i]):Math.min(z,a.l[i]);return z}
+ const m5=mean(5),x=mean(5,1)-mean(20,1),mid=mean(60),upper=ma+2*dev,lower=ma-2*dev
+ const v={price:last*f,vr,rs,rsi,mac:mac*f,upper:upper*f,lower:lower*f,atr:atr*f,flow:n>=6?signedVol/1000:NaN,change:pct(last,c[n-2]),vol:a.volume[t]/1000,ma:ma*f}
+ return {n,v,test(k,b,pos={}){
+  const r=pct(last,pos.entry),fall=-pct(last,pos.peak)
+  switch(k){
+   case 'box':return pos.box
+   case 'hi':return last>edge(b,true)+1e-7
+   case 'vol':return vr>=b
+   case 'liquid':return av>=b*1000
+   case 'min':return v.price>=b-1e-7
+   case 'max':return v.price<=b+1e-7
+   case 'rise':return v.change>=b-1e-7
+   case 'rs':return rs>=b-1e-7
+   case 'above':return last>mean(b)+1e-7
+   case 'stack':return m5>ma+1e-7&&ma>mid+1e-7
+   case 'up':return x<=1e-7&&m5>ma+1e-7
+   case 'small':return atr/last*100<=b
+   case 'market':return regime[t]===1
+   case 'positive':return last>a.o[t]+1e-7
+   case 'strong':return rsi>=b
+   case 'weak':return rsi<=b
+   case 'fast':return prior<=0&&mac>0
+   case 'boll':return last>upper+1e-7
+   case 'inflow':return v.flow>0
+   case 'gap':return Math.abs(pct(a.o[t],c[n-2]))<=b+1e-7
+   case 'stop':return r<=-b+1e-7
+   case 'take':return r>=b-1e-7
+   case 'trail':return fall>=b-1e-7
+   case 'days':return t-pos.e+1>=b
+   case 'below':return last<mean(b)-1e-7
+   case 'down':return x>=-1e-7&&m5<ma-1e-7
+   case 'low':return last<edge(b,false)-1e-7
+   case 'swing':return last<pos.swing-1e-7
+   case 'atr':return pos.peak-last>=atr*b&&atr>0
+   case 'slow':return prior>=0&&mac<0
+   case 'drop':return last<lower-1e-7
+   case 'hot':return rsi>=b
+   case 'outflow':return v.flow<0
+   case 'burst':return vr>=b&&v.change<0
+   case 'slump':return v.change<=-b+1e-7
+   case 'bear':return regime[t]===-1
+   case 'target':return v.price>=b-1e-7
+   case 'floor':return v.price<=b+1e-7
+   case 'lost':return last<pos.base-1e-7
+  }
+ }}
+}
+function labQuote({id,to}){const a=db.get(id),t=ix.get(to);ok(a&&a.c[t]);return labStats(a,t).v}
+function labSearch(p){
+ const t=ix.get(p.date),r=p.buy
+ labCheck(r,'b');ok(t!=null,'這天沒有交易，請換一天。')
+ const filters=p.oldScan,arr=filters?findStocks({...filters,from:p.date,to:p.date,limit:db.size,page:0}).rows:null
+ const box=new Map(day[t].filter(x=>x.s>0).map(x=>[x.id,x])),rows=[]
+ const ks=Object.keys(r),onlyBox=r.box&&(!p.any||ks.length===1)
+ for(const id of arr?arr.map(x=>x.id):onlyBox?box.keys():db.keys()){
+  const a=db.get(id)
+  if(!(a.c[t]>0&&a.volume[t]>0)||retire.has(id+'_'+D[t]))continue
+  const s=labStats(a,t),pass=ks.filter(k=>s.test(k,r[k],{box:box.has(id)}))
+  if(ks.length&&(p.any?!pass.length:pass.length<ks.length))continue
+  rows.push({id,name:labelAt(id,t),...s.v,pass})
+ }
+ return {rows:arr?rows:rows.sort((a,b)=>b.vol*b.price-a.vol*a.price||+a.id-+b.id),next:D[t+1]}
+}
+function labRun(p){
+ const {orders,sell,capital,at='open'}=p,s=ix.get(p.date),endAt=ix.get(p.to)
+ ok(Number.isSafeInteger(capital)&&capital>0&&capital<=1e10&&endAt>s,'請檢查本金或結束日期，至少保留下一個交易日。')
+ ok(['open','5','15'].includes(at)&&(at==='open'||frozen&&D[s+1]>=20230522&&p.to<=info.minuteLast),'這段時間缺分 K，請改用開盤，或縮短期間。')
+ labCheck(sell,'s')
+ const matches=new Map(labSearch(p).rows.map(x=>[x.id,x]))
+ const ids=Object.keys(orders)
+ ok(ids.length&&ids.length<=20&&ids.every(id=>matches.has(id)),'請從符合條件的股票挑選 1 至 20 檔。')
+ const list=[],curve=[],keys=Object.keys(sell)
+ let cash=capital,peak=capital,dd=0,exposure=0
+ function fill(a,t,id,side){
+  const px=at==='open'?a.o[t]:(minute().get(+id*10000+t)?.[at==='5'?0:1]||0)/a.f[t]
+  let ref=a.c[t-1]
+  if(!px||!ref)return '缺少成交或前一天價格'
+  if(side*(px/ref-1)>=(D[t]<20150601?.065:.095)-1e-8)return '接近漲跌停'
+  return px
+ }
+ let planned=0
+ for(const id of ids){
+  const m=matches.get(id),a=db.get(id),single=m.price*1000,budget=capital/ids.length
+  let lots=orders[id]
+  if(p.equal){
+   lots=Math.floor(budget/single)
+   while(lots&&lots*single+charge(lots*single,1,defaults)>budget)lots--
+  }
+  ok(Number.isSafeInteger(lots)&&lots>=(p.equal?0:1)&&lots<=1e7,'張數請填正整數。')
+  planned+=lots?single*lots+charge(single*lots,1,defaults):0
+  const z={id,name:m.name,lots,base:a.c[s],ref:m.price,e:s+1,delay:0,fees:0,pnl:0,signal:0,sale:0}
+  list.push(z)
+  if(!lots){z.skip='分到的錢不足一張';continue}
+  if(retire.has(id+'_'+D[s+1])){z.skip='遇到下市或換股';continue}
+  const px=fill(a,s+1,id,1)
+  if(typeof px==='string'){z.skip=px;continue}
+  const units=lots*1000*a.f[s+1],val=units*px,buyFee=charge(val,1,defaults),cost=val+buyFee
+  if(cost>cash||p.equal&&cost>budget){z.skip='成交時超過預算';continue}
+  let swing=NaN
+  if(sell.swing)for(let j=s;j>=4&&a.c[j];j--)if(pivot(a.l,j,2,-1)){swing=a.l[j-2];break}
+  Object.assign(z,{entry:px,buy:D[s+1],buyPrice:px*a.f[s+1],cost,buyFee,units,peak:px,swing,last:px,seen:D[s+1],missing:0})
+  cash-=cost
+ }
+ ok(planned<=capital+.00001,'依選股日收盤估算已超過本金，請減少張數或改成平均分配。')
+ curve.push({d:D[s],value:capital,index:capital})
+ for(let t=s+1;t<=endAt;t++){
+  let held=0
+  for(const z of list){
+   if(z.skip||z.sale||z.write)continue
+   const a=db.get(z.id)
+   if(retire.has(z.id+'_'+D[t])){
+    z.write=D[t];z.fees=z.buyFee;z.pnl=-z.cost;z.ret=-100;continue
+   }
+   if(z.signal){
+    const px=fill(a,t,z.id,-1)
+    if(typeof px==='number'){
+     const gross=px*z.units,fee=charge(gross,-1,defaults)
+     cash+=gross-fee;z.fees=z.buyFee+fee;z.pnl=gross-fee-z.cost;z.ret=100*z.pnl/z.cost
+     z.sale=D[t];z.price=px*a.f[t];z.hold=t-z.e+1;continue
+    }
+    z.delay++;z.block=px
+   }
+   if(a.c[t]>0){
+    z.last=a.c[t];z.seen=D[t];z.peak=Math.max(z.peak,z.last)
+    if(!z.signal){
+     if(sell.swing&&pivot(a.l,t,2,-1))z.swing=a.l[t-2]
+     const st=labStats(a,t),hit=keys.filter(k=>st.test(k,sell[k],z))
+     if(p.all?hit.length===keys.length:hit.length){
+      z.signal=D[t];z.reasons=hit;z.trigger=z.last*a.f[t];z.gain=pct(z.last,z.entry);z.fall=-pct(z.last,z.peak);z.elapsed=t-z.e+1;z.stats=st.v
+     }
+    }
+   }else z.missing++
+   const gross=z.last*z.units,fee=charge(gross,-1,defaults)
+   z.price=z.last*a.f[ix.get(z.seen)];z.fees=z.buyFee+fee;z.pnl=gross-fee-z.cost;z.ret=100*z.pnl/z.cost;z.hold=t-z.e+1
+   held+=gross-fee
+  }
+  const value=cash+held;peak=Math.max(peak,value);dd=Math.max(dd,-pct(value,peak));exposure+=held/Math.max(value,1)
+  curve.push({d:D[t],value,index:capital*I[t]/I[s]})
+ }
+ const closed=list.filter(z=>z.sale),open=list.filter(z=>z.buy&&!z.sale&&!z.write),win=closed.filter(z=>z.pnl>0).length
+ const sum=(l,k)=>l.reduce((v,z)=>v+z[k],0),value=curve.at(-1).value
+ ok(Math.abs(sum(list,'pnl')+capital-value)<.05,'金額核對失敗。')
+ return {list,curve,dd,cash,value,win,sold:closed.length,open:open.length,book:sum(closed,'pnl'),pending:sum(open,'pnl'),loss:sum(list.filter(z=>z.write),'pnl'),fees:sum(list,'fees'),pnl:value-capital,ret:pct(value,capital),benchmark:pct(I[endAt],I[s]),exposure:exposure*100/(endAt-s),capital}
+}
+
+
+return {info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
 }
 async function api(route,p){
  if(!store)await openDB()
@@ -892,7 +1079,7 @@ async function api(route,p){
  }
 
  if(route==='measure')return model.run(p).summary
- if(['findStocks','profile','experiment'].includes(route))return model[route](p)
+ if(['findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)

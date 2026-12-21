@@ -69,14 +69,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=776')
+ worker=new Worker('./worker.js?v=777')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -107,7 +107,7 @@ document.addEventListener('click',e=>{
 })
 document.querySelector('.splash').onkeydown=e=>{if(['Enter',' '].includes(e.key))page('account')}
 function disable(v){
- busy=v;for(const id of ['scan','stock','deal'])$(id).inert=busy||!ready;form.inert=v||!ready;$('ticket').inert=v||!ready;$('initial').inert=v||!ready
+ busy=v;for(const id of ['scan','stock','deal','lab'])$(id).inert=busy||!ready;form.inert=v||!ready;$('ticket').inert=v||!ready;$('initial').inert=v||!ready
  for(const k of ['apply','refresh','backup','restore','cancel','send','setCash','go','sort'])$(k).disabled=v||!ready&&k!=='apply'&&k!=='refresh'
 }
 function mode(){
@@ -408,6 +408,7 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
+ if(k!=='stock')$('labReturn').hidden=true
  if(k==='stock')requestAnimationFrame(()=>{if(!ready||busy)return;if(!graph)openChart();else drawChart()})
  if(k==='home'&&ready&&!busy&&Date.now()-refreshAt>900000)load(chosen,true)
 }
@@ -421,6 +422,7 @@ function activeStock(s){
 }
 const dateBefore=n=>config.dates[Math.max(0,config.dates.length-1-n)]
 async function refreshTools(reset){
+ initLab(reset)
  const end=iso(config.latest),key=dbKey()
  for(const id of ['since','until','inDate','outDate','graphEnd']){
   const b=$(id),atEnd=b.max===b.value
@@ -450,7 +452,7 @@ async function refreshTools(reset){
  saved=storage(key)
  if(!saved||!presets[saved.preset]||!saved.rules)saved=null
  if(reset){chooseSet(saved?.preset||0,saved?.rules);$('filterWord').value=saved?.word||'';$('saveFilter').checked=!!saved}
- await notifications(false)
+ await notifications(false);await refreshDaily()
  if(!reset&&queryNow&&!queryNow.history){queryNow.from=queryNow.to=config.latest;await searchNow(0,false,true)}
  if(current==='stock'&&!graph)setTimeout(()=>openChart(),0)
 }
@@ -481,7 +483,7 @@ async function searchNow(n,scroll=true,keep=true){
  }
  const x=await api('findStocks',{...queryNow,page:n});atPage=n
  message('hits',x.dates===0?'這段期間沒有交易日。':x.count?iso(queryNow.from)+(queryNow.to!==queryNow.from?' 至 '+iso(queryNow.to):'')+' · '+x.unique+' 檔，'+money(x.count)+' 次突破 · 第 '+(n+1)+' 頁':'沒有符合的突破。可試試放寬條件，或到「看圖」查單一股票。')
- $('matches').innerHTML=x.rows.map(z=>'<article class="card pick"><div class="row"><h2>'+esc(z.name)+' '+z.id+'</h2><b>'+price(z.price)+' 元</b></div><small>'+iso(z.date)+' 收盤</small><p>突破前高 '+price(z.upper)+' 元，成交量是平常的 '+num(z.vr,1)+' 倍。近 20 天比大盤'+(z.rs>=0?'多漲':'少漲')+num(Math.abs(z.rs),1)+' 個百分點。</p><div class="pair"><button data-graph="'+z.id+'" data-on="'+z.date+'">看當時走勢</button><button data-trade="'+z.id+'" data-on="'+z.date+'" class="primary">模擬買入</button></div></article>').join('')
+ $('matches').innerHTML=x.rows.map(z=>'<article class="card pick"><div class="row"><h2>'+esc(z.name)+' '+z.id+'</h2><b>'+price(z.price)+' 元</b></div><small>'+iso(z.date)+' 收盤</small><p>突破前高 '+price(z.upper)+' 元，成交量是平常的 '+num(z.vr,1)+' 倍。近 20 天比大盤'+(z.rs>=0?'多漲':'少漲')+num(Math.abs(z.rs),1)+' 個百分點。</p><div class="pair"><button data-graph="'+z.id+'" data-on="'+z.date+'">看當時走勢</button><button data-trade="'+z.id+'" data-on="'+z.date+'" class="primary">模擬買入</button></div><button data-labday="'+z.date+'" data-code="'+z.id+'" class="wide labLink">用這天的名單驗證賣法 ›</button></article>').join('')
  $('moreHits').hidden=x.count<=25;$('backHits').disabled=!n;$('nextHits').disabled=(n+1)*25>=x.count
  if(scroll)$('hits').scrollIntoView({block:'start'})
 }
@@ -513,6 +515,7 @@ $('tryRule').onclick=()=>{
 }
 $('matches').onclick=e=>{
  const b=e.target.closest('button');if(!b||busy)return
+ if(b.dataset.labday)fromScan(+b.dataset.labday,b.dataset.code)
  if(b.dataset.graph)jumpChart(b.dataset.graph,+b.dataset.on)
  if(b.dataset.trade)prepareDeal(b.dataset.trade,+b.dataset.on)
 }
@@ -585,6 +588,7 @@ async function openChart(){
  const id=activeStock($('ticker').value),to=asNum($('graphEnd').value)
  graph=await api('profile',{id,to,span:period});pointer=-1
  const x=graph,bar=x.rows.at(-1)
+ labFacts(await api('labQuote',{id,to:x.date}))
  $('graphArea').hidden=false
  message('asAt','資料看到 '+iso(to)+'　·　換日期')
  message('company',(x.name||'')+' '+x.id)
@@ -702,6 +706,391 @@ $('studyResults').onclick=e=>{
   for(const k of ['mode','minVR','minRS','minBreak','maxWidth','maxRisk','exit'])el(k).value=opt[k]
   dates();changed();page('trial');form.requestSubmit()
  }
+}
+
+
+const labSpec={
+ box:['b'],hi:['b',20,2,100,1,'天'],vol:['b',1.5,.1,100,.1,'倍'],liquid:['b',500,1,1e7,1,'張'],min:['b',10,.01,1e6,.01,'元'],max:['b',120,.01,1e6,.01,'元'],rise:['b',2,0,100,.1,'%'],rs:['b',5,-100,1000,.1,'點'],above:['b',20,2,100,1,'天'],stack:['b'],up:['b'],small:['b',3,.1,100,.1,'%'],market:['b'],positive:['b'],strong:['b',55,1,100,1,'分'],weak:['bs',35,1,100,1,'分'],fast:['b'],boll:['b'],inflow:['b'],gap:['b',3,0,100,.1,'%'],
+ stop:['s',7,.1,99,.1,'%'],take:['s',15,.1,5000,.1,'%'],trail:['s',8,.1,99,.1,'%'],days:['s',20,1,5000,1,'天'],below:['s',20,2,100,1,'天'],down:['s'],low:['s',10,2,100,1,'天'],swing:['s'],atr:['s',3,.1,100,.1,'倍'],slow:['s'],drop:['s'],hot:['s',75,1,100,1,'分'],outflow:['s'],burst:['s',2,.1,100,.1,'倍'],slump:['s',4,.1,99,.1,'%'],bear:['s'],target:['s',100,.01,1e6,.01,'元'],floor:['s',50,.01,1e6,.01,'元'],lost:['s']
+}
+
+const lessons={
+ box:['突破前一個山頭','box','股價原本在兩個價位間來回，今天收盤站上最近的山頭。','前後各兩天都比中間低，才認定是山頭。谷底相反。昨天在兩者之間，今天收得比山頭高。沿用研究條件，前 20 天平均每天至少 500 張。例：在 90 到 100 元間整理，今天收 101 元。'],
+ hi:['收盤創新高','box','今天收盤，比前面這段日子裡最高的價格還高。','不把今天算進舊紀錄。例如前 20 天最高到 100 元，今天盤中到 102 元，收在 99 元就不算。收 101 元才算。','channel'],
+ vol:['今天買賣更熱絡','vol','今天成交的張數，是前 20 天平均的幾倍？','今天的量除以前 20 天平均量。平常 1,000 張，今天 1,500 張就是 1.5 倍。量大也可能是很多人急著賣。'],
+ liquid:['平常就有人買賣','vol','前 20 天平均每天至少成交幾張？','合計前 20 天成交股數，除以 20 再除以 1,000。平均 500 張，仍不代表任何價格都賣得掉。'],
+ min:['股價至少多少','up','排除收盤價太低的股票。','用當天實際收盤價。設 10 元，收在 9.9 元就不選。價格低不代表便宜。'],
+ max:['股價不超過多少','down','想控制買一張需要的錢，從這裡設定。','一張通常是 1,000 股。若上限 100 元，一張約 10 萬元，還要留手續費和隔天漲價的空間。'],
+ rise:['今天漲了多少','up','今天收盤比昨天收盤至少漲幾％？','今天收 102 元，昨天收 100 元，漲幅就是 2%。有配息或分割時會依已知資料換算。'],
+ rs:['跑贏大盤','cross','過去 20 天，這檔股票比大盤多漲幾個百分點？','股票漲 8%，大盤漲 3%，相差 5 個百分點。股票跌 2%、大盤跌 7% 也會符合。'],
+ above:['站上平均價','cross','收盤高於最近幾天的平均收盤價。','把每天收盤價加起來除以天數，含今天。這條線叫均線（MA）。例如 9、10、11 元平均 10 元，今天 11 元在它上方。','sma'],
+ stack:['短、中、長線都排好','stack','5 天平均價高於 20 天，20 天又高於 60 天。','例如三條線是 110、105、100 元。最近價格比更早的高，但三條線不一定都在上升。','sma'],
+ up:['短線剛追過長線','cross','5 天平均價今天剛從下方超過 20 天平均價。','昨天短線低於或等於長線，今天高於長線，俗稱黃金交叉。早就超過的不算，盤整時可能反覆交叉。','sma'],
+ small:['最近起伏比較小','range','每天常見的波動，相對於股價不能太大。','ATR 把當天高低價、昨天收盤放一起，取最高減最低。先平均 14 天，以後昨天占 13 份、新一天占 1 份。ATR 2 元、收盤 100 元就是 2%。','atr'],
+ market:['大盤越過前三個月高點','box','今天大盤收盤超過前 3 個完整月份的最高點。','大盤是台灣加權指數。例：前三個月最高 20,000 點，今天收 20,100 點就符合。不等本月結束。'],
+ positive:['今天收得比開盤高','up','收盤價比當天一開始的價格高。','開 50 元、收 51 元就符合。昨天若收 52 元，今天仍然比昨天跌。'],
+ strong:['最近上漲力道強','up','RSI 分數至少達到設定值。分數愈高，上漲力量占比愈高。','把每天的漲、跌幅度分開，分別從 14 天平均開始，之後舊值占 13 份、新增占 1 份。平均漲 3 元、跌 1 元，3 除以 4 得 75 分。不是 75% 勝率。','RSI'],
+ weak:['最近跌得比較多','down','RSI 分數降到指定值或更低。','同樣用 14 天起算，平均漲 1 元、跌 3 元，漲的部分占四分之一，得 25 分。沒漲也沒跌視為 50 分。低分不代表馬上反彈。','RSI'],
+ fast:['上漲動力剛轉強','cross','MACD 快線今天剛超過自己的平均線。','近期價格給較多重量。12 天和 26 天的加權平均價相減得到快線，再算它的 9 天加權平均。昨天快線沒超過，今天超過才算。例：差距從 −0.2 變 +0.1。','macd'],
+ boll:['衝出平常的價格範圍','band','收盤比布林通道的上緣還高。','以 20 天平均價為中線，算出收盤價有多分散（標準差），上、下各取兩倍。平均 100、標準差 3，上緣就是 106，收 107 才超過。','bollinger-bands'],
+ inflow:['上漲日成交量較多','vol','近 5 天，漲的日子合計成交量比跌的多。','OBV 的做法是漲日加成交量、跌日減、平盤不動。看最近 5 天增減。漲日合計 800 張，跌日合計 500 張，差 +300 張。這不等於資金流入。','obv'],
+ gap:['開盤沒有跳太遠','range','開盤和昨天收盤的差距不超過設定比例。','昨天收 100 元，限制 3%，今天開 97 到 103 元都可以。'],
+ stop:['跌到這裡就停損','down','收盤比買進價低到設定比例，準備賣出。','買在 100 元，設 7%，收 93 元就觸發。隔天若開 90 元才賣到，會虧超過 7%，另有費用。'],
+ take:['賺到目標就賣','up','收盤比買進價高到設定比例，準備賣出。','買在 100 元，設 15%，收 115 元就觸發。這是價格漲幅，最後賺多少要看成交價與費用。'],
+ trail:['從最高點回落就賣','trail','從買價或買進後最高收盤價往下算，跌了多少？','買在 100 元，最高收 120 元，回落 5% 就是 114 元。沒有漲過也會從 100 元開始算。'],
+ days:['最多想放幾天','time','從買進日算第 1 天，數到指定交易日就準備賣。','設 3 天，週一買進、週三收盤觸發，最早週四賣。假日不算，市場有開但個股暫停交易時會等恢復報價。'],
+ below:['跌到平均價下方','fall','收盤低於這幾天的平均收盤價。','把含今天的收盤價相加除以天數。20 天平均 100 元，今天收 99 元就符合，不用等剛好穿過去。','sma'],
+ down:['短線剛跌到長線下方','fall','5 天平均價剛從上方跌破 20 天平均價。','昨天短線高於或等於長線，今天變得比它低。俗稱死亡交叉，反應比較慢，可能已經跌了一段。','sma'],
+ low:['跌破最近低點','down','收盤比之前這幾天出現過的最低價還低。','前 10 天最低到 90 元，今天收 89 元才符合。比較範圍不含今天。','channel'],
+ swing:['跌破最近一個谷底','trough','收盤低於最近已經確認的轉折低點。','例如低價依序 95、93、90、91、92 元，兩邊各兩天都較高，第五天才確認 90 元。之後收低於 90 就觸發。'],
+ atr:['按每天的起伏留空間','trail','從買價或買後最高收盤往下，留幾倍平常波動。','ATR 把昨天收盤和今天高低價一起算最大距離，先平均 14 天，再用舊值 13 份、新值 1 份更新。最高收 100 元，今天 ATR 2 元，3 倍就是跌到 94 元。距離會隨波動改變。','atr'],
+ slow:['上漲動力剛轉弱','fall','MACD 快線今天剛低於自己的平均線。','近期價格占比較重。12 天與 26 天的加權平均價差叫快線，再算它 9 天加權平均。快線減平均從 +0.2 變 −0.1 就符合。','macd'],
+ drop:['跌出平常的價格範圍','lower','收盤低於布林通道下緣。','最近 20 天平均減兩倍標準差（價格分散程度）。平均 100 元、標準差 3 元，下緣就是 94 元，收 93 元就符合。','bollinger-bands'],
+ hot:['最近漲得很快','up','RSI 分數達到設定值，先把股票賣掉。','用 14 天平均漲跌起算，之後每天用 1/14 新變化更新。平均漲 4 元、跌 1 元，上漲占 80 分。趨勢強時可能很早賣掉。','RSI'],
+ outflow:['下跌日成交量較多','vol','近 5 天跌的日子合計成交量比漲的多。','OBV 漲日加量、跌日減量、平盤不計。例如漲日 300 張、跌日 800 張，五天累計少 500 張。','obv'],
+ burst:['放量下跌','burst','今天收得比昨天低，成交量又特別大。','平常前 20 天平均 500 張，今天 1,000 張又收低，就是 2 倍量下跌。'],
+ slump:['一天跌太多','down','今天收盤比昨天收盤下跌至少幾％？','昨天收 100 元，設 4%，今天收在 96 元或更低就符合。這裡和昨天比，不跟買價比。'],
+ bear:['大盤跌破前三個月低點','down','加權指數低於前 3 個完整月份的最低點。','例如前三個月最低 18,000 點，今天收在 17,900 點就符合。個股即使沒跌也會觸發。'],
+ target:['股價到指定高價','up','實際收盤達到這個價錢或更高。','設 100 元，收 100 就賣。這個價錢套用到每一檔，多檔不同價格時可改用漲幅。'],
+ floor:['股價到指定低價','down','實際收盤到這個價錢或更低。','設 50 元，收 49 元就符合。股票分割後也照當天牌價比，請留意。'],
+ lost:['跌回選股日價格下方','fall','買進後，收盤比當初選它的那天還低。','選股當天收 100 元，隔天買在 105 元。之後收在 99 元就觸發。']
+}
+const labCopy={
+ hi:'收盤超過前 # 最高價',vol:'成交量至少是平常的 #',liquid:'前 20 天平均至少 #',min:'收盤至少 #',max:'收盤最多 #',rise:'今天至少漲 #',rs:'比大盤多漲至少 #',above:'站上 # 平均價',small:'平常起伏不超過 #',strong:'上漲力道至少 #',weak:'上漲力道不超過 #',gap:'開盤跳動不超過 #',stop:'比買進價跌 #',take:'比買進價漲 #',trail:'從高點回落 #',days:'已持有 #',below:'低於 # 平均價',low:'跌破前 # 最低價',atr:'從高點跌了平常波動的 #',hot:'上漲力道至少 #',burst:'收低且成交量放大到 #',slump:'一天跌了 #',target:'收盤至少 #',floor:'收盤不超過 #'
+}
+function labLabel(k,v){return labCopy[k]?labCopy[k].replace('#',v+' '+labSpec[k][5]):lessons[k][0]}
+function labPic(k){
+ const type=lessons[k][1],neg=['fall','down','lower','burst','trough'].includes(type)
+ const line=({trail:'4,49 18,34 26,39 48,12 56,19 65,8 88,34',stack:'4,32 25,18 37,20 60,10 87,6',range:'4,32 18,23 28,34 45,21 59,27 68,20 88,31',box:'4,48 17,29 29,40 42,25 54,36 65,22 73,32 88,7',trough:'4,9 23,20 32,34 47,18 57,29 68,12 88,47',time:'5,45 25,45 25,33 46,33 46,20 67,20 67,9 88,9'})[type]||(neg?'5,9 17,20 26,13 42,29 54,23 68,40 75,34 88,49':'4,49 18,34 29,41 46,22 55,29 70,14 79,20 88,6')
+ const color=neg?'#078360':type==='trail'?'#e44d37':'#0069fa'
+ const guide=({cross:'M3 31L89 23',fall:'M3 23L89 31',trail:'M42 9H91',box:'M3 21H91',trough:'M3 34H91',stack:'M4 41L88 21M4 50L88 38',range:'M3 16H91M3 39H91',band:'M3 30Q42 7 91 15M3 54Q45 40 91 46',lower:'M3 13Q42 8 91 17M3 39Q44 27 91 41',time:''})[type]??'M3 32H91'
+ const end=line.split(' ').pop().split(',')
+ return '<svg class="labPic" aria-hidden="true" viewBox="0 0 94 58">'+(type==='vol'||type==='burst'?[10,17,13,18,22,13,19,33,47].map((h,i)=>'<rect x="'+(i*10+3)+'" y="'+(54-h)+'" width="7" height="'+h+'" rx="1.5" fill="'+(i===8?color:'#7bc7ff')+'"/>').join(''):'<polygon fill="'+color+'" opacity=".09" points="'+line+' 88,55 4,55"/><polyline stroke="'+color+'" stroke-width="3.5" fill="none" stroke-linejoin="round" points="'+line+'"/><circle cx="'+end[0]+'" cy="'+end[1]+'" r="4.6" fill="'+color+'"/>')+'<path d="'+guide+'" fill="none" stroke="#6178a3" stroke-width="2.2" stroke-dasharray="4 3"/></svg>'
+}
+function labExplain(k){
+ const [title,,brief,how,ref]=lessons[k],url=ref==='channel'?'https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels':'https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/'+ref
+ $('labInfo').innerHTML='<h2>'+title+'</h2>'+labPic(k)+'<small>走勢示意，與實際股價無關</small><p>'+brief+'</p><div class="tip"><b>怎麼判斷？</b><p>'+how+'</p></div>'+(ref?'<p><a href="'+url+'" target="_blank" rel="noreferrer">閱讀原理（英文）↗</a></p>':'')
+ $('labLesson').showModal()
+}
+
+let labStep=1,labSide='b',labScroll=0,labLimit=12,labResult=null,labPending=null
+const lab={buy:{hi:20,vol:1.5},sell:{stop:7,take:15,days:20},any:false,all:false,equal:true,orders:{},rows:[],oldScan:null}
+const ruleKey=s=>s==='b'?'buy':'sell',logicKey=s=>s==='b'?'any':'all'
+const ruleText=r=>Object.entries(r).map(([k,v])=>labLabel(k,v)).join('、')||'不另加條件'
+const labN=n=>Number.isFinite(n)?num(n):'—',labMoney=n=>(Math.round(n)>0?'+':'')+money(n)+' 元'
+const labErr=s=>{message('labError',s);if(s)$('labError').scrollIntoView({block:'center'})}
+function labStage(n,top=true){
+ labStep=n;labErr('');message('labSaved','')
+ ;['One','Two','Three','Four'].forEach((s,i)=>$('lab'+s).hidden=i!==n-1)
+ $('labPath').innerHTML=['選條件','挑股票','設賣法','看結果'].map((s,i)=>'<button data-step="'+(i+1)+'" '+(i+1>n?'disabled':i+1===n?'aria-current="step"':'')+'><i>'+(i+1<n?'✓':i+1)+'</i>'+s+'</button>').join('')
+ message('labBack',n===1?'‹ 回首頁':'‹ 上一步')
+ if(n===1){message('labGuide','');renderRules('b');$('labFloat').hidden=true}
+ if(n===2)drawPicks()
+ if(n===3){
+  const next=config.dates[config.dates.indexOf(lab.date)+1]
+  message('labPlan',iso(lab.date)+' 選出 '+Object.keys(lab.orders).length+' 檔，'+iso(next)+' 試買。每天收盤檢查一次，符合時最快下一個交易日賣。')
+  $('labEnd').min=iso(next)
+  if(asNum($('labEnd').value)<next)$('labEnd').value=iso(config.latest)
+  renderRules('s')
+ }
+ if(top&&current==='lab')window.scrollTo(0,0)
+}
+function initLab(reset){
+ if(!config?.dates)return
+ const ds=config.dates
+ $('labDate').min=iso(config.first);$('labDate').max=iso(ds.at(-2));$('labEnd').max=iso(config.latest)
+ if(reset||!$('labDate').value){
+  lab.oldScan=null;lab.rows=[];lab.orders={};labResult=null
+  $('labDate').value=iso(dateBefore(Math.min(60,Math.max(2,Math.floor(ds.length/2)))))
+  $('labEnd').value=iso(config.latest);$('labAt').value='open'
+  panel('labSize',0);lab.equal=true;labStage(1,false)
+ }
+ $('labDates').innerHTML=[10,20,60,120,240].filter(x=>x<ds.length).slice(-3).map(x=>'<button data-ago="'+x+'">'+x+' 天前</button>').join('')
+ message('labSpan','可選 '+iso(config.first)+' 到 '+iso(ds.at(-2))+'。快捷鍵按交易日倒數。')
+ for(const op of $('labAt').options)if(op.value!=='open')op.disabled=config.mode!=='pack'
+ message('labMinute',config.mode==='pack'?'分鐘價從 2023-05-22 到 '+iso(config.minuteLast)+'。選指定時間後 10 分鐘內第一筆可用價格，沒資料就不假設成交。':'目前使用公開日線，只有開盤價可選。')
+}
+function oldSummary(x){
+ const r=x.rules
+ return '沿用「找股票」的突破名單'+[x.word,r.mode==='bull'?'大盤向上':'',r.minVR?'量至少 '+r.minVR+' 倍':'',r.minRS>-999?'比大盤多漲至少 '+r.minRS+' 點':'',r.maxWidth<1e4?'高低差最多 '+r.maxWidth+'%':'',r.minBreak?'突破至少 '+r.minBreak+'%':'',r.maxRisk<100?'風險最多 '+r.maxRisk+' 分':'',r.priceMin?'至少 '+r.priceMin+' 元':'',r.priceMax<1e9?'最多 '+r.priceMax+' 元':''].filter(Boolean).map(x=>' · '+esc(x)).join('')
+}
+function renderRules(side){
+ const isBuy=side==='b',node=$(isBuy?'labBuy':'labSell'),r=lab[ruleKey(side)],ks=Object.keys(r),flag=lab[logicKey(side)]
+ const logic=flag===isBuy?'任一':'全部'
+ if(isBuy){
+  $('labImported').hidden=!lab.oldScan
+  if(lab.oldScan)$('labImported').innerHTML=oldSummary(lab.oldScan)+'<button class="wide" id="labDetach">改從所有股票挑</button>'
+ }
+ node.innerHTML='<div class="labLogic"><strong>'+ks.length+' 個條件</strong><button data-logic="'+side+'">'+logic+'符合 ⇄</button></div><small>'+(isBuy?(flag?'至少中一項就列出。':'每一項都要符合才列出。'):(flag?'同一天必須全部符合才準備賣，連停損也會等。':'只要有一項符合就準備賣，不用等其他條件。'))+'</small>'+
+ ks.map(k=>{const s=labSpec[k]
+ return '<article class="card labRule">'+labPic(k)+'<div><strong>'+lessons[k][0]+'</strong><p>'+lessons[k][2]+'</p>'+(s.length>1?'<div class="labInput"><input type="number" inputmode="'+(s[4]===1?'numeric':'decimal')+'" step="any" aria-label="'+lessons[k][0]+'" min="'+s[2]+'" max="'+s[3]+'" value="'+Number(r[k])+'" data-val="'+k+'" data-side="'+side+'"><b>'+s[5]+'</b></div>':'')+'</div><div><button class="labQ" data-lesson="'+k+'" aria-label="了解'+lessons[k][0]+'">?</button><button class="labQ" data-remove="'+k+'" data-side="'+side+'" aria-label="移除'+lessons[k][0]+'">×</button></div></article>'}).join('')+
+ (!ks.length?'<p class="tip">'+(isBuy?'目前不加限制，列出當天有交易的股票。':'請選至少一種賣法。')+'</p>':'')+
+ '<button class="wide labAdd" data-add="'+side+'">＋ 選擇更多'+(isBuy?'選股':'賣出')+'條件</button>'
+ const arr=isBuy?[{hi:20,vol:1.5},{stack:true,small:3},{}]:[{stop:7,take:15,days:20},{trail:8,swing:true},{}]
+ panel(isBuy?'labPresets':'labExitPresets',arr.findIndex(x=>JSON.stringify(x)===JSON.stringify(r)&&!flag))
+}
+function checkRules(side){
+ for(const [k,v] of Object.entries(lab[ruleKey(side)])){
+  const s=labSpec[k]
+  if(s.length>1&&(!Number.isFinite(v)||v<s[2]||v>s[3]||s[4]===1&&!Number.isInteger(v)))throw Error(lessons[k][0]+'請填 '+s[2]+' 到 '+s[3]+s[5]+(s[4]===1?'，限整數。':'。'))
+ }
+}
+for(const side of ['b','s']){
+ const b=side==='b'
+ ;[...$(b?'labPresets':'labExitPresets').children].forEach((btn,i)=>btn.onclick=()=>{
+  lab[ruleKey(side)]=(b?[{hi:20,vol:1.5},{stack:true,small:3},{}]:[{stop:7,take:15,days:20},{trail:8,swing:true},{}])[i]
+  lab[logicKey(side)]=false;if(b)lab.oldScan=null;labErr('');renderRules(side)
+ })
+}
+function labOptions(){
+ const word=$('labFind').value.trim().toLowerCase()
+ $('labOptions').innerHTML=Object.keys(lessons).filter(k=>labSpec[k][0].includes(labSide)&&lessons[k].join(' ').toLowerCase().includes(word)).map(k=>'<div class="labOpt"><label><input type="checkbox" value="'+k+'" '+(k in labPending?'checked':'')+'>'+labPic(k)+'<span><b>'+lessons[k][0]+'</b><small>'+lessons[k][2]+'</small></span></label><button class="labQ" data-lesson="'+k+'">?</button></div>').join('')||'<p>沒有找到，試試其他字。</p>'
+ message('labDone','完成選擇（'+Object.keys(labPending).length+' 項）')
+}
+$('labFind').oninput=labOptions
+$('labOptions').onchange=e=>{
+ const x=e.target,k=x.value
+ if(x.checked)labPending[k]=lab[ruleKey(labSide)][k]??labSpec[k][1]??true
+ else delete labPending[k]
+ message('labDone','完成選擇（'+Object.keys(labPending).length+' 項）')
+}
+$('labClose').onclick=$('labDone').onclick=()=>{lab[ruleKey(labSide)]=labPending;$('labLibrary').close();renderRules(labSide)}
+$('labUnderstood').onclick=()=>$('labLesson').close()
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button');if(!btn)return
+ const d=btn.dataset
+ if(d.lesson)labExplain(d.lesson)
+ if(d.ago)$('labDate').value=iso(dateBefore(+d.ago))
+ if(d.step&&+d.step<labStep)labStage(+d.step)
+ if(btn.id==='labDetach'){lab.oldScan=null;renderRules('b')}
+ if(d.remove){delete lab[ruleKey(d.side)][d.remove];renderRules(d.side)}
+ if(d.logic){const k=logicKey(d.logic);lab[k]=!lab[k];renderRules(d.logic)}
+ if(d.add){
+  labSide=d.add;labPending={...lab[ruleKey(labSide)]};$('labFind').value=''
+  message('labTitle',labSide==='b'?'想挑哪種股票？':'想在何時賣？')
+  labOptions();$('labLibrary').showModal();$('labLibrary').scrollTop=0
+ }
+})
+$('lab').oninput=e=>{
+ const x=e.target,d=x.dataset
+ if(d.val){lab[ruleKey(d.side)][d.val]=x.valueAsNumber;panel(d.side==='b'?'labPresets':'labExitPresets',-1)}
+ if(d.lots){lab.orders[d.lots]=x.valueAsNumber;costPreview()}
+ labErr('');message('labSaved','')
+}
+$('labBack').onclick=()=>labStep===1?page('home'):labStage(labStep-1)
+function fromScan(date,id){
+ lab.oldScan={rules:{...queryNow.rules},word:queryNow.word};lab.buy={};lab.any=false;lab.orders={}
+ page('lab');labStage(1)
+ $('labDate').value=iso(date)
+ if(date===config.latest){$('labDate').value=iso(dateBefore(1));labErr('這是最新一天，還沒有隔天價格。已帶入條件，請先改選較早的一天。');return}
+ labSearchNow(id)
+}
+const labQuery=()=>({date:lab.date,buy:lab.buy,any:lab.any,oldScan:lab.oldScan})
+async function labSearchNow(pre){
+ if(!ready||busy)return
+ try{
+  checkRules('b');labErr('')
+  const date=asNum($('labDate').value),t=config.dates.indexOf(date)
+  if(t<0||date>=config.latest){
+   const d=config.dates.findLast(x=>x<date&&x<config.latest)
+   throw Error('請選一個有隔天資料的交易日。'+(d?'可以試試 '+iso(d)+'。':''))
+  }
+  const query={...labQuery(),date},key=JSON.stringify(query)
+  disable(true);message('labSearch','正在查看當時的價格…')
+  const x=await api('labSearch',query)
+  if(!x.rows.length)throw Error('這天沒有符合的股票。可以拿掉一個條件，或把「全部符合」切成「任一符合」。')
+  if(key!==lab.key)lab.orders={}
+  lab.key=key;lab.date=date;lab.rows=x.rows;lab.next=x.next
+  if(pre&&x.rows.some(z=>z.id===pre))lab.orders={[pre]:1}
+  $('labWord').value='';$('labSort').value='original';labLimit=12;labStage(2)
+ }catch(e){labErr(e.message)}finally{message('labSearch','下一步　挑股票 →');disable(false)}
+}
+$('labSearch').onclick=()=>labSearchNow()
+function matching(){
+ const q=$('labWord').value.trim().replaceAll('臺','台'),key=$('labSort').value
+ const r=lab.rows.filter(z=>(z.id+z.name).replaceAll('臺','台').includes(q))
+ if(key!=='original')r.sort((a,b)=>key==='price'?a.price-b.price:(Number.isFinite(b[key])?b[key]:-Infinity)-(Number.isFinite(a[key])?a[key]:-Infinity))
+ return r
+}
+function drawPicks(){
+ const rows=matching()
+ message('labCount',iso(lab.date)+' 有 '+lab.rows.length+' 檔符合')
+ message('labWhen','預計 '+iso(lab.next)+' 買。'+(lab.oldScan?'依原本名單排列。':'預設按當天成交股數乘收盤價，由大到小排。')+'排在前面不代表比較會漲。')
+ const ids=Object.keys(lab.orders)
+ $('labRows').innerHTML=rows.slice(0,labLimit).map(z=>{
+  const picked=ids.includes(z.id)
+  return '<article class="card labStock '+(picked?'chosen':'')+'"><button data-chartlab="'+z.id+'"><span><strong>'+esc(z.name)+' '+z.id+' ›</strong><small>看當時線圖與分析</small></span><b>'+price(z.price)+' 元</b></button><p>成交量是平常的 '+labN(z.vr)+' 倍　·　當天 '+signed(Number.isFinite(z.change)?z.change:null,'%')+'</p><small>符合：'+(esc(z.pass.map(k=>labLabel(k,lab.buy[k])).join('、'))||'名單條件')+'</small><div class="pair"><button data-picklab="'+z.id+'" class="'+(picked?'primary':'')+'">'+(picked?'✓ 已選，取消':'＋ 選這檔')+'</button>'+(picked&&!lab.equal?'<label class="labQty"><input type="number" aria-label="張數" inputmode="numeric" min="1" value="'+Number(lab.orders[z.id])+'" data-lots="'+z.id+'"> 張</label>':'<button data-chartlab="'+z.id+'">看技術圖</button>')+'</div></article>'
+ }).join('')||'<p>目前名單沒有這檔，請清空搜尋或回去修改條件。</p>'
+ $('labMore').hidden=rows.length<=labLimit
+ $('labHolding').innerHTML=ids.map(id=>'<button data-picklab="'+id+'">'+id+' ×</button>').join('')
+ panel('labSize',lab.equal?0:1);costPreview()
+}
+function costPreview(){
+ const ids=Object.keys(lab.orders),cap=+$('labCapital').value
+ const sum=lab.rows.reduce((v,z)=>{if(!(z.id in lab.orders))return v;const n=z.price*1000*lab.orders[z.id];return v+n*.0005+n+Math.max(20,n*.001425*.6125)},0)
+ message('labCost',ids.length?'已選 '+ids.length+' 檔。'+(lab.equal?'每檔最多用 '+money(cap/ids.length)+' 元。用當天收盤估整張數，買不起一張或隔天超過預算就略過。':'一張 1,000 股。按收盤價和費用估計要 '+money(sum)+' 元。'):'先勾選下方股票，或點「挑前 3 檔」試一次。')
+ $('labFloat').hidden=!ids.length
+ message('labFloat','已選 '+ids.length+' 檔　設定賣法 →')
+ return sum
+}
+$('labCapital').oninput=costPreview
+$('labWord').oninput=$('labSort').onchange=()=>{labLimit=12;drawPicks()}
+$('labMore').onclick=()=>{labLimit+=12;drawPicks()}
+;[...$('labSize').children].forEach((b,i)=>b.onclick=()=>{lab.equal=!i;drawPicks()})
+$('labFirst').onclick=()=>{lab.orders=Object.fromEntries(matching().slice(0,3).map(x=>[x.id,1]));drawPicks()}
+$('labClear').onclick=()=>{lab.orders={};drawPicks()}
+$('labNext').onclick=$('labFloat').onclick=()=>{
+ const cap=+$('labCapital').value,ids=Object.keys(lab.orders)
+ if(!ids.length)return labErr('請先選至少一檔股票。')
+ if(!(Number.isSafeInteger(cap)&&cap>0&&cap<=1e10))return labErr('本金請填 1 到 100 億元的整數。')
+ if(!lab.equal&&ids.some(k=>!Number.isSafeInteger(lab.orders[k])||lab.orders[k]<1))return labErr('每檔請填至少一張，限整數。')
+ if(!lab.equal&&costPreview()>cap)return labErr('本金不足，請減少張數或選「每檔平均分錢」。')
+ labStage(3)
+}
+$('lab').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ const {picklab:id,chartlab:code,asof,buyday,sellday}=b.dataset
+ if(id){
+  if(id in lab.orders)delete lab.orders[id]
+  else if(Object.keys(lab.orders).length>=20)return labErr('一次最多選 20 檔。')
+  else lab.orders[id]=1
+  labErr('');drawPicks()
+ }
+ if(code){
+  labScroll=window.scrollY;$('labReturn').hidden=false;message('labReturn',labStep===2?'‹ 回到挑股票':'‹ 回到驗證結果')
+  jumpChart(code,+asof||lab.date,buyday?{buy:+buyday,sell:+sellday}:null)
+ }
+}
+$('labReturn').onclick=()=>{page('lab');window.scrollTo(0,labScroll)}
+function labFacts(v){
+ const facts=[['strong','上漲力道 RSI',v.rsi,' 分'],['fast','動力差 MACD',v.mac,' 元'],['small','平常波動 ATR',v.atr,' 元'],['inflow','5 天漲跌日量差',v.flow,' 張'],['boll','布林上緣',v.upper,' 元'],['drop','布林下緣',v.lower,' 元']]
+ $('labFacts').innerHTML='<h2>這一天的指標</h2><small>點數字看原理。資料不足的項目顯示「—」。</small><div class="pair">'+facts.map(([k,l,n,u])=>'<button data-lesson="'+k+'"><small>'+l+' ⓘ</small>'+labN(n)+(Number.isFinite(n)?u:'')+'</button>').join('')+'</div>'
+}
+
+
+function labGraph(x){
+ const points=x.curve,vals=points.flatMap(z=>[z.index,z.value]),hi=Math.max(...vals),lo=Math.min(...vals)
+ const make=k=>points.map((z,i)=>(4+312*i/(points.length-1)).toFixed(2)+','+(5+85*(hi-z[k])/(hi-lo||1)).toFixed(2)).join(' ')
+ return '<svg role="img" aria-label="期間資產變化，實線是模擬本金加賺賠，虛線是大盤" viewBox="0 0 320 100"><defs><linearGradient id="labLight" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#42e6ff" stop-opacity=".46"/><stop offset="1" stop-color="#42e6ff" stop-opacity=".02"/></linearGradient></defs><polygon points="4,97 '+make('value')+' 316,97" fill="url(#labLight)"/><polyline points="'+make('index')+'" fill="none" stroke="#c2d2fe" stroke-width="2" stroke-dasharray="4 4"/><polyline points="'+make('value')+'" stroke="#55f6ef" stroke-width="2.8" fill="none" stroke-linejoin="round"/></svg>'
+}
+function labReasons(z,p){
+ if(z.skip)return '沒買到：'+z.skip
+ if(z.write)return iso(z.write)+' 下市或換股資料不足，保守按全損列入，沒有假設賣出。'
+ if(!z.signal)return '算到最後一天，仍沒等到符合的賣出條件。'
+ const actual={take:signed(z.gain,'%'),stop:signed(z.gain,'%'),trail:labN(z.fall)+'%',days:z.elapsed+' 天',weak:labN(z.stats.rsi)+' 分',hot:labN(z.stats.rsi)+' 分',slump:signed(z.stats.change,'%'),burst:labN(z.stats.vr)+' 倍'}
+ return z.reasons.map(k=>labLabel(k,p.sell[k])+(actual[k]?'（當天 '+actual[k]+'）':'')).join('、')+(!z.sale?'。已達條件，仍在等成交。':'')+(z.delay?' 因'+z.block+'，等了 '+z.delay+' 個交易日。':'')
+}
+function labDeal(z,p){
+ const point=(label,date,px)=>'<div><small>'+(date?iso(date):'—')+'</small><i></i>'+label+'<b>'+(px?price(px)+' 元':'—')+'</b></div>'
+ return '<article class="card labDeal"><div class="row"><h2>'+esc(z.name)+' '+z.id+'</h2><strong class="'+(z.pnl>0?'earned':'spent')+'">'+(z.skip?'未買入':z.sale?'已賣出':z.write?'列為全損':'持有中')+'</strong></div>'+
+ (z.skip?'':'<div class="row"><b>'+z.lots+' 張 · '+(z.write?'停止估值':z.hold+' 個交易日')+'</b><b>'+labMoney(z.pnl)+'（'+signed(z.ret,'%')+'）</b></div><div class="labTimeline">'+point('買進',z.buy,z.buyPrice)+point('達到條件',z.signal,z.trigger)+point(z.sale?'賣出':z.write?'下市紀錄':'最後報價',z.sale||z.write||z.seen,z.write?null:z.price)+'</div>')+
+ '<p class="tip">'+esc(labReasons(z,p))+'</p>'+
+ (z.skip?'':'<small>含買進費用投入 '+money(z.cost)+' 元。買賣費用共 '+money(z.fees)+' 元'+(!z.sale&&!z.write?'（含預估賣出費用）':'')+'。'+(z.missing?'期間缺 '+z.missing+' 天報價，部分日期只能沿用舊價。':'')+'</small>')+
+ '<button data-chartlab="'+z.id+'" data-asof="'+(z.sale||z.seen||p.date)+'" data-buyday="'+(z.buy||'')+'" data-sellday="'+(z.sale||0)+'" class="wide labLink">'+(z.skip?'看選股時走勢':'在走勢圖上看這筆交易')+' ›</button></article>'
+}
+function labFinish(p,x){
+ const closed=x.list.filter(z=>z.sale),n=x.list.filter(z=>z.buy).length,best=closed.slice().sort((a,b)=>b.pnl-a.pnl)[0]
+ const metric=(a,b)=>'<div>'+a+'<b>'+b+'</b></div>'
+ const history=storage('labRecent777')||[],brief={date:p.date,to:p.to,cap:p.capital,ret:x.ret,dd:x.dd,pnl:x.pnl,sell:(p.all?'全部':'任一')+' · '+ruleText(p.sell),ids:Object.keys(p.orders).map(k=>k+(p.equal?'':'×'+p.orders[k])).join('、'),timing:$('labAt').selectedOptions[0].textContent}
+ const prior=history.find(h=>h.date===p.date&&h.to===p.to&&h.cap===p.capital&&h.ids===brief.ids&&h.timing===brief.timing)
+ storage('labRecent777',[brief,...history.slice(0,9)])
+ $('labFour').innerHTML='<h2>這次賺了多少？</h2><p>'+iso(p.date)+' 到 '+iso(p.to)+' · 本金 '+money(p.capital)+' 元</p><div class="labHero"><div>'+(x.open?'已賣出加上持有中估計':'已扣除交易費用')+'</div><strong>'+labMoney(x.pnl)+'</strong><div>整筆本金 '+signed(x.ret,'%')+'　·　大盤 '+signed(x.benchmark,'%')+'</div>'+labGraph(x)+'<div class="labLegend">━ 我的總資產　　 ┄ 同本金跟著大盤</div><div class="labMetrics">'+metric('買到',n+' 檔')+metric('賣出',x.sold+' 檔')+metric('賣出有賺',x.sold?x.win+' / '+x.sold:'—')+'</div></div>'+
+ '<article class="card"><h2>錢去哪了？</h2>'+[['已賣出賺賠',labMoney(x.book)],['還有 '+x.open+' 檔，估計賺賠',labMoney(x.pending)],...(x.loss?[['列為全損',labMoney(x.loss)]]:[]),['結束時總資產',money(x.value)+' 元'],['已扣的費用與預估費用',money(x.fees)+' 元'],['從高點最多跌過',pc(x.dd)],['平均有多少錢在股票裡',pc(x.exposure)]].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+
+ '<p class="tip">'+(!n?'沒有買到任何股票，請看下面的原因。':x.sold?'已賣 '+x.sold+' 筆，其中 '+x.win+' 筆賺錢（'+pc(x.win/x.sold*100)+'）。'+(best?.pnl>0?'若拿掉最賺的 '+best.id+'，其餘已賣合計 '+labMoney(x.book-best.pnl)+'。':''):'還沒有賣出，不能算賺錢比例。')+'</p><small>大盤用同期間加權指數漲跌，不扣費且全程投入。你的資金可能有部分沒用到。單次結果不能預測未來。</small></article>'+
+ (prior?'<article class="card"><h2>跟上次比一比</h2><p>上次同一批股票和期間：'+esc(prior.sell)+'。上次 '+labMoney(prior.pnl)+'，從高點最多跌 '+pc(prior.dd)+'。</p>這次差額 '+labMoney(x.pnl-prior.pnl)+'。</article>':'')+
+ '<details class="card"><summary>核對這次的買賣規則</summary><p>'+(p.oldScan?oldSummary(p.oldScan)+'。':'')+'選股（'+(p.any?'任一':'全部')+'）：'+esc(ruleText(p.buy))+'</p><p>賣出（'+(p.all?'全部':'任一')+'）：'+esc(ruleText(p.sell))+'</p><p>'+brief.timing+'，'+(p.equal?'平均分錢':'自己填張數')+'。實際成交價可能與觸發日不同。</p></details><div class="pair"><button id="labChange">換賣法再試</button><button id="labRestart">換選股日</button></div><h2 class="labHeading">逐筆看原因</h2>'+
+ x.list.map(z=>labDeal(z,p)).join('')+'<div class="pair"><button id="labCSV">下載交易明細</button><button id="labJSON">匯出完整結果</button></div>'
+ $('labChange').onclick=()=>labStage(3);$('labRestart').onclick=()=>labStage(1)
+ $('labJSON').onclick=()=>download(JSON.stringify({params:p,result:x}),'選股驗證-'+p.date+'.json')
+ $('labCSV').onclick=()=>{
+  const csv=[['代號','名稱','選股日','張數','買進日','買價','達到條件','判斷收盤價','成交日','賣價或估價','最後報價日','狀態','原因','費用','淨損益含估計','報酬率%'],...x.list.map(z=>[z.id,z.name,p.date,z.lots,z.buy,z.buyPrice,z.signal||'',z.trigger,z.sale||'',z.write?'':z.price,z.sale||z.seen,z.skip?'未買入':z.sale?'已賣出':z.write?'全損':'持有估計',labReasons(z,p),z.fees,z.pnl,z.ret])]
+  download('\ufeff'+csv.map(a=>a.map(v=>'"'+(typeof v==='string'&&/^[=+@-]/.test(v)?"'":'')+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n'),'選股驗證-'+p.date+'.csv','text/csv')
+ }
+ labStage(4)
+}
+$('labGo').onclick=async()=>{
+ if(busy)return
+ try{
+  checkRules('s')
+  const to=asNum($('labEnd').value)
+  if(!config.dates.includes(to)||to<=lab.date)throw Error('結束日要選比選股日晚的交易日。可用 '+iso(config.dates.findLast(d=>d<=to&&d>lab.date)||config.latest)+'。')
+  const p=JSON.parse(JSON.stringify({...labQuery(),capital:+$('labCapital').value,orders:lab.orders,equal:lab.equal,sell:lab.sell,all:lab.all,to,at:$('labAt').value}))
+  disable(true);message('labGo','逐日檢查賣出條件…')
+  labResult=await api('labRun',p);labFinish(p,labResult)
+ }catch(e){labErr(e.message)}finally{disable(false);message('labGo','開始驗證 →')}
+}
+const shelfKey='labMethods777'
+$('labSave').onclick=()=>{
+ try{
+  checkRules('b');checkRules('s');if(!Object.keys(lab.sell).length)throw Error('請先設定賣出條件。')
+  const all=storage(shelfKey)||[]
+  if(all.length>=30)throw Error('已保存 30 種方法，請先移除一種。')
+  const item={...labQuery(),all:lab.all,sell:lab.sell,date:asNum($('labDate').value)}
+  if(!storage(shelfKey,[item,...all]))throw Error('裝置沒有可用的儲存空間。')
+  message('labSaved','已存到「選條件 → 我的方法」。可換日期再試。')
+ }catch(e){labErr(e.message)}
+}
+$('labLoad').onclick=()=>{
+ const arr=storage(shelfKey)||[]
+ function paint(){
+  $('labMethods').innerHTML=arr.map((z,i)=>'<article><b>'+iso(z.date)+' 的方法</b><p>'+(z.oldScan?oldSummary(z.oldScan)+'。':'')+'挑股票（'+(z.any?'任一':'全部')+'）：'+esc(ruleText(z.buy))+'</p><p>賣出（'+(z.all?'全部':'任一')+'）：'+esc(ruleText(z.sell))+'</p><div class="pair"><button data-use="'+i+'">套用條件</button><button data-del="'+i+'">移除</button></div></article>').join('')||'<p>還沒儲存方法，請按頁面下方的「儲存我的選法和賣法」。</p>'
+ }
+ paint();$('labShelf').showModal()
+ $('labMethods').onclick=e=>{
+  const d=e.target.dataset
+  if(d.use!=null){const z=arr[+d.use];Object.assign(lab,{buy:z.buy,sell:z.sell,oldScan:z.oldScan,any:z.any,all:z.all,orders:{}});labStage(1);$('labShelf').close()}
+  if(d.del!=null){arr.splice(+d.del,1);storage(shelfKey,arr);paint()}
+ }
+}
+$('labHide').onclick=()=>$('labShelf').close()
+
+
+const labDailyKey=()=>dbKey()+':customDaily'
+let latestLab=[],dailyLimit=10
+function dailyList(){
+ $('labNewsBody').innerHTML=latestLab.slice(0,dailyLimit).map(z=>'<button class="wide labQuote" data-readstock="'+z.id+'"><b>'+esc(z.name)+' '+z.id+' ›</b><small>'+price(z.price)+' 元　·　'+esc(z.pass.map(k=>labLabel(k,storage(labDailyKey())?.buy[k])).join('、')||'符合名單')+'</small></button>').join('')
+ $('labNewsMore').hidden=dailyLimit>=latestLab.length
+}
+async function refreshDaily(manual=false){
+ const key=labDailyKey(),q=storage(key)
+ $('labDailyCard').hidden=!q
+ if(!q){latestLab=[];return}
+ try{
+  latestLab=(await api('labSearch',{...q,date:config.latest})).rows
+  const note=iso(config.latest)+' 有 '+latestLab.length+' 檔符合。'
+  message('labDailyText',note+latestLab.slice(0,3).map(x=>x.id+' '+x.name).join('、'))
+  message('labNewsWhen',note+'點股票看圖。')
+  $('labDailyRules').innerHTML=(q.oldScan?oldSummary(q.oldScan)+'。':'')+(q.any?'任一':'全部')+'符合：'+esc(ruleText(q.buy))
+  dailyLimit=10
+  if(manual)message('labSaved','已啟用。'+note+'回首頁就能看，下次更換此提醒會套用新條件。')
+  const fresh=storage(key+':seen')!==config.latest
+  if(!manual&&fresh&&latestLab.length&&current==='home'&&!document.querySelector('dialog[open]')){
+   dailyList();$('labNews').showModal()
+  }
+  storage(key+':seen',config.latest)
+ }catch{latestLab=[];message('labDailyText','這次名單沒更新成功。請重新整理。');if(manual)message('labSaved','已儲存，請重新整理再看。')}
+}
+$('labFollow').onclick=async()=>{
+ if(busy)return
+ try{
+  checkRules('b')
+  if(!Object.keys(lab.buy).length&&!lab.oldScan)throw Error('請先選一個條件再開提醒。')
+  if(!storage(labDailyKey(),labQuery()))throw Error('無法儲存提醒，請檢查裝置空間。')
+  disable(true);await refreshDaily(true)
+ }catch(e){labErr(e.message)}finally{disable(false)}
+}
+$('labDailyView').onclick=()=>{dailyLimit=10;dailyList();$('labNews').showModal();$('labNews').scrollTop=0}
+$('labNewsClose').onclick=()=>$('labNews').close()
+$('labDailyStop').onclick=()=>{storage(labDailyKey(),null);$('labDailyCard').hidden=true}
+$('labNewsMore').onclick=()=>{dailyLimit+=10;dailyList()}
+$('labNewsBody').onclick=e=>{const id=e.target.closest('button')?.dataset.readstock;if(!id||busy)return;$('labNews').close();jumpChart(id,config.latest)}
+$('labExample').onclick=()=>{
+ const date=config.dates.find(d=>d>=20240601&&d<=20240607)
+ $('labDate').value=iso(date||dateBefore(Math.min(60,Math.floor(config.dates.length/2))))
+ $('labEnd').value=iso(date?config.dates.find(d=>d>=20240901)||config.latest:config.latest);$('labAt').value='open'
+ $('labCapital').value='1000000';lab.equal=true;lab.orders={};lab.oldScan=null
+ lab.buy={hi:20,vol:1.5};lab.sell={stop:7,take:15,days:20};lab.any=lab.all=false;renderRules('b')
+ message('labGuide','已填入範例。往下看兩個條件，再按「下一步」和「挑前 3 檔」。')
 }
 
 

@@ -1550,6 +1550,10 @@ async function api(route,p){
  return model.info
  }
  ok(model,'請先載入行情')
+ if(route==='eod'){
+  ok(model.info.unlocked&&['state','enable','stop'].includes(p.action),'請先開通完整歷史。')
+  return remote('daily-'+p.action,p.body||{})
+ }
  if(route==='live')return liveBridge(p)
  if(route==='backup')return {format:'twbox-ledger-1',key:ledgerKey,account:ledger}
  if(route==='restore'){

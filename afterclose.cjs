@@ -110,7 +110,10 @@ function seal(day,value){
  const bin=Buffer.concat([crypto.publicEncrypt({key:pub,oaepHash:'sha256',padding:crypto.constants.RSA_PKCS1_OAEP_PADDING},k),iv,cipher.update(raw),cipher.final(),cipher.getAuthTag()])
  const name=cacheDir+'/'+day+'.bin'
  fs.writeFileSync(name,bin)
- return {day,sha:hash(bin),count:Object.keys(value.list).length,source:value.source}
+ // Only the independent daily simulator can open this additional envelope.
+ const dailyKey=crypto.createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAu30GSXgq3PqQMcNJ1Yq8f_AsF-bqeHVoQoFK6A_1VOZ0TKIOPrqEpEBiN5CXrJdcTi_W_OrTvbere_7ystBKx3TOyFJXJMeW3YWzXHrMTEn9kqCs4jNE74xvgmlh9Fp8i_qzpX-PoHmBKGEUaxpEKaWOm9LIRaqKe393ytHk6JvJrEqEuTdQ1hAGLwpVvhLPhegVyfl9LJt8sw40Cq53IRTD5qXYB20KhsMfxuw8hEQJG0mX_XftSVjKuvVrrCy7Lcyc_SsDhZw4z4aJZCr15t19IyKxaLmDYJTVcE1eYE4ZOkoai9-atfcMH48eh1bflNgP6yaNdbthvtb7NjXvK6yY0SP69AmoEoYRLd4oFpOq6M5ijEt1zMYj0evnxXD2cOy6bGGDTBJwH82gznlW5IChQiFiho70BhxHPFxaqleLowIwygzluodIPwDoc9slRWnM7QuddZ90Rbpbd5yzreQ2ttKjseki2pe46xbuErd7xisYPeyvK7XpgPIW6f3tAgMBAAE','base64url'),format:'der',type:'spki'})
+ const eod=crypto.publicEncrypt({key:dailyKey,oaepHash:'sha256',padding:crypto.constants.RSA_PKCS1_OAEP_PADDING},k).toString('base64url')
+ return {day,eod,sha:hash(bin),count:Object.keys(value.list).length,source:value.source}
 }
 async function official(d,bar){
  const a=await readUrl(tw+'exRight/TWT49U?startDate='+d+'&endDate='+d+'&response=json')

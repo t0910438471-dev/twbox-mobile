@@ -2,11 +2,36 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=780"><script defer src="./practice.js?v=780"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=781"><script defer src="./practice.js?v=781"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
 <div id="status" role="status">正在準備你的練習室…</div>
+<section id="cloud781" hidden>
+<div class="liveTitle"><h1>雲端每日選股</h1><button id="sync781">重新整理</button></div>
+<p id="notice781" role="status">查詢最新進度中…</p>
+<div id="cloudBody" hidden>
+<article class="card" id="vault781">
+<div class="liveTitle"><span>獨立模擬資產 · 元</span><strong id="state781"></strong></div>
+<b id="value781"></b><span id="pnl781"></span>
+<div id="totals781"></div></article>
+<article class="card watchCard">
+<div class="liveTitle"><h2 id="date781">收盤結果</h2><button id="push781">手機通知</button></div>
+<p id="pair781"></p><div id="news781"></div>
+<details id="picks781"><summary id="count781"></summary><div id="hits781"></div></details>
+<details><summary id="held781"></summary><div id="hold781"></div></details>
+<details><summary>最近 90 個交易日的模擬紀錄</summary><div id="journal781"></div></details>
+</article>
+<article class="card watchCard">
+<h2>目前怎麼買賣？</h2><p id="rule781"></p><ul id="terms781"></ul>
+<p>一檔一張，上限 5 檔。每檔最多用總資產的五分之一。符合多檔時，先挑平常每天交易金額較高的。</p>
+<details><summary>什麼時候才算買到？</summary>
+<p>盤後看收盤價，下一個交易日用開盤價模擬，等那天盤後資料齊全才記帳。舉例來說，週一入選，週二開盤模擬買入，週二晚上才會在這裡看到結果。</p>
+<p>缺價、接近漲停、錢不夠或訊號太晚就不買。接近跌停先不賣，順延到可成交的開盤。連續 60 個交易日無報價按全損估計。扣掉手續費、賣出稅與滑價，持股也先估賣出成本。新上市股票可能不在研究範圍內。</p>
+<p>這裡只看盤後。要看盤中停損，請另用「盤中盯盤」追蹤手動模擬持股。兩個帳戶各自記帳，不會真的下單。</p></details>
+<div class="nextBtns"><button id="edit781" class="primary">調整選股條件</button><button id="toggle781"></button></div>
+<small>更換策略會保留現金和持股。已買的股票仍照買進時的賣出規則處理。</small></article>
+</div><button class="wide" data-page="home">回首頁</button></section>
 <section id="home">
 <div class="splash" data-page="account" role="button" tabindex="0" aria-label="前往模擬帳戶"><div><h2>我的模擬資產</h2><b id="myValue">NT$ —</b><p>練習金，沒有真的買股票</p><span id="stamp"></span></div>
 <svg class="art" viewBox="0 0 200 216" aria-hidden="true">
@@ -31,7 +56,7 @@
 <g font-family="Arial" font-size="43" font-weight="bold" text-anchor="middle"><text y="16" x="1" fill="#d67203">$</text><text y="14" fill="#fff5bc">$</text></g></g>
 <use href="#loop" filter="url(#glow)" stroke="#ffb856" stroke-width="6"/><use href="#loop"/>
 <path d="M0 188 Q65 214 199 175" fill="none" stroke="#9ce6ff" opacity=".42"/></svg></div>
-<button class="liveLink" data-page="live"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1465ef"/><path d="M8 25h8l5-11 6 20 5-11h8" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="6" fill="#22deb6" stroke="white" stroke-width="2"/></svg><span>盤中盯盤<small>到價自動模擬賣出，通知手機</small></span><b>›</b></button><button class="liveLink bxLaunch" id="bxLaunch" data-page="boxRoom"><svg viewBox="0 0 40 40" fill="none"><rect x="5" y="14" width="25" height="18" rx="3" fill="#a8d6ff" stroke="#2472dd" stroke-width="2"/><path d="m7 25 5-6 6 8L33 8m-8 1 9-2-1 9" stroke="#0957c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>箱型研究<small>選技術指標、比賺賠、套用策略</small></span><b>›</b></button><article class="card" id="boxDailyCard" hidden><h2>箱型每日選股</h2><p id="dailyTip"></p><small id="dailyDesc"></small><div class="nextBtns"><button class="primary" id="dailyOpen">看名單與模擬持股</button><button id="dailyStop">停止追蹤</button></div></article><div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>選幾檔，試試盤中停損和收盤賣</small></span><i class="chev"></i></button>
+<button class="liveLink" id="cloudLink781" data-page="cloud781"><svg aria-hidden="true" viewBox="0 0 48 48"><defs><linearGradient id="blue781" x2=".8" y2="1"><stop stop-color="#72caff"/><stop offset="1" stop-color="#175ddc"/></linearGradient></defs><path d="M13 38a11 11 0 0 1-1-22 14 14 0 0 1 27 4 9 9 0 0 1-1 18Z" fill="url(#blue781)"/><path stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m15 30 7-6 5 3 7-9m-7 0h7v7"/></svg><span>雲端每日選股<small id="preview781">關機後照常選股、模擬買賣</small></span><b>›</b></button><button class="liveLink" data-page="live"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1465ef"/><path d="M8 25h8l5-11 6 20 5-11h8" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="6" fill="#22deb6" stroke="white" stroke-width="2"/></svg><span>盤中盯盤<small>到價自動模擬賣出，通知手機</small></span><b>›</b></button><button class="liveLink bxLaunch" id="bxLaunch" data-page="boxRoom"><svg viewBox="0 0 40 40" fill="none"><rect x="5" y="14" width="25" height="18" rx="3" fill="#a8d6ff" stroke="#2472dd" stroke-width="2"/><path d="m7 25 5-6 6 8L33 8m-8 1 9-2-1 9" stroke="#0957c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>箱型研究<small>選技術指標、比賺賠、套用策略</small></span><b>›</b></button><article class="card" id="boxDailyCard" hidden><h2>本機每日選股</h2><p id="dailyTip"></p><small id="dailyDesc"></small><div class="nextBtns"><button class="primary" id="dailyOpen">看名單與模擬持股</button><button id="dailyStop">停止追蹤</button></div></article><div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>選幾檔，試試盤中停損和收盤賣</small></span><i class="chev"></i></button>
 <button class="card action" data-page="scan"><i class="doc"><i></i></i><span>找股票<small>依條件找，或回到過去找</small></span><i class="chev"></i></button>
 <button class="card action" data-page="deal"><i class="swapArt"><svg viewBox="0 0 64 64"><path d="M8 20H54L42 8M56 44H10L22 56"/></svg></i><span>模擬買賣<small>挑一天買進，看看賺或賠</small></span><i class="chev"></i></button>
 <button class="card action" data-page="stock"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></i><span>個股分析<small>看走勢，讀懂價格和成交量</small></span><i class="chev"></i></button>
@@ -55,8 +80,8 @@
 <div class="liveFields" id="bookSettings"><label>模擬本金（元）<input id="bookCapital" type="number" value="1000000" min="1000" step="1000" inputmode="numeric"></label>
 <label>最多持有<select id="bookSlots"><option value="1">1 檔</option><option value="3">3 檔</option><option value="5" selected>5 檔</option><option value="10">10 檔</option><option value="15">15 檔</option><option value="20">20 檔</option></select></label></div>
 <div id="bookOptions" class="nextBtns"><button id="bookRun" class="primary">重新試算</button><button id="bookFollow">每天照這組選股</button></div>
-<div id="bookManagement" class="nextBtns" hidden><button id="bookRestore">帶回研究</button><button id="bookStop">停止追蹤</button></div>
-<small id="bookInfo"></small><p id="bookAlert" role="status"></p></article>
+<div id="bookManagement" class="nextBtns" hidden><button id="bookRestore">帶回研究</button><button id="bookStop">停止本機追蹤</button></div>
+<button id="enable781" class="wide">套用這組條件到雲端</button><small id="bookInfo"></small><p id="bookAlert" role="status"></p></article>
 <article id="bookToday" class="card watchCard" hidden><h2>最新入選名單</h2><p id="bookCount"></p><div class="nextBtns" id="bookFilter"><button id="bookAffordable">只看預算內</button><button id="bookJump">看模擬資產</button></div><div id="bookList"></div><button id="bookExpand" class="wide">再看 10 檔</button></article>
 <div id="bookResult" hidden>
 <article class="card watchCard"><h2 id="bookRange"></h2><div id="bookNumbers"></div>
@@ -317,6 +342,6 @@
 <details><summary>切換資料範圍</summary><label>選擇範圍<select id="mode"><option value="pack">已開通的完整歷史和分 K</option><option value="all">免費上市櫃日線</option><option value="custom">只看指定股票的歷史</option></select></label><label id="spans">交易天數<select id="span"><option>60</option><option>120</option><option>240</option><option>480</option><option>960</option></select></label><label id="symbols" hidden>股票代號，用逗號隔開（最多 40 檔）<input id="custom" value="1101,2330,6488"></label><p>每種清單與天數各有一本帳。切回原範圍就能看到舊紀錄。指定股票會把代號送給 FinMind 查詢。</p><button id="apply">切換範圍</button></details></article>
 <article class="card"><h2>第一次用，先了解這幾件事</h2><details open><summary>怎麼開通完整歷史？</summary><p>先在自己的手機用 Safari 開啟專屬連結。第一次約 60 MB，請保持網路暢通。開通後從一般網址進來即可。不要把專屬連結分享給別人。若清除網站資料、換瀏覽器或裝置，請再開一次。</p></details><details><summary>「箱型」和「突破」是什麼？</summary><p>股價一段時間在高點和低點中間來回，就像在箱子裡。收盤超過前一個高點，叫向上突破。有時隔天會跌回去，所以清單只供練習。</p></details><details><summary>分 K 和日線有什麼不同？</summary><p>日線用每天的價格，分 K 可以看開盤後特定分鐘的價格。試算可選 09:05、09:15 起的第一筆可用價格，或先看前 5 分鐘。沒有可靠資料就略過，絕不拿開盤價冒充。</p></details><details><summary>什麼時候會賣？</summary><p>預設找一個比前後各兩天都低的低點，等後兩天收盤才確認。之後收盤跌破最新確認的低點，就在下一個能成交的時點模擬賣出。帳戶裡手動練習的股票仍需自己決定何時賣。</p></details></article>
 <article class="card"><h2>保存我的練習</h2><p>帳本只在這個瀏覽器。清除網站資料可能會遺失，請定期備份。</p><button id="backup">下載帳本備份</button><label>還原到相同範圍的空白帳戶<input id="restore" type="file" accept=".json"></label><p id="restoreMsg"></p><a href="./view.html">查看以前下載的試算檔 ↗</a></article>
-<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後先檢查兩市日線，晚上再核對分 K，開啟網頁時讀回結果。排程可能延遲。選股提醒會在開啟頁面時顯示。盤中自動模擬賣出可另外開啟手機通知。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.8.0　僅供模擬，沒有券商連線。</small></article></section>
+<article class="card"><h2>資料會自己更新嗎？</h2><p>雲端平日盤後先檢查兩市日線，晚上再核對分 K，開啟網頁時讀回結果。排程可能延遲。首頁的「雲端每日選股」能在關機後自動執行，綁定後會通知一台手機。其他本機選股在開啟頁面時重算。盤中自動模擬賣出可另外開啟手機通知。分 K 只會算到最近連續核對成功的日期。資料可能比日線晚，未更新時不會拿日線冒充。下市、停牌、分割和除權息資料可能不全。2026 年的結果已看過，不能當作對未來的保證。</p><p><a href="https://github.com/t0910438471-dev/twbox-mobile/actions/workflows/twbox.yml" target="_blank" rel="noreferrer">雲端更新紀錄</a>　<a href="https://github.com/joy40217/TWSE-daily" target="_blank" rel="noreferrer">公開日檔</a>　<a href="https://finmind.github.io/tutor/TaiwanMarket/Technical/" target="_blank" rel="noreferrer">FinMind</a></p><small>台股練習室　M7.8.1　僅供模擬，沒有券商連線。</small></article></section>
 </main>
 <nav aria-label="主要功能"><button data-page="home">首頁</button><button data-page="scan">找股票</button><button data-page="deal">買賣</button><button data-page="stock">看圖</button><button data-page="account">帳戶</button></nav></body></html>

@@ -69,14 +69,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=780')
+ worker=new Worker('./worker.js?v=781')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -355,7 +355,7 @@ $('restore').onchange=async e=>{
 $('export').onclick=()=>{if(r)download(JSON.stringify({format:'twbox-1',universe:chosen,...r}),'TWBox-'+r.date+'.json')}
 function boot(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
- create();navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='monitor')page('live')});page(location.search.includes('push=1')?'live':'home');let prev=null
+ create();navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='daily')page('cloud781');if(e.data==='monitor')page('live')});page(location.search.includes('cloud=1')?'cloud781':location.search.includes('push=1')?'live':'home');let prev=null
  try{prev=JSON.parse(localStorage.getItem('twbox-selection'))}catch{}
  load(prev)
  const check=()=>{if(ready&&!busy&&!document.hidden&&['home','scan','account'].includes(current)&&Date.now()-refreshAt>900000)load(chosen,true)}
@@ -409,6 +409,7 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
+ if(k==='cloud781'&&ready)sync781()
  if(k==='live')visitLive()
  if(k!=='stock')$('dailyReturn').hidden=$('labReturn').hidden=$('bxReturn').hidden=true
  if(k==='stock')requestAnimationFrame(()=>{if(!ready||busy)return;if(!graph)openChart();else drawChart()})
@@ -454,7 +455,7 @@ async function refreshTools(reset){
  saved=storage(key)
  if(!saved||!presets[saved.preset]||!saved.rules)saved=null
  if(reset){chooseSet(saved?.preset||0,saved?.rules);$('filterWord').value=saved?.word||'';$('saveFilter').checked=!!saved}
- await notifications(false);await refreshDaily();await refreshReplay();await checkDaily780()
+ await notifications(false);await refreshDaily();await refreshReplay();await checkDaily780();sync781()
  if(current==='bxPortfolio'&&isDaily780&&alerts780){setBook780(follow780.p,true);showBook780(alerts780)}
  if(!reset&&queryNow&&!queryNow.history){queryNow.from=queryNow.to=config.latest;await searchNow(0,false,true)}
  if(current==='stock'&&!graph)setTimeout(()=>openChart(),0)
@@ -1239,7 +1240,7 @@ function renderLive(){
  $('getPin').hidden=!full
  $('enablePush').hidden=need
  $('tryPush').hidden=$('removePush').hidden=!paired
- message('pushState',paired?'已綁定 1 台裝置。'+(s.lastPush?'上次推播'+(s.lastPush.code>=200&&s.lastPush.code<300?'服務已接受。':'未獲確認，請試送。'):''):s?'還沒綁定，賣出時只會留紀錄。':'')
+ message('pushState',paired?'已綁定 1 台裝置。'+(s.lastPush?'上次推播'+(s.lastPush.code>=200&&s.lastPush.code<300?'服務已接受。':'未獲確認，請試送。'):''):s?'還沒綁定。盤後選股和盤中賣出都只會留紀錄。':'')
  message('wireNow',!full?'需要已開通的完整歷史':liveErr?'狀態待確認':!s?'正在查詢':!s.items.length?'尚未啟用':!s.active?'等待交易時段':!s.lastCheck||s.at-s.lastCheck>90000?'等待雲端確認':s.failures?'部分資料待確認':s.wire?'即時串流已連線':'正在重連，改查報價')
  $('wireNow').parentElement.classList.toggle('online',!!(s?.active&&s.wire&&!liveErr&&s.at-s.lastCheck<90000))
  message('liveCount',s?s.items.length+' / 5 檔已設定':'只盯你選的股票')
@@ -1519,8 +1520,9 @@ $('bxBest').onclick=async e=>{
 }
 function add780(){
  const s=bxSub.stats
- $('bxSummary').insertAdjacentHTML('beforeend','<p class="goal780">持有時平均曾跌 '+pc(s.risk)+'。最後賠掉一成以上的占 '+pc(s.big)+'。</p><div class="nextBtns"><button class="primary" id="bxSim">用本金試算</button><button id="bxDaily">每日選股</button></div><small>套用上面這組設定。若想選其他組合，請看下方「找組合」。</small>')
+ $('bxSummary').insertAdjacentHTML('beforeend','<p class="goal780">持有時平均曾跌 '+pc(s.risk)+'。最後賠掉一成以上的占 '+pc(s.big)+'。</p><div class="nextBtns"><button class="primary" id="bxSim">用本金試算</button><button id="bxDaily">本機每日選股</button></div><button id="apply781" class="wide">套用到雲端</button><div></div><small>套用上面這組設定。若想選其他組合，請看下方「找組合」。</small>')
  $('bxSim').onclick=()=>open780(bxOpt)
+ $('apply781').onclick=()=>apply781(bxOpt)
  $('bxDaily').onclick=()=>followRule780(bxOpt)
 }
 
@@ -1532,7 +1534,7 @@ function signature780(q){
 function setBook780(q,own=false){
  message('bookBack',back780==='home'?'回首頁':back780==='account'?'回帳戶':'回箱型研究')
  record780=structuredClone(q);isDaily780=own
- message('bookHeading',own?'每日選股與模擬':'用本金試算')
+ message('bookHeading',own?'本機每日選股與模擬':'用本金試算')
  message('bookRule',bxWhen(q))
  message('bookTerms',labels780(q).join('、')||'只使用原始的熱度與箱型條件')
  message('bookMore',signature780(q))
@@ -1703,6 +1705,79 @@ $('bxFind').onclick=()=>bxList(0);$('bxCSV').onclick=()=>bxList(0,true)
 for(const id of ['bxSort','bxStatus','bxPhase'])$(id).onchange=()=>bxList(0)
 $('bxReturn').onclick=()=>{page('boxRoom');window.scrollTo(0,bxScroll)}
 
+
+
+let cloudState=null,cloudBusy=false
+function draw781(z){
+ const b=z.book,p=z.p,universe=new Map(config.universe.map(x=>[x.id,x.name])),name=id=>esc(id+' '+(universe.get(id)||''))
+ const ids=rows=>rows.map(x=>x.id).join('、')||'無'
+ const moneyChange=x=>signed(Math.round(x),' 元')
+ const row=x=>'<p>'+name(x.id)+' · '+esc(x.type)+(x.price?' '+num(x.price)+' 元':'')+(x.net==null?'':'　'+moneyChange(x.net))+'</p>'
+ const held=b.held.filter(x=>x.fire)
+ const status=z.active?'自動執行中':'已暫停新買進'
+ const warning=z.problem?'讀取失敗，已保留上次結果，雲端會再試。':z.waiting?'等候資料補齊，未補齊的日期不交易。':''
+ message('preview781',warning||iso(z.day).slice(5)+' · '+(z.active?z.list.length+' 檔入選':'暫停買入')+' · '+(z.paired?'已綁定通知':'尚未綁定通知'))
+ message('notice781',warning+'最近檢查 '+(z.checked?liveStamp(z.checked):'等待排程')+'（台灣時間）。只有新交易日才結算。')
+ message('state781',status);message('date781',iso(z.day).slice(5)+' 收盤')
+ message('pair781',z.paired?'已綁定一台裝置。新結果會發送到該裝置。':'尚未綁定。點「手機通知」允許並試送。')
+ message('value781',money(b.nav));message('pnl781','累計 '+moneyChange(b.nav-1e6))
+ $('totals781').innerHTML=['可用現金|'+money(b.cash),'持股|'+b.held.length+' / 5','最大回落|'+pc(b.dd)].map(t=>'<div>'+t.split('|')[0]+'<b>'+t.split('|')[1]+'</b></div>').join('')
+ $('news781').innerHTML='<div class="queue781">下次開盤待買　<b>'+ids(b.orders)+'</b><br>下次開盤待賣　<b>'+ids(held)+'</b></div>'+(z.log.map(row).join('')||'<p>當日沒有模擬成交。</p>')+(z.active&&!b.orders.length?'<small>'+(z.list.length?'未預約買進。可能剛啟用、已持有、預算不足或沒有空位。':'沒有符合的股票，先留現金。')+'</small>':'')
+ message('count781','查看入選名單（'+z.list.length+' 檔）')
+ $('hits781').innerHTML=z.list.map(x=>'<div class="bxLine"><b>'+name(x.id)+'</b><p>收盤 '+num(x.close)+' 元，前高 '+num(x.top)+' 元。成交量是平常 '+num(x.ratio)+' 倍。</p>'+(config.dates.includes(z.day)?'<button data-eod="'+x.id+'">看走勢</button>':'請先更新本機行情再看圖。')+'</div>').join('')||'今天沒有股票過關。'
+ message('held781','持股與損益（'+b.held.length+' 檔）')
+ $('hold781').innerHTML=b.held.map(x=>'<div class="bxLine"><b>'+name(x.id)+'　'+moneyChange(x.net)+'</b><p>'+iso(x.buy)+' 買進 · 防守價 '+num(x.limit)+' 元。'+(x.fire?'待賣出。':'')+(x.missing?'缺價 '+x.missing+' 天，先沿用上次估值。':'')+'</p></div>').join('')||'目前沒有持股。'
+ $('journal781').innerHTML=b.journal.slice().reverse().map(j=>'<div class="bxLine"><b>'+iso(j.day)+' · '+j.count+' 檔入選</b><p>資產 '+money(j.nav)+' 元</p>'+j.log.map(row).join('')+'</div>').join('')||'從啟用後的第一個新交易日開始記錄。'
+ message('rule781',(p.code?'只看 '+p.code+'。':'')+'收盤突破最近高點 '+p.up+'% 才買，跌破最近低點 '+p.down+'% 就賣。高低點左右各看 '+p.k+' 天。')
+ $('terms781').innerHTML=['過去 20 天平均每天至少 '+p.lots+' 張，當天成交量至少是平常 '+p.vr+' 倍。',...(p.amount?['平常至少成交 '+p.amount+' 萬元。']:[]),...labels780(p)].map(x=>'<li>'+esc(x)+'</li>').join('')
+ message('toggle781',z.active?'暫停新買進':'恢復選股買進')
+ $('cloudBody').hidden=false
+}
+async function sync781(action='state',p){
+ if(cloudBusy)return
+ const unlocked=ready&&config?.unlocked
+ if(!unlocked){
+ cloudState=null;$('cloudBody').hidden=true
+ message('preview781','用原本的專屬連結開通完整歷史')
+ message('notice781','請先在此瀏覽器開通完整歷史。已啟用的雲端策略仍會執行。');return
+ }
+ cloudBusy=true
+ for(const k of ['sync781','toggle781','enable781','apply781'])if($(k))$(k).disabled=true
+ message('notice781','正在核對雲端帳戶…')
+ try{
+ const body={p,revision:cloudState?.revision,day:cloudState?.day}
+ const z=await api('eod',{action,body})
+ if(!z.ready||!config.unlocked)throw Error('雲端帳戶尚未就緒。')
+ cloudState=z;draw781(z)
+ if(action!=='state'){page('cloud781');message('notice781',z.active?'已套用。從下一次更新的收盤開始，舊訊號不補買。':'已停止新增買進。原有持股會繼續檢查賣出。')}
+ }catch(e){
+ message('notice781',e.message+' 請重新整理確認狀態。');message('preview781','連線待確認 · 點此重試')
+ if(action!=='state')alert(e.message)
+ }finally{
+ cloudBusy=false
+ for(const k of ['sync781','toggle781','enable781','apply781'])if($(k))$(k).disabled=false
+ }
+}
+async function apply781(q){
+ if(!config?.unlocked)return alert('請先開通完整歷史。')
+ if(!cloudState)await sync781()
+ if(!cloudState||cloudBusy)return alert('請先重新整理雲端帳戶。')
+ const {k,up,down,lots,vr,amount,code,req,values}=q,p={k,up,down,lots,vr,amount,code,req,values}
+ if(confirm('更換雲端策略？\n'+bxWhen(q)+'\n'+signature780(q)+'\n'+(labels780(q).join('、')||'只看箱型和熱度')+'\n只套用必選條件。從下次收盤更新起執行，取消未成交買進，保留原持股及其賣出規則。獨立本金 100 萬，最多 5 檔，一檔一張。'))await sync781('enable',p)
+}
+$('sync781').onclick=()=>sync781()
+$('toggle781').onclick=()=>{
+ if(!cloudState?.active)return apply781(cloudState.p)
+ if(confirm('暫停新買進並取消未成交買進？已持有的股票仍照原條件模擬賣出並通知。'))sync781('stop')
+}
+$('enable781').onclick=()=>apply781(record780)
+$('edit781').onclick=()=>{
+ if(!cloudState||busy)return
+ fill780({...examples780(),...cloudState.p,min:100,fixed:true,from:dateBefore(730),to:config.latest})
+ page('boxRoom');message('bxMsg','已帶入雲端條件。調整「必選」並分析後，按「套用到雲端」。')
+}
+$('push781').onclick=()=>{page('live');$('pushHelp').parentElement.scrollIntoView({block:'center'})}
+$('hits781').onclick=e=>{if(e.target.dataset.eod&&!busy)jumpChart(e.target.dataset.eod,cloudState.day)}
 
 
 boot()

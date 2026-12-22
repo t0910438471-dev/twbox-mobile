@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=783"><script defer src="./practice.js?v=783"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=784"><script defer src="./practice.js?v=784"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -11,8 +11,28 @@
 <div class="liveTitle"><h1>雲端每日選股</h1><button id="sync781">重新整理</button></div>
 <p id="notice781" role="status">查詢最新進度中…</p>
 <div id="cloudBody" hidden>
+<article id="league784" class="card" hidden>
+<div class="leagueHead"><h2>策略比較</h2><button id="add784">＋ 新增一組</button></div>
+<p id="period784"></p>
+<div id="rank784" role="group" aria-label="切換模擬帳戶"></div>
+<div class="idx784"><span>加權指數</span><b id="bench784"></b><span>最大回落</span><b id="indexDD784"></b></div>
+<p id="stable784" role="status"></p>
+<details id="graph784"><summary>看走勢和判斷方法</summary>
+<div id="line784"></div><p id="blocks784"></p>
+<p>用相同收盤日期比。報酬含持股估值與費用。勝率只看已賣出或認列全損的交易。最大回落是從先前最高的收盤資產跌下來最深的一次。</p>
+<p>至少兩組啟用、同時追蹤 60 個交易日，每組至少結算 20 筆才評比。先找報酬為正又贏大盤、勝率達 60%、最大回落不超過 15% 的策略。每 20 天比一次，至少三分之二的完整區段要領先大盤。先比領先次數，再比回落較小、超越大盤較多。未達標就不選。</p>
+<p>換條件或加入新組會縮短共同期間。舊持股沿用原規則，等它們結清再比較。暫停新買進的組別不列入比較。歷史帳戶保留。</p>
+<button id="export784" class="wide">匯出各組績效</button>
+</details>
+<div id="new784" hidden>
+<h3>新增 D 組</h3><p id="copy784">複製目前選取的選股與賣出條件。用全新的練習金，沒有舊持股。建立後可單獨調整策略。</p>
+<label>起始練習金（元）<input type="number" inputmode="numeric" min="10000" step="1" max="1000000000" id="capital784" value="1000000" required></label>
+<div class="nextBtns"><button id="cancel784">取消</button><button id="create784" class="primary">建立並啟用</button></div>
+</div>
+</article>
+<div id="chosen784" hidden><strong id="name784"></strong><small id="scope784"></small></div>
 <article class="card" id="vault781">
-<div class="liveTitle"><span>獨立模擬資產 · 元</span><strong id="state781"></strong></div>
+<div class="liveTitle"><span id="vaultLabel784">獨立模擬資產 · 元</span><strong id="state781"></strong></div>
 <b id="value781"></b><span id="pnl781"></span>
 <div id="totals781"></div></article>
 <article class="card watchCard" id="day782">
@@ -22,8 +42,8 @@
 <div id="demo783"></div>
 <small id="example782"></small>
 <details id="edit782"><summary>調整賣法或套用選股組合</summary>
-<label>選股條件<select id="pick783"><option value="-1">保留目前選股，只改賣法</option><option value="0">箱型 · 看成交熱度</option><option value="1">綜合 · 大盤強、波動小</option><option value="2">收益 · 多等一點再進場</option><option value="3">低波動強勢 · 領先大盤</option><option value="4">量價趨勢 · 成交放大</option></select></label>
-<p id="terms783"></p>
+<label>選股條件<select id="pick783"><option value="-1">保留目前選股，只改賣法</option><option value="0">箱型 · 看成交熱度</option><option value="1">綜合 · 大盤強、波動小</option><option value="2">收益 · 多等一點再進場</option><option value="3">低波動強勢 · 領先大盤</option><option value="4">量價趨勢 · 成交放大</option><option value="5">月線上彎與相對強勢</option><option value="6">低波動均線多頭</option><option value="7">成交放大且收在高檔</option><option value="8">大盤強且突破60日高點</option><option value="9">低波動且量能溫和</option><option value="10">強勢且突破20日高點</option></select></label>
+<p id="terms783"></p><label>有多檔可買時，優先挑<select id="order784"><option value="0">成交金額較高</option><option value="1">近 20 天比大盤強</option><option value="2">近 14 天波動較小</option></select></label>
 <label>賣出方式<select id="modeSelect783"><option value="trail">移動停利 · 從高點回跌才賣</option><option value="fixed">固定停利 · 漲到目標就賣</option></select></label>
 <div class="fields782"><label>跌幾 % 停損<input type="number" id="stop782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label><label><span id="when783">漲幾 % 啟動</span><input type="number" id="take782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label></div>
 <label id="dropWrap783">從最高價回跌幾 % 才賣<input id="trail783" type="number" inputmode="decimal" min="0.5" max="50" step="0.1" value="5" required></label>
@@ -41,14 +61,14 @@
 </article>
 <article class="card watchCard">
 <h2>目前怎麼買賣？</h2><p id="rule781"></p><ul id="terms781"></ul>
-<p>一檔一張，上限 5 檔。每檔最多用總資產的五分之一。符合多檔時，先挑平常每天交易金額較高的。</p>
+<p>每組獨立計算本金，一檔一張、上限 5 檔。每檔最多用該組資產的五分之一。</p>
 <details><summary>什麼時候才算買到？</summary>
 <p>週一盤後選出股票，週二開盤取得正式成交就模擬買進。若開盤超過 5 分鐘，或開盤成交資料晚到超過 2 分鐘，就略過。沒有補買過去的訊號。</p>
 <p>缺價、接近漲停、錢不夠或訊號太晚就不買。接近跌停先不賣，等下一筆可成交報價。連續 60 個交易日無報價按全損估計。扣掉手續費、賣出稅與滑價，持股也先估賣出成本。新上市股票可能不在研究範圍內。</p>
-<p>買入後即時看成交價，碰到停損或停利就等下一筆可成交報價模擬賣出。斷線時改查報價與已完成的分鐘資料，可能延遲或漏掉短暫觸價。若收盤跌破箱底防線，隔天也會嘗試賣出。雲端優先用 5 檔即時額度，手動盯盤超出的股票改用定期查價。兩個帳戶各自記帳，不會真的下單。</p></details>
+<p>買入後即時看成交價，碰到停損或停利就等下一筆可成交報價模擬賣出。斷線時改查報價與已完成的分鐘資料，可能延遲或漏掉短暫觸價。若收盤跌破箱底防線，隔天也會嘗試賣出。相同股票只查一次。各組與手動帳戶共用 5 檔串流，依 A 到 D 再到手動的順序分配，額度以外定期查價，成交時機可能不同。兩個帳戶各自記帳，不會真的下單。</p></details>
 <div class="nextBtns"><button id="edit781" class="primary">調整選股條件</button><button id="toggle781"></button></div>
 <small>更換策略會保留現金和持股。已買的股票仍照買進時的賣出規則處理。</small></article>
-</div><button class="wide" data-page="home">回首頁</button></section>
+<button id="up784" class="wide">回到策略比較</button></div><button class="wide" data-page="home">回首頁</button></section>
 <section id="home">
 <div class="splash" data-page="account" role="button" tabindex="0" aria-label="前往模擬帳戶"><div><h2>我的模擬資產</h2><b id="myValue">NT$ —</b><p>練習金，沒有真的買股票</p><span id="stamp"></span></div>
 <svg class="art" viewBox="0 0 200 216" aria-hidden="true">

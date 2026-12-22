@@ -1551,7 +1551,7 @@ async function api(route,p){
  }
  ok(model,'請先載入行情')
  if(route==='eod'){
-  ok(model.info.unlocked&&['state','enable','stop','risk'].includes(p.action),'請先開通完整歷史。')
+  ok(model.info.unlocked&&['state','enable','stop','risk','create'].includes(p.action),'請先開通完整歷史。')
   return remote('daily-'+p.action,p.body||{})
  }
  if(route==='live')return liveBridge(p)

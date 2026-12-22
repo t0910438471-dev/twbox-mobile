@@ -62,7 +62,7 @@ function plot(){
  canvas.onpointerleave=()=>{cursor=-1;plot()}
 }
 
-let recipe783=/^#trail=([0-4])-(3|5|8)-(5|10|15)-(0|3|5|8)$/.exec(location.hash)?.slice(1).map(Number)
+let recipe783=/^#trail=(10|[0-9])-(3|5|8)-(5|10|15)-(0|3|5|8)(?:-([0-2]))?$/.exec(location.hash)?.slice(1).map(Number)
 let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
 if(location.hash)history.replaceState(null,'',location.pathname)
 let current='home',worker,seq=0,ready=false,busy=false,plan,chosen,unlocked=false,refreshAt=Date.now(),draft={},dirty=false
@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=783')
+ worker=new Worker('./worker.js?v=784')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -1708,12 +1708,94 @@ $('bxReturn').onclick=()=>{page('boxRoom');window.scrollTo(0,bxScroll)}
 
 
 
+let root784=null,active784='A'
+const palette784={A:'#1262c5',B:'#087e78',C:'#7550bc',D:'#ab530e',I:'#56677b'}
+const strategies784=['A','B','C','D']
+const short784=x=>{
+ const label=choices783.findIndex(([req,u,d])=>x.p.req===req&&x.p.up===u&&x.p.down===d)
+ return (x.p.code?x.p.code:label>=0?['箱型','綜合','收益','低波動強勢','量價趨勢','月線轉強','均線多頭','量增收高','大盤與新高','量能溫和','強勢新高'][label]:'自選')+' · '+(x.risk.trail?'移動':'固定')
+}
+const get784=k=>k==='A'?root784:root784.others[k]
+const rate784=x=>x==null?'—':num(x,2)+'%'
+function graph784(rows){
+ const all=rows.filter(x=>x.stats?.days>0),first=all[0]
+ if(!first)return '累積第一個共同交易日後顯示。'
+ const paths=all.map(x=>[x.slot,x.path.map(v=>v[1])])
+ paths.push(['I',first.path.map(v=>v[2])])
+ const values=paths.flatMap(p=>p[1]),lo=Math.min(-1,...values),hi=Math.max(1,...values),y=v=>24+100*(hi-v)/(hi-lo)
+ return '<svg viewBox="0 0 310 162" role="img" aria-label="各組和大盤累積報酬"><g font-size="10" fill="#47617b"><text x="3" y="14">'+rate784(hi)+'</text><text x="3" y="138">'+rate784(lo)+'</text><text x="4" y="157">'+iso(first.path[0][0])+'</text><text x="305" y="157" text-anchor="end">'+iso(first.path.at(-1)[0])+'</text></g><path stroke="#cad8ed" d="M4 '+y(0)+'H306"/>'+paths.map(([k,v])=>'<polyline fill="none" stroke="'+palette784[k]+'" stroke-width="2" '+(k==='I'?'stroke-dasharray="5 4"':'')+' points="'+v.map((n,i)=>(4+302*i/(v.length-1))+','+y(n)).join(' ')+'"/>').join('')+'</svg><small>虛線是大盤。最多顯示最近 240 個交易日，報酬從共同起點累計。</small>'
+}
+function league784(z){
+ root784=z
+ const v=z.comparison
+ $('league784').hidden=$('chosen784').hidden=!v
+ if(!v){active784='A';cloudState=z;draw781(z);return}
+ if(!get784(active784))active784='A'
+ const a=get784(active784),common=v.rows.find(x=>x.stats)?.stats
+ cloudState={...z,...a}
+ draw781(cloudState)
+ const n=v.rows.filter(x=>x.active).length
+ message('preview781',n+' 組執行中 · '+(v.leader?v.leader+' 組暫時領先':'點此比較績效'))
+ message('period784',v.pending?'等原持股結清後開始新比較':!common?.days?'等待首次共同收盤 · 點選組別看明細':iso(v.start)+' 至 '+iso(v.end)+' · '+common.days+' 個交易日')
+ $('rank784').innerHTML=v.rows.map(x=>{
+ const a=get784(x.slot),s=x.stats,ok=s?.days>0
+ const col=(label,v)=>'<span>'+label+'<b>'+v+'</b></span>'
+ const tip=!x.active?'已暫停新買進':x.pending?'舊持股仍在追蹤':ok?'結算 '+s.n+' 筆 · '+(s.excess>=0?'領先':'落後')+'大盤 '+num(Math.abs(s.excess))+' 個百分點':'本金 '+money(x.capital)+' 元 · 尚未評比'
+ return '<button data-group784="'+x.slot+'" aria-pressed="'+(active784===x.slot)+'"><span class="who784"><strong><i style="background:'+palette784[x.slot]+'">'+x.slot+'</i>'+esc(short784(a))+'</strong><small>'+(x.active?'持有 '+a.book.held.length+' 檔':'暫停')+'</small></span><span class="data784">'+col('勝率',ok?rate784(s.win):'—')+col('累積報酬',ok?rate784(s.ret):'—')+col('最大回落',ok?rate784(s.dd):'—')+'</span><span class="hint784">'+tip+'</span></button>'
+ }).join('')
+ message('bench784',common?.days?rate784(common.index):'—')
+ message('indexDD784',common?.days?rate784(common.idxDD):'—')
+ message('stable784',v.pending?'更換條件後，等舊持股結清再比。':n<2?'至少要有兩組執行中才能評比。':!v.enough?'樣本還少。共同累積 60 個交易日且每組結算 20 筆後，再判斷哪組較穩定。':v.leader?v.leader+' 組目前較穩定。請對照下方的領先次數。':v.tied?'達標組別表現相同，暫不分高下。':'目前沒有一組同時達到穩定、勝率與風險門檻。')
+ $('line784').innerHTML=graph784(v.rows)
+ message('blocks784',common?.blocks?'每 20 天贏過大盤的次數　'+v.rows.filter(x=>x.stats).map(x=>x.slot+' 組 '+x.stats.ahead+' / '+x.stats.blocks).join('、'):'尚未滿一個共同的 20 日區段。')
+ $('add784').hidden=!!z.others.D
+ message('name784',active784+' 組　'+short784(a))
+ message('scope784','以下設定只套用到 '+active784+' 組。起始 '+money(a.capital)+' 元，'+['成交額較高','相對強度較高','波動較低'][a.p.rank||0]+'優先。')
+ message('pnl781','累計 '+signed(Math.round(a.book.nav-a.capital),' 元')+' · 已結算 '+a.book.closed+' 筆')
+ message('notice781',(z.problem?'雲端更新異常，顯示上次結果。':z.waiting?'等待補齊行情。':'')+'收盤比較至 '+iso(a.day)+' · 盤中資產見下方')
+ message('vaultLabel784',active784+' 組模擬資產 · 元')
+ message('save782','套用到 '+active784+' 組')
+ if(!$('edit782').open)$('order784').value=a.p.rank||0
+}
+$('rank784').onclick=e=>{
+ const slot=e.target.closest('[data-group784]')?.dataset.group784
+ if(!slot||cloudBusy||busy)return
+ if($('edit782').open&&slot!==active784&&!confirm('切換組別會放棄尚未儲存的修改，確定切換？'))return
+ active784=slot;$('new784').hidden=true;$('edit782').open=false;league784(root784)
+ $('chosen784').scrollIntoView({block:'start'})
+}
+$('up784').onclick=()=>$('league784').scrollIntoView({block:'start'})
+$('add784').onclick=()=>{$('new784').hidden=false;message('copy784','複製 '+active784+' 組的選股與賣出條件。新帳戶沒有持股，建立後可單獨調整。');$('new784').scrollIntoView({block:'center'})}
+$('cancel784').onclick=()=>$('new784').hidden=true
+$('create784').onclick=async()=>{
+ if(cloudBusy||!root784||root784.others.D||!$('capital784').reportValidity())return
+ const capital=+$('capital784').value
+ if(!confirm('建立 D 組，獨立練習金 '+money(capital)+' 元。沿用 '+active784+' 組目前儲存的策略，從下次收盤開始。其他組的交易紀錄都會保留，共同比較起點會更新。'))return
+ $('edit782').open=false
+ await sync781('create',cloudState.p,cloudState.risk,capital)
+}
+$('export784').onclick=()=>{
+ if(!root784?.comparison)return
+ const rows=[['組別','本金','執行中','停損%','固定或啟動%','移動回跌%','起始日','截至','結算數','勝率%','損益元','報酬%','最大回落%','大盤%','大盤回落%','超額百分點','相近投入大盤%','贏大盤區段','完整區段','帳戶累積損益元','帳戶累積報酬%']]
+ for(const x of root784.comparison.rows){
+ const s=x.stats||{},a=get784(x.slot),q=a.risk
+ rows.push([x.slot,x.capital,+x.active,q.stop,q.take,q.trail||0,s.from,s.to,s.n,s.win,s.profit,s.ret,s.dd,s.index,s.idxDD,s.excess,s.mix,s.ahead,s.blocks,x.life.profit,x.life.ret])
+ }
+ download('\ufeff'+rows.map(row=>row.map(v=>typeof v==='number'?+v.toFixed(4):v).join(',')).join('\r\n'),'雲端策略比較-'+root784.day+'.csv','text/csv;charset=utf-8')
+}
+
 const choices783=[
  [0,1,1,'以成交量和前高篩選。'],
  [104,1,2,'近 14 天波動不超過股價 3%，大盤高過前三個月最高點。'],
  [104,2,2,'近 14 天波動不超過股價 3%，大盤高過前三個月最高點。'],
  [10,1,2,'近 20 天至少贏大盤 5 個百分點，近 14 天波動不超過股價 3%。'],
- [81,1,2,'5 天均價高於 20 天均價。']
+ [81,1,2,'5 天均價高於 20 天均價。'],
+ [65538,1,2,'20 天平均價比五天前高，近 20 天領先大盤至少 5 個百分點。'],
+ [32776,1,2,'波動不超過 3%，5 天均價高於 20 天，20 天又高於 60 天。'],
+ [129,1,2,'收在當天高低區間的上方四分之一。'],
+ [33554464,1,2,'大盤高過前三個月高點，個股收盤高於前 60 天最高價。'],
+ [2097160,1,2,'波動不超過 3%，當天成交量不超過平均 3 倍。'],
+ [16386,1,2,'領先大盤至少 5 個百分點，收盤高於前 20 天最高價。']
 ]
 function describe782(stop,take,trail){
  if(!trail)return '買在 100 元，跌到 '+num(100-stop)+' 元或漲到 '+num(100+take)+' 元就觸發。'
@@ -1729,7 +1811,7 @@ function draw782(z){
  const v=z.live,r=z.risk
  if(!v||!r)throw Error('請先重新整理，確認新版雲端設定。')
  const stale=v.active&&(!v.check||Date.now()-v.check>90000)
- const label=!v.ids.length?'等待入選':!v.active?'等交易時段':stale?'待確認':v.bad?'部分報價延遲':v.wire?'即時連線':'定期查價'
+ const label=!v.ids.length?'等待入選':!v.active?'等交易時段':stale?'待確認':v.bad?'部分報價延遲':v.wire?'即時連線':v.covered?'串流與查價':'定期查價'
  message('wire782',label)
  $('wire782').classList.toggle('active',label==='即時連線')
  message('feed782',(!v.ids.length?'沒有待買或持股，先保留現金。':v.active?'追蹤 '+v.ids.length+' 檔。'+(v.check?'最近核對 '+liveStamp(v.check)+'。':'等待有效成交。'):'下次開盤自動檢查 '+v.ids.length+' 檔。')+'關閉網頁也會執行。')
@@ -1742,6 +1824,7 @@ function draw782(z){
  if(!$('edit782').open){
  const preset=recipe783
  recipe783=null
+ $('order784').value=preset?(preset[4]||0):(z.p.rank||0)
  $('pick783').value=preset?preset[0]:'-1'
  $('stop782').value=preset?preset[1]:r.stop;$('take782').value=preset?preset[2]:r.take
  $('modeSelect783').value=(preset?preset[3]:r.trail)?'trail':'fixed'
@@ -1766,13 +1849,15 @@ $('save782').onclick=async()=>{
  if(!preview782()||cloudBusy||!cloudState)return
  const stop=+$('stop782').value,take=+$('take782').value,trail=$('modeSelect783').value==='trail'?+$('trail783').value:0
  const pick=+$('pick783').value,c=choices783[pick],next={stop,take,trail},rev=cloudState.revision
+ const rank=+$('order784').value,orderChanged=rank!==(cloudState.p.rank||0)
  const info=c?'套用「'+$('pick783').selectedOptions[0].textContent+'」，啟用下一次盤後選股，撤銷未買進的預約。\n':'保留目前選股，下一筆模擬買進開始套用。\n'
- if(!confirm(info+'停損 '+stop+'%，'+(trail?'漲 '+take+'% 啟動，從最高回跌 '+trail+'% 賣出。':'固定漲 '+take+'% 賣出。')+'\n已持有股票保留原規則。確定儲存？'))return
- if(c)await sync781('enable',{k:2,lots:1000,amount:0,vr:1,code:'',req:c[0],up:c[1],down:c[2]},next)
+ if(!confirm(active784+' 組 · '+$('order784').selectedOptions[0].textContent+'優先。'+(orderChanged?'變更排序會取消未成交買單，從下次盤後重新選股。':'')+'\n'+info+'停損 '+stop+'%，'+(trail?'漲 '+take+'% 啟動，從最高回跌 '+trail+'% 賣出。':'固定漲 '+take+'% 賣出。')+'\n已持有股票保留原規則。確定儲存？'))return
+ if(c)await sync781('enable',{rank,k:2,lots:1000,amount:0,vr:1,code:'',req:c[0],up:c[1],down:c[2]},next)
+ else if(orderChanged)await sync781('enable',{...cloudState.p,rank},next)
  else await sync781('risk',next)
  if(cloudState.revision>rev){
  $('edit782').open=false;draw782(cloudState)
- message('notice781',c?'雲端已套用新選股與賣出條件。':'新賣法已儲存，下次買進開始套用。')
+ message('notice781',c||orderChanged?'雲端已套用新選股與賣出條件。':'新賣法已儲存，下次買進開始套用。')
  }
 }
 function held783(x){
@@ -1784,7 +1869,7 @@ function held783(x){
 function refresh782(){
  if(current==='cloud781'&&ready&&!busy&&!cloudBusy&&!document.hidden&&config?.unlocked&&!$('edit782').open)sync781()
 }
-setInterval(()=>{if(cloudState?.live?.active&&cloudState.live.ids.length)refresh782()},20000)
+setInterval(()=>{if(cloudState?.live?.active&&root784&&[root784,...Object.values(root784.others||{})].some(x=>x.live.ids.length))refresh782()},20000)
 document.addEventListener('visibilitychange',refresh782)
 
 
@@ -1814,11 +1899,11 @@ function draw781(z){
  message('toggle781',z.active?'暫停新買進':'恢復選股買進')
  $('cloudBody').hidden=false
 }
-async function sync781(action='state',p,risk){
+async function sync781(action='state',p,risk,capital){
  if(cloudBusy)return
  const unlocked=ready&&config?.unlocked
  if(!unlocked){
- cloudState=null;$('cloudBody').hidden=true
+ root784=cloudState=null;active784='A';$('cloudBody').hidden=true
  message('preview781','用原本的專屬連結開通完整歷史')
  message('notice781','請先在此瀏覽器開通完整歷史。已啟用的雲端策略仍會執行。');return
  }
@@ -1826,11 +1911,12 @@ async function sync781(action='state',p,risk){
  for(const k of ['sync781','toggle781','enable781','apply781'])if($(k))$(k).disabled=true
  if(!cloudState||action!=='state')message('notice781','正在核對雲端帳戶…')
  try{
- const body={p,risk,revision:cloudState?.revision,day:cloudState?.day}
+ const body={p,risk,slot:active784,capital,revision:action==='create'?root784.revision:cloudState?.revision,day:cloudState?.day}
  const z=await api('eod',{action,body})
  if(!z.ready||!config.unlocked)throw Error('雲端帳戶尚未就緒。')
- cloudState=z;draw781(z)
- if(action==='risk')message('notice781','已儲存。將從下一筆模擬買進開始套用。');else if(action!=='state'){page('cloud781');message('notice781',z.active?'已套用。從下一次更新的收盤開始，舊訊號不補買。':'已停止新增買進。原有持股會繼續檢查賣出。')}
+ if(action==='create'){active784='D';$('new784').hidden=true}
+ league784(z)
+ if(action==='risk')message('notice781','已儲存。將從下一筆模擬買進開始套用。');else if(action!=='state'){page('cloud781');message('notice781',cloudState.active?'已套用。從下一次更新的收盤開始，舊訊號不補買。':'已停止新增買進。原有持股會繼續檢查賣出。')}
  }catch(e){
  message('notice781',e.message+' 請重新整理確認狀態。');message('preview781','連線待確認 · 點此重試')
  if(action!=='state')alert(e.message)
@@ -1844,12 +1930,13 @@ async function apply781(q){
  if(!cloudState)await sync781()
  if(!cloudState||cloudBusy)return alert('請先重新整理雲端帳戶。')
  const {k,up,down,lots,vr,amount,code,req,values}=q,p={k,up,down,lots,vr,amount,code,req,values}
- if(confirm('更換雲端策略？\n'+bxWhen(q)+'\n'+signature780(q)+'\n'+(labels780(q).join('、')||'只看箱型和熱度')+'\n只套用必選條件。從下次收盤更新起執行，取消未成交買進，保留原持股及其賣出規則。獨立本金 100 萬，最多 5 檔，一檔一張。'))await sync781('enable',p)
+ p.rank=cloudState.p.rank||0
+ if(confirm('更換雲端 '+active784+' 組策略？\n'+bxWhen(q)+'\n'+signature780(q)+'\n'+(labels780(q).join('、')||'只看箱型和熱度')+'\n只套用必選條件。從下次收盤更新起執行，取消未成交買進，保留原持股及其賣出規則。獨立本金 '+money(cloudState.capital||1e6)+' 元，最多 5 檔，一檔一張。'))await sync781('enable',p)
 }
 $('sync781').onclick=()=>sync781()
 $('toggle781').onclick=()=>{
  if(!cloudState?.active)return apply781(cloudState.p)
- if(confirm('暫停新買進並取消未成交買進？已持有的股票仍照原條件模擬賣出並通知。'))sync781('stop')
+ if(confirm('只暫停 '+active784+' 組新買進並取消未成交買進？已持有的股票仍照原條件模擬賣出並通知。'))sync781('stop')
 }
 $('enable781').onclick=()=>apply781(record780)
 $('edit781').onclick=()=>{

@@ -247,8 +247,16 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 
 #bars787[hidden]{display:none!important}
 #check787{font-size:12px;color:#005c61;background:#e2f6f5;padding:4px 8px;border-radius:9px}
-#switch787{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:10px 0 14px}
+#switch787{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:10px 0 14px}
 #switch787 button,.graphs787 button{font-weight:bold;min-width:0;min-height:41px;padding:5px 0;border-radius:12px;box-shadow:0 3px 6px #2144770d;color:var(--hue,#205a99);border:1px solid #d9e6f4;background:#f7fbff}
 #switch787 button[aria-pressed=true],.graphs787 button[aria-pressed=true]{background:var(--hue,#205a99);color:white}
 .graphs787{display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:6px;margin:12px 0}
 .graphs787 button{font-size:13px}
+
+#impact788[hidden],#hybrid788[hidden]{display:none!important}
+#hybrid788 .liveTitle{flex-wrap:wrap;gap:6px}
+#check788{font-size:12px;background:#edeafb;color:#463181;padding:5px 9px;border-radius:10px}
+#impact788 h2,#hybrid788 h2{font-size:17px}
+#minus788 b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:14px}
+.graphs787{grid-template-columns:repeat(2,1fr)}
+@media(min-width:600px){#switch787{grid-template-columns:repeat(8,minmax(0,1fr))}.graphs787{grid-template-columns:repeat(4,1fr)}}

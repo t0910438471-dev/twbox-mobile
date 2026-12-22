@@ -356,3 +356,10 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #pair790.four798 strong{font-size:14px}
 #pair790.four798 small{white-space:normal;font-size:12px}
 @media(min-width:780px){#pair790.four798:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+#switch787 [data-pair799],button[data-set787="pair799"]{grid-column:1/-1;min-height:44px}
+#switch787 [data-pair799]{border:0;color:white;background:linear-gradient(120deg,#233c75,#136b83);box-shadow:0 3px 9px #18456e27}
+#pair790.pair799:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#pair790.pair799 section{min-width:0;border-radius:15px;border-top:3px solid var(--tone);padding:12px 4px;box-shadow:0 3px 10px #132e590c}
+#pair790.pair799 strong{font-size:14px}
+#pair790.pair799 small{font-size:12px;white-space:normal}

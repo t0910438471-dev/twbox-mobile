@@ -336,5 +336,6 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #guard796 summary{font-size:14px;font-weight:650;color:#145978;cursor:pointer}
 #steps796{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0}
 #steps796 span{text-align:center;background:#e4eef5;padding:8px 0;border-radius:9px;font-size:12px;color:#22415d}
-#steps796 span b{display:block;font-size:14px}
+#guard796 #steps796 span b{display:block;font-size:14px;color:inherit}
+#guard796 #steps796 span[aria-current=true] b{color:#fff!important;-webkit-text-fill-color:#fff}
 #steps796 span[aria-current=true]{background:#0b645f;color:#fff;box-shadow:0 3px 7px #17355425}

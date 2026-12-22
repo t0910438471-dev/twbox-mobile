@@ -69,14 +69,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=779')
+ worker=new Worker('./worker.js?v=780')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -410,7 +410,7 @@ $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
  if(k==='live')visitLive()
- if(k!=='stock')$('labReturn').hidden=$('bxReturn').hidden=true
+ if(k!=='stock')$('dailyReturn').hidden=$('labReturn').hidden=$('bxReturn').hidden=true
  if(k==='stock')requestAnimationFrame(()=>{if(!ready||busy)return;if(!graph)openChart();else drawChart()})
  if(k==='home'&&ready&&!busy&&Date.now()-refreshAt>900000)load(chosen,true)
 }
@@ -454,7 +454,8 @@ async function refreshTools(reset){
  saved=storage(key)
  if(!saved||!presets[saved.preset]||!saved.rules)saved=null
  if(reset){chooseSet(saved?.preset||0,saved?.rules);$('filterWord').value=saved?.word||'';$('saveFilter').checked=!!saved}
- await notifications(false);await refreshDaily();await refreshReplay()
+ await notifications(false);await refreshDaily();await refreshReplay();await checkDaily780()
+ if(current==='bxPortfolio'&&isDaily780&&alerts780){setBook780(follow780.p,true);showBook780(alerts780)}
  if(!reset&&queryNow&&!queryNow.history){queryNow.from=queryNow.to=config.latest;await searchNow(0,false,true)}
  if(current==='stock'&&!graph)setTimeout(()=>openChart(),0)
 }
@@ -1347,12 +1348,13 @@ $('research779').onclick=e=>{
 
 
 const bx=k=>$('bxForm').elements.namedItem(k),bxFields=['from','to','up','down','code','lots','k','vr','amount','min']
-let studyBox=null,bxOpt=null,bxMask=0,bxPage=0,bxSort='win',bxScroll=0,bxSub=null
+let studyBox=null,bxOpt=null,bxMask=0,bxPage=0,bxSort='balance',bxScroll=0,bxSub=null
 const bxFmt=v=>v==null?'—':signed(v,'%')
 const bxTags=m=>studyBox.features.filter((_,i)=>m&1<<i).join('、')||'不加其他條件'
 const bxWhen=q=>'突破 '+q.up+'% 買 · 跌破 '+q.down+'% 賣'
 function bxExample(){
  if(!ready)return
+ set780();bxSort="balance"
  const d=config.dates
  const old=config.first<=20190101&&config.latest>=20251231
  const o={from:old?20190101:d[Math.max(0,d.length-240)],to:old?20251231:config.latest,lots:1000,k:2,vr:1,amount:0,up:1,down:1,code:'',min:old?100:30}
@@ -1360,6 +1362,7 @@ function bxExample(){
  bxExplain()
 }
 function bxExplain(){
+ counts780()
  const u=+bx('up').value,d=+bx('down').value
  message('bxHint','例如前高 100 元，收盤'+(u?'到 '+num(100+u)+' 元以上':'高於 100 元')+'才買。最近低點 90 元，收盤'+(d?'到 '+num(90*(1-d/100))+' 元以下':'低於 90 元')+'才賣。都等下一個開盤成交。')
  $('bxResult').hidden=true;message('bxMsg','')
@@ -1373,16 +1376,16 @@ function bxInit(reset){
 $('bxExample').onclick=bxExample
 $('bxForm').oninput=bxExplain
 $('bxForm').onsubmit=e=>{e.preventDefault();bxRun()}
-async function bxRun(mask=0){
+async function bxRun(){
  if(busy||!ready)return
  const p=Object.fromEntries(bxFields.map(k=>[k,['from','to'].includes(k)?asNum(bx(k).value):k==='code'?bx(k).value.trim():+bx(k).value]))
+ counts780();Object.assign(p,structuredClone(rules780));
  disable(true);$('bxForm').inert=true;$('bxResult').hidden=true
  message('bxMsg','正在逐檔檢查買賣，長區間可能需要一分鐘。')
  const prior=$('status').textContent
  try{
   const result=await api('boxStudy',p)
-  studyBox=result;bxOpt=p;bxMask=mask
-  bxSub=mask?await api('boxCases',{mask}):result
+  studyBox=result;bxOpt=p;bxMask=p.req;bxSub=result
   for(const k of ['bxStatus','bxWord','bxPhase'])$(k).value=''
   $('bxSort').value='date';bxPage=0
   message('bxMsg','');$('bxResult').hidden=false;bxSummary();bxWhy();bxBest();bxFill(bxSub);bxTab('Why')
@@ -1393,37 +1396,276 @@ async function bxRun(mask=0){
 function bxSummary(){
  const {stats:s,signals}=bxSub
  $('bxSummary').innerHTML='<small>'+iso(studyBox.first)+' 至 '+iso(studyBox.end)+' · '+bxWhen(bxOpt)+'</small>'+(bxMask?'<p>已加選 '+bxTags(bxMask)+' <button id="bxClear">取消加選</button></p>':'')+'<h2>'+money(signals)+' 次突破，結算 '+money(s.n)+' 筆</h2><div class="bxMetrics"><div><small>賺錢比例</small><b>'+pc(s.win)+'</b></div><div><small>平均每筆</small><b>'+bxFmt(s.avg)+'</b></div></div><div class="bxBar"><i style="width:'+(s.win||0)+'%"></i></div><div class="liveTitle"><strong class="bxRed">賺 '+money(s.w)+' 筆</strong><strong class="bxGreen">賠 '+money(s.loss)+' 筆</strong></div><p>打平 '+s.flat+' · 未結算 '+s.open+' · 沒買到 '+s.skip+'</p><small>每筆獨立算一張。同期大盤平均 '+bxFmt(s.index)+'，去掉最賺的一筆後，平均每筆 '+bxFmt(s.without)+'。'+(s.n<30?'結算太少，先拉長時間再判斷。':'')+'</small>'
- if($('bxClear'))$('bxClear').onclick=()=>bxRun()
+ add780();if($('bxClear'))$('bxClear').onclick=()=>{rules780.req=0;paint780();bxRun()}
 }
 function bxTab(id){
  for(const b of $('bxTabs').children){const yes=b.dataset.btab===id;b.setAttribute('aria-pressed',yes);$('bx'+b.dataset.btab).hidden=!yes}
 }
 $('bxTabs').onclick=e=>{if(e.target.dataset.btab)bxTab(e.target.dataset.btab)}
-function bxWhy(){
- const {stats:s,factors}=bxSub
+let phase780=''
+function share780(){
+ const selected={train:'前段',test:'後段','':'整段'}
+ const txt=phase780==='train'?'截至 '+iso(studyBox.cut||studyBox.first)+' 結算':phase780==='test'?iso(studyBox.after)+' 起出現的訊號':'包括跨段結算的案例'
+ $('bxWhy').insertAdjacentHTML('afterbegin','<div id="share780" class="boxTabs">'+['','train','test'].map(x=>'<button data-share="'+x+'" aria-pressed="'+(x===phase780)+'">'+selected[x]+'</button>').join('')+'</div><small class="phase780">'+txt+'</small>')
+}
+async function phaseChange780(phase){
+ if(busy)return
+ disable(true)
+ try{
+  const data=phase?await api('boxCases',{phase}):bxSub
+  phase780=phase
+  bxWhy(data)
+ }catch(e){message('bxMsg',e.message)}
+ finally{disable(false)}
+}
+
+function bxWhy(data=bxSub){
+ if(data===bxSub)phase780=''
+ const {stats:s,factors}=data
  if(!s.w||!s.loss){$('bxWhy').innerHTML='<p>需要同時有賺錢和虧錢案例才能比較。試著拉長時間或降低熱度。</p>';return}
- const ranked=factors.map((g,i)=>({i,g,a:100*g.w/s.w,b:100*g.loss/s.loss})).sort((a,b)=>Math.abs(b.a-b.b)-Math.abs(a.a-a.b))
+ const ranked=factors.map((g,i)=>({i,g,a:100*g.w/(s.w-data.absent[i].win),b:100*g.loss/(s.loss-data.absent[i].loss)})).filter(x=>Number.isFinite(x.a)&&Number.isFinite(x.b)&&!(bxMask&1<<x.i)).sort((a,b)=>Math.abs(b.a-b.b)-Math.abs(a.a-a.b))
  function line({i,g,a,b}){
   const diff=a-b
-  return '<details class="bxFactor"><summary><b>'+studyBox.features[i]+'</b><small>'+(Math.abs(diff)<.01?'兩邊差不多':(diff>0?'賺錢時':'虧錢時')+'多見 '+num(Math.abs(diff),1)+' 個百分點')+'</small><span class="bxRatio">賺 <i><u style="width:'+a+'%"></u></i>'+num(a,1)+'%</span><span class="bxRatio green">賠 <i><u style="width:'+b+'%"></u></i>'+num(b,1)+'%</span></summary><p>賺錢的 '+s.w+' 筆中有 '+g.w+' 筆符合。虧錢的 '+s.loss+' 筆中有 '+g.loss+' 筆符合。只看有這點的案例，勝率 '+pc(g.win)+'，平均 '+bxFmt(g.avg)+'。</p><button data-factor="'+i+'">看符合的案例</button></details>'
+  return '<details class="bxFactor"><summary><b>'+studyBox.features[i]+'</b><small>'+(Math.abs(diff)<.01?'兩邊差不多':(diff>0?'賺錢時':'虧錢時')+'多見 '+num(Math.abs(diff),1)+' 個百分點')+'</small><span class="bxRatio">賺 <i><u style="width:'+a+'%"></u></i>'+num(a,1)+'%</span><span class="bxRatio green">賠 <i><u style="width:'+b+'%"></u></i>'+num(b,1)+'%</span></summary><p>排除 '+data.absent[i].total+' 筆缺少此指標的訊號。賺錢的 '+(s.w-data.absent[i].win)+' 筆中有 '+g.w+' 筆符合。虧錢的 '+(s.loss-data.absent[i].loss)+' 筆中有 '+g.loss+' 筆符合。只看有這點的案例，勝率 '+pc(g.win)+'，平均 '+bxFmt(g.avg)+'。</p><button data-factor="'+i+'">看符合的案例</button></details>'
  }
- $('bxWhy').innerHTML='<h2>賺和賠，哪裡不一樣？</h2><p>每 100 筆賺錢或虧錢的案例中，有幾筆有這個特徵？差距最大的排前面。點開看實際筆數。</p>'+ranked.map(line).join('')+'<small>以上是整段期間的描述，差距不代表原因。到「找組合」看後段驗證。</small>'
+ const tip=sign=>{const x=ranked.find(f=>(f.a-f.b)*sign>.01);return x?esc(studyBox.features[x.i])+'（多 '+num(Math.abs(x.a-x.b),1)+' 個百分點）':'沒有明顯差異'}
+ $('bxWhy').innerHTML='<h2>賺和賠，哪裡不一樣？</h2><p><b class="bxRed">賺錢時較常見</b><br>'+tip(1)+'</p><p><b class="bxGreen">虧錢時較常見</b><br>'+tip(-1)+'</p><p>以下比較有資料的案例，依出現率差距排序。已必選的條件不重複比較。點開看筆數。</p>'+ranked.map(line).join('')+'<small>以上是所選期間的描述，差距不代表原因。到「找組合」看後段驗證。</small>'
+ share780()
 }
-$('bxWhy').onclick=e=>{if(e.target.dataset.factor!=null){$('bxFactor').value=String(1<<+e.target.dataset.factor);$('bxStatus').value=$('bxWord').value=$('bxPhase').value='';bxTab('Rows');bxList(0)}}
+$('bxWhy').onclick=e=>{if(e.target.dataset.share!=null)return phaseChange780(e.target.dataset.share);if(e.target.dataset.factor!=null){$('bxFactor').value=String(1<<+e.target.dataset.factor);$('bxStatus').value=$('bxWord').value='';$('bxPhase').value=phase780;bxTab('Rows');bxList(0)}}
+let rules780,group780='量價',book780,record780,follow780,alerts780,show780=15,isDaily780=false,back780='boxRoom',backScroll=0
+const groups780=['量價','趨勢','強弱','風險']
+const ruleName780=(q,i)=>config.factorDefs[i][1].replace('#',String(q.values[i]))
+const labels780=q=>config.factorDefs.map((d,i)=>q.req&1<<i?ruleName780(q,i):'').filter(Boolean)
+const examples780=()=>({req:0,pool:1873919,values:config.factorDefs.map(d=>d[3]??null),depth:3,goal:[60,1,5],fixed:false})
+function set780(q=examples780()){
+ rules780=structuredClone(q)
+ $('bxDepth').value=q.depth;$('bxFixed').value=+q.fixed
+ ;['targetWin','targetAvg','targetRisk'].forEach((id,i)=>$(id).value=q.goal[i])
+ paint780()
+}
+function counts780(){
+ if(!rules780)return
+ const q=rules780
+ q.depth=+$('bxDepth').value;q.fixed=$('bxFixed').value==='1';q.goal=['targetWin','targetAvg','targetRisk'].map(id=>+$(id).value)
+ const len=x=>x.toString(2).split('1').length-1,n=len(q.pool)
+ const total=(1+n+(q.depth>1?n*(n-1)/2:0)+(q.depth>2?n*(n-1)*(n-2)/6:0))*(q.fixed?1:new Set([0,1,2,+bx('up').value]).size*new Set([0,1,2,+bx('down').value]).size)
+ message('bxPicked',len(q.req)+' 項必選 · '+n+' 項交給系統比較')
+ message('bxCount','最多加 '+q.depth+' 項 · 共 '+money(total)+' 組')
+}
+function paint780(){
+ const q=rules780
+ $('factorNav').innerHTML=groups780.map(k=>'<button type="button" data-fgroup="'+k+'" aria-pressed="'+(group780===k)+'">'+k+'</button>').join('')
+ $('factorRows').innerHTML=config.factorDefs.map((d,i)=>{
+  if(d[0]!==group780)return ''
+  const bit=1<<i,role=q.req&bit?'must':q.pool&bit?'pool':'none'
+  return '<div class="choice780"><div class="liveTitle"><b id="ft'+i+'">'+esc(ruleName780(q,i))+'</b><select data-frole="'+i+'" aria-label="'+esc(d[1])+' 用法">'+[['none','略過'],['pool','比較'],['must','必選']].map(([k,t])=>'<option value="'+k+'" '+(role===k?'selected':'')+'>'+t+'</option>').join('')+'</select></div><details><summary>'+(d.length>3?'調整數字與說明':'這是什麼？')+'</summary><p>'+esc(d[2])+'</p>'+(d.length>3?'<label>'+esc(d[1].replace('#','多少'))+'<input data-fvalue="'+i+'" type="number" inputmode="decimal" min="'+d[4]+'" max="'+d[5]+'" step="'+d[6]+'" required value="'+q.values[i]+'"></label>':'')+'</details></div>'
+ }).join('')
+ counts780()
+}
+$('factorNav').onclick=e=>{const g=e.target.dataset.fgroup;if(g&&$('bxForm').reportValidity()){group780=g;paint780()}}
+$('factorRows').onchange=e=>{
+ const i=e.target.dataset.frole
+ if(i==null)return
+ const bit=1<<i,v=e.target.value
+ rules780.req=(rules780.req&~bit)|(v==='must'?bit:0)
+ rules780.pool=(rules780.pool&~bit)|(v==='pool'?bit:0)
+ counts780();bxExplain()
+}
+$('factorRows').oninput=e=>{
+ const i=e.target.dataset.fvalue
+ if(i!=null){rules780.values[i]=+e.target.value;message('ft'+i,ruleName780(rules780,i))}
+}
+$('factorDone').onclick=()=>{if($('bxForm').reportValidity())$('bxChoose').open=false}
+for(const id of ['factorAll','factorClear'])$(id).onclick=()=>{
+ rules780.req=0;rules780.pool=id==='factorAll'?(1<<config.factorDefs.length)-1:0;paint780();bxExplain()
+}
+function fill780(q){
+ for(const k of bxFields)bx(k).value=['from','to'].includes(k)?iso(q[k]):q[k]
+ const {req,pool,depth,goal,values,fixed}=q
+ set780({req,pool,depth,goal,values,fixed});bxExplain()
+}
+function rule780(x){
+ return {...structuredClone(bxOpt),up:x.up,down:x.down,req:x.mask,pool:bxOpt.pool&~x.mask}
+}
 function bxBest(){
  const s=studyBox,arr=s[bxSort],ref=s.baseline.test
+ const choices={balance:'綜合表現',win:'勝率最高',avg:'每筆賺最多',risk:'平均曾跌最少',goal:'達到三個目標'}
+ const [win,avg,risk]=bxOpt.goal
  function rankRow(x,i){
-  const a=x.train,b=x.test,small=b.n<30||(!bxOpt.code&&b.stocks<10),v=bxSort
-  const text=small?'後段樣本不足，先不下結論。':!ref.n?'原設定後段無結算案例，無法比較。':b[v]<=ref[v]?'後段沒有超過原設定。':b.avg<=0?'後段平均仍虧損。':b.avg<=b.index?'後段平均仍未贏過同期大盤。':'後段平均高於同期大盤，仍需更多資料確認。'
-  return '<div class="bxRank"><b>'+(i+1)+'　'+bxWhen(x)+'</b><p>'+bxTags(x.mask)+'</p><div class="bxTable"><span></span><span>筆數</span><span>勝率</span><span>每筆平均</span>'+[['前段',a],['後段',b]].map(([name,t])=>'<b>'+name+'</b><span>'+money(t.n)+'</span><span>'+pc(t.win)+'</span><span>'+bxFmt(t.avg)+'</span>').join('')+'</div><p>'+text+'</p><small>後段 '+b.stocks+' 檔，未結算 '+b.open+' 筆。同期大盤 '+bxFmt(b.index)+'。扣掉最大獲利後平均 '+bxFmt(b.without)+'。</small><button data-rerun="'+i+'">套用這組，看所有案例</button></div>'
+  const a=x.train,b=x.test,small=b.n<30||(!bxOpt.code&&b.stocks<10)
+  const pass=b.win>=win&&b.avg>=avg&&b.risk<=risk
+  const text=small?'後段結算太少，先保留判斷。':b.avg<=0?'換到後段，平均每筆仍然虧損。':!pass?'後段未同時達到三個目標。':'後段達到三個目標，仍需用本金驗算。'
+  return '<div class="bxRank"><b>第 '+(i+1)+' 名　'+bxWhen(x)+'</b><p>'+esc(bxTags(x.mask))+'</p><div class="bxTable"><b></b><span>勝率</span><span>平均賺賠</span><span>平均曾跌</span>'+[['前段',a],['後段',b]].map(([name,t])=>'<b>'+name+'</b><span>'+pc(t.win)+'</span><span>'+bxFmt(t.avg)+'</span><span>'+pc(t.risk)+'</span>').join('')+'</div><p>'+text+'</p><small>前段 '+money(a.n)+' 筆，後段 '+money(b.n)+' 筆，另有 '+b.open+' 筆未結算。後段同期大盤 '+bxFmt(b.index)+'，扣掉最賺一筆後策略平均 '+bxFmt(b.without)+'。</small><div class="nextBtns"><button class="primary" data-portfolio="'+i+'">用本金試算</button><button data-daily="'+i+'">每日選股</button><button data-rerun="'+i+'">看案例</button></div></div>'
  }
- $('bxBest').innerHTML='<h2>先找規則，再換時間驗證</h2><p>用前 70% 交易日找出'+(bxSort==='win'?'勝率':'平均報酬')+'最高的組合。後 30% 只看結果，不參加排名。</p><div class="boxTabs"><button data-objective="win" aria-pressed="'+(bxSort==='win')+'">勝率優先</button><button data-objective="avg" aria-pressed="'+(bxSort==='avg')+'">收益優先</button></div><p>後段從 '+iso(s.after)+' 起。原設定未加選前，後段 '+ref.n+' 筆，勝率 '+pc(ref.win)+'，平均 '+bxFmt(ref.avg)+'。</p><details><summary>這次比較了 '+s.total+' 組，'+s.eligible+' 組可排名</summary><p>買賣幅度各測 0%、1%、2% 和你的設定，配合 10 個特徵中的零到兩項。固定熱度和高低點確認天數。前段至少 '+bxOpt.min+' 筆，'+(bxOpt.code?'限這一檔':'且至少 10 檔')+'。跨越分界或前段未結算的訊號不參與排名。後段已看過，嘗試越多次越可能碰巧挑中。</p></details>'+(arr.length?arr.map(rankRow).join(''):'<p>沒有足夠案例可排名。請拉長日期或放寬條件。</p>')
+ $('bxBest').innerHTML='<h2>換一段時間，還賺錢嗎？</h2><p>先用前 70% 的交易日選前五名，從 '+iso(s.after)+' 起只驗證。原設定後段勝率 '+pc(ref.win)+'，平均報酬 '+bxFmt(ref.avg)+'，平均曾跌 '+pc(ref.risk)+'。</p><label>你最在意什麼？<select id="bxObjective">'+Object.entries(choices).map(([k,v])=>'<option value="'+k+'" '+(bxSort===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><p class="goal780">'+money(s.total)+' 組中有 '+money(s.eligible)+' 組可排名，前段有 '+money(s.achieved)+' 組同時達標。</p><details><summary>怎麼排名？</summary><p>你的目標是勝率至少 '+win+'%、每筆平均至少 '+avg+'%、持有時平均曾跌不超過 '+risk+'%。「達到三個目標」同時檢查這三項。「平均曾跌最少」只排前段平均賺錢的組合。</p><p>先保留必選條件，另加零到 '+bxOpt.depth+' 個比較條件。'+(bxOpt.fixed?'買賣幅度固定。':'買賣幅度各測 0%、1%、2% 和你填的值，重複只算一次。')+'前段至少 '+bxOpt.min+' 筆，'+(bxOpt.code?'只看指定股票':'分散至少 10 檔')+'。跨段及未結算交易不參與排名。</p><p>綜合表現以扣除最大贏家後的平均報酬為起點，勝率每高於 50% 十個百分點加 1 分，低於則扣分，再扣平均曾跌幅度的一半。這是比較用的權重。反覆修改規則仍可能選到碰巧表現好的組合。</p></details><button id="bxGridFile">下載所有組合 CSV</button>'+(arr.length?arr.map(rankRow).join(''):'<p>沒有符合這個排名條件的組合。可以切回綜合表現查看原始數字。</p>')
+ $('bxObjective').onchange=e=>{bxSort=e.target.value;bxBest()}
 }
-$('bxBest').onclick=e=>{
- const {objective,rerun}=e.target.dataset
- if(objective){bxSort=objective;bxBest()}
- if(rerun!=null&&!busy){const q=studyBox[bxSort][+rerun];bx('up').value=q.up;bx('down').value=q.down;bxExplain();bxRun(q.mask)}
+$('bxBest').onclick=async e=>{
+ if(busy)return
+ const {rerun,portfolio,daily}=e.target.dataset
+ const i=rerun??portfolio??daily
+ if(i!=null){
+  const q=rule780(studyBox[bxSort][+i])
+  if(rerun!=null){fill780(q);await bxRun();return}
+  if(daily!=null)return followRule780(q)
+  return open780({...q,from:studyBox.after,to:studyBox.end})
+ }
+ if(e.target.id==='bxGridFile'){
+  disable(true)
+  try{download(await api('bxExport',{}),'箱型條件比較.csv','text/csv;charset=utf-8')}
+  catch(err){message('bxMsg',err.message)}finally{disable(false)}
+ }
 }
+function add780(){
+ const s=bxSub.stats
+ $('bxSummary').insertAdjacentHTML('beforeend','<p class="goal780">持有時平均曾跌 '+pc(s.risk)+'。最後賠掉一成以上的占 '+pc(s.big)+'。</p><div class="nextBtns"><button class="primary" id="bxSim">用本金試算</button><button id="bxDaily">每日選股</button></div><small>套用上面這組設定。若想選其他組合，請看下方「找組合」。</small>')
+ $('bxSim').onclick=()=>open780(bxOpt)
+ $('bxDaily').onclick=()=>followRule780(bxOpt)
+}
+
+
+const followKey780=()=>dbKey()+':box780'
+function signature780(q){
+ return (q.code?q.code+' · ':'')+'日均 '+q.lots+' 張以上、當天量至少 '+q.vr+' 倍、日均成交至少 '+q.amount+' 萬元。高低點左右各看 '+q.k+' 天。'
+}
+function setBook780(q,own=false){
+ message('bookBack',back780==='home'?'回首頁':back780==='account'?'回帳戶':'回箱型研究')
+ record780=structuredClone(q);isDaily780=own
+ message('bookHeading',own?'每日選股與模擬':'用本金試算')
+ message('bookRule',bxWhen(q))
+ message('bookTerms',labels780(q).join('、')||'只使用原始的熱度與箱型條件')
+ message('bookMore',signature780(q))
+ $('bookSettings').hidden=$('bookOptions').hidden=own
+ $('bookManagement').hidden=!own
+ $('bookToday').hidden=!own;$('bookResult').hidden=true;message('bookAlert','')
+ message('bookInfo',own?'本機追蹤從 '+iso(q.from)+' 收盤開始。每次讀入新日線就重算，不改手動帳戶。':'期間 '+iso(q.from)+' 至 '+iso(q.to)+'。一檔買一張，照前 20 天平均成交金額由大到小排。每檔預算是當時總資產除以持股上限。')
+}
+function open780(q){
+ if(busy)return
+ back780='boxRoom';backScroll=scrollY
+ setBook780(q);page('bxPortfolio');return run780()
+}
+function bookOptions780(){
+ const capital=+$('bookCapital').value,slots=+$('bookSlots').value
+ if(!Number.isSafeInteger(capital)||capital<1000||capital>1e10)throw Error('本金請填 1,000 到 100 億之間的整數。')
+ return {capital,slots}
+}
+async function run780(){
+ if(busy||isDaily780)return
+ disable(true);message('bookAlert','依當時可用的練習金，逐日計算。');$('bookResult').hidden=true
+ try{
+  const result=await api('boxPortfolio',{p:record780,...bookOptions780()})
+  message('bookAlert','');showBook780(result)
+ }catch(e){message('bookAlert',e.message)}finally{disable(false)}
+}
+function mini780(curve){
+ if(curve.length<2)return '<p>等下一個交易日更新後，就能開始比較。</p>'
+ const all=curve.flatMap(r=>[r.nav,r.index]),min=Math.min(...all),max=Math.max(...all)
+ const points=k=>curve.map((r,i)=>(i/(curve.length-1)*304+4).toFixed(1)+','+(112-(r[k]-min)/Math.max(1,max-min)*100).toFixed(1)).join(' ')
+ return '<svg viewBox="0 0 312 124" role="img" aria-label="藍色是模擬資產，灰色是大盤" width="100%"><path d="M4 12H308M4 62H308M4 112H308" stroke="#dbe7fa" stroke-dasharray="4 3"/><polyline fill="none" stroke="#8194b1" stroke-width="1.6" points="'+points('index')+'"/><polyline fill="none" stroke="#065cea" stroke-width="2" points="'+points('nav')+'"/></svg><small>藍線為模擬資產，灰線為大盤。圖中範圍 '+money(min)+' 至 '+money(max)+' 元。</small>'
+}
+function showBook780(r){
+ book780=r;show780=15;$('bookResult').hidden=false
+ message('bookRange',iso(r.from)+' 至 '+iso(r.to))
+ $('bookNumbers').innerHTML='<p>本金 '+money(r.capital)+' 元 · 最多 '+r.slots+' 檔 · 已賣出 '+r.trades.length+' 筆</p><div class="bxMetrics">'+[['期末資產',money(r.nav)+' 元'],['還有現金',money(r.cash)+' 元'],['策略總報酬',bxFmt(r.ret)],['大盤總報酬',bxFmt(r.index)],['從高點最多跌',pc(r.dd)],['交易勝率',pc(r.win)]].map(([s,v])=>'<div><small>'+s+'</small><b>'+v+'</b></div>').join('')+'</div>'
+ $('bookCurve').innerHTML=mini780(r.curve)
+ message('bookRisk','平均用了 '+pc(r.used)+' 的資金。同樣比例買大盤約 '+bxFmt(r.mix)+'。期末持股按最新有效收盤價估算，已扣預估賣出費用。')
+ message('bookSkipped','每天依前 20 天平均成交金額優先，買一張。已有持股、持股滿額或預算不足，略過 '+r.denied+' 次。開盤無法成交或超過額度另有 '+r.skip+' 次。賣出資金隔天才可再用。最後一天的訊號等下一次開盤。')
+ $('bookOpen').innerHTML=r.open.map(x=>'<div class="bxLine"><b>'+x.id+'　'+signed(Math.round(x.net),' 元')+'</b><small>'+iso(x.buy)+' 買入 · '+(x.trigger?iso(x.trigger)+' 跌破，等待可成交開盤':'收盤防守價 '+num(x.line)+' 元')+'</small></div>').join('')||'<p>目前沒有持股。</p>'
+ $('bookYears').innerHTML=r.annual.map(x=>'<div class="liveTitle bxLine"><b>'+String(x.date).slice(0,4)+'</b><span>'+bxFmt(x.ret)+'</span><small>大盤 '+bxFmt(x.index)+'</small></div>').join('')||'<p>等待下一個交易日。</p>'
+ paintTrades780()
+ if(isDaily780){
+  limit780=10;within780=false;list780()
+
+ }
+}
+function paintTrades780(){
+ const rows=book780.trades.slice().reverse()
+ $('bookTrades').innerHTML=rows.slice(0,show780).map(x=>'<details class="bxLine"><summary>'+x.id+' · '+iso(x.end)+'　'+bxFmt(x.ret)+'</summary><p>'+iso(x.signal)+' 突破，'+iso(x.buy)+' 開盤 '+num(x.entry)+' 元買。'+(x.trigger?iso(x.trigger)+' 跌破。':'')+(x.exit?'開盤 '+num(x.exit)+' 元賣。':esc(x.why))+' 扣費後 '+signed(Math.round(x.net),' 元')+'。</p></details>').join('')||'<p>還沒有已結算的交易。</p>'
+ $('bookNext').hidden=rows.length<=show780;$('bookCSV').disabled=!rows.length&&!book780.open.length
+}
+$('bookNext').onclick=()=>{show780+=15;paintTrades780()}
+$('bookCSV').onclick=()=>{
+ const rows=[['代號','訊號日','買進日','買價','跌破日','賣出日','賣價','損益元','報酬%','狀態'],...[...book780.trades,...book780.open].map(x=>[x.id,x.signal,x.buy,x.entry,x.trigger,x.end,x.exit,x.net,x.ret,x.why||'持有中，損益為估計'])]
+ download('\ufeff'+rows.map(r=>r.join(',')).join('\r\n'),'箱型策略模擬-'+book780.to+'.csv','text/csv;charset=utf-8')
+}
+$('bookRun').onclick=run780
+for(const k of ['bookCapital','bookSlots'])$(k).oninput=()=>{$('bookResult').hidden=true;message('bookAlert','已修改本金或檔數，請重新試算。')}
+$('bookFollow').onclick=()=>followRule780(record780)
+$('bookBack').onclick=()=>{page(back780);window.scrollTo(0,backScroll)}
+$('bookList').onclick=e=>{
+ const {chart780,buy780}=e.target.dataset,x=book780.list[+(chart780??buy780)]
+ if(!x||busy)return
+ if(chart780!=null){jumpChart(x.id,book780.to);$('dailyReturn').hidden=false}
+ else ticket(x.id,1,1)
+}
+$('dailyReturn').onclick=()=>page('bxPortfolio')
+function dailyView780(){
+ if(busy||!follow780||!alerts780)return
+ if(current!=='bxPortfolio'){back780=current;backScroll=scrollY}
+ setBook780({...follow780.p,to:config.latest},true);showBook780(alerts780);page('bxPortfolio')
+}
+async function checkDaily780(){
+ follow780=storage(followKey780());alerts780=null
+ $('boxDailyCard').hidden=$('accountDaily').hidden=!follow780
+ if(!follow780)return
+ $('dailyOpen').disabled=$('accountDaily').disabled=true
+ try{
+  const p={...follow780.p,to:config.latest}
+  if(p.from<config.first||p.from>config.latest)throw Error('追蹤起日不在資料內，請切回原本資料範圍。')
+  alerts780=await api('boxPortfolio',{...follow780,p})
+  setDaily780()
+ }catch(e){message('dailyTip',e.message+' 請重新載入或取消舊設定。')}
+}
+function setDaily780(){
+ const r=alerts780
+ $('boxDailyCard').hidden=$('accountDaily').hidden=false;$('dailyOpen').disabled=$('accountDaily').disabled=false
+ message('dailyTip',iso(r.to)+' · '+(r.list.length?r.list.length+' 檔符合 · '+r.list.slice(0,3).map(x=>x.id).join('、'):'今天沒有股票入選')+'。追蹤損益 '+signed(Math.round(r.nav-r.capital),' 元。'))
+ message('dailyDesc',bxWhen(follow780.p)+' · '+(r.labels.join('、')||'只看箱型與熱度'))
+}
+async function followRule780(q){
+ if(busy||!ready)return
+ const label=labels780(q).join('、')||'只用箱型和熱度'
+ let opts
+ try{opts=bookOptions780()}catch(e){alert(e.message);return}
+ if(!confirm(bxWhen(q)+'\n'+label+'\n從 '+iso(config.latest)+' 收盤起，每天用 '+money(opts.capital)+' 元練習金、最多 '+opts.slots+' 檔，獨立模擬買賣。開啟或更新此瀏覽器時重算。'+(follow780?'\n會替換原本的箱型追蹤，舊追蹤結果請先匯出。':'')+'\n要啟用嗎？'))return
+ const next={p:{...structuredClone(q),from:config.latest,to:config.latest},...opts}
+ disable(true)
+ try{
+  const result=await api('boxPortfolio',next)
+  if(!storage(followKey780(),next))throw Error('儲存空間不足，沒有更改追蹤。')
+  follow780=next;alerts780=result;setDaily780()
+ }catch(e){alert(e.message);return}finally{disable(false)}
+ dailyView780()
+}
+$('bookRestore').onclick=()=>{
+ const q=follow780.p;fill780({...q,from:asNum(bx('from').value),to:config.latest});page('boxRoom')
+ message('bxMsg','已載入每日選股的條件。調整研究日期後再按分析。')
+}
+function stop780(){
+ if(!busy&&confirm('停止這一組每日選股和獨立模擬？需要留存的明細請先匯出。手動帳戶不會改動。')){
+  if(!storage(followKey780(),null))return alert('無法更新本機設定。')
+  $('accountDaily').hidden=$('boxDailyCard').hidden=true
+  follow780=alerts780=null;page('home')
+ }
+}
+$('bookStop').onclick=$('dailyStop').onclick=stop780
+$('dailyOpen').onclick=$('accountDaily').onclick=dailyView780
+
+
+let limit780=10,within780=false
+function list780(){
+ const r=book780,budget=Math.min(r.riskLimit,r.cash),items=r.list.map((x,i)=>({x,i})).filter(({x})=>!within780||(!x.held&&x.cost<=budget))
+ message('bookCount',iso(r.to)+' 收盤 · '+r.list.length+' 檔符合。估計單檔可用 '+money(budget)+' 元。策略等下次開盤，仍受空位和買價限制。填練習單會另開手動帳戶，送出前不記帳。')
+ message('bookAffordable',within780?'所有入選':'只看預算內');$('bookAffordable').hidden=!r.list.length
+ $('bookExpand').hidden=items.length<=limit780
+  $('bookList').innerHTML=items.slice(0,limit780).map(({x,i})=>'<div class="bxLine"><b>'+x.id+' '+esc(x.name)+'　'+num(x.close)+' 元</b><small>突破前高 '+num(x.top)+' 元 · 量為平常 '+num(x.ratio)+' 倍。'+(x.held?'策略已持有。':x.cost>budget?'一張超過策略預算。':'')+'</small><div class="nextBtns"><button data-chart780="'+i+'">看圖</button><button data-buy780="'+i+'">填練習單</button></div></div>').join('')||'<p>'+(r.list.length?'沒有符合預算的股票。':'今天沒有符合的股票，先保留現金。')+'</p>'
+}
+$('bookAffordable').onclick=()=>{within780=!within780;limit780=10;list780()}
+$('bookExpand').onclick=()=>{limit780+=10;list780()}
+$('bookJump').onclick=()=>$('bookResult').scrollIntoView()
+
 const bxKinds={win:'賺錢',loss:'虧錢',flat:'打平',open:'未結算',skip:'沒買到'}
 function bxFill(result){
  const {rows,n}=result
@@ -1438,7 +1680,7 @@ function bxFill(result){
  $('bxCases').innerHTML=rows.map((x,i)=>{
   const pair=(a,b)=>'<div class="liveTitle"><span>'+a+'</span><b>'+b+'</b></div>'
   return '<details class="bxFactor"><summary><b>'+x.id+' '+esc(x.name)+'　'+bxKinds[x.status]+' '+(x.ret!=null?bxFmt(x.ret):'')+'</b><small>'+iso(x.date)+' 突破 · '+(x.net!=null?signed(Math.round(x.net),' 元'):x.why)+'</small></summary><p>'+iso(x.highDay)+' 前高 '+num(x.top)+'，'+iso(x.lowDay)+' 前低 '+num(x.low)+'。突破日收 '+num(x.close)+' 元，超過前高 '+pc(x.breakout)+'。</p>'+(x.buy?'<p>'+iso(x.buy)+' 開盤買 '+num(x.entry)+' 元。最新防守依 '+iso(x.defend)+' 低點，門檻 '+num(x.line)+' 元。'+(x.trigger?iso(x.trigger)+' 收盤跌破。':'')+(x.end?iso(x.end)+(x.exit?' 開盤賣 '+num(x.exit)+' 元。':x.why):x.why+'，估計 '+bxFmt(x.floating))+'</p>':'')+
-  pair('平常成交',money(x.avg)+' 張')+pair('每天約',money(x.turn)+' 萬元')+pair('當天成交量',num(x.ratio)+' 倍')+pair('近 20 天領先大盤',signed(x.rs,' 點'))+pair('前高比前低高',pc(x.width))+pair('日均波動占股價',pc(x.av))+pair('離前高',x.age+' 天')+pair('離 20 天均價',bxFmt(x.dist))+pair('當日收盤位置',pc(x.location))+(x.buy?pair('持有時最高／最低漲跌',bxFmt(x.best)+' / '+bxFmt(x.adverse)):'')+'<small>符合的特徵　'+bxTags(x.bits)+'</small><button data-bchart="'+i+'">看突破日線圖</button>'+(x.buy&&x.exit?'<button data-bsale="'+i+'">看買賣位置</button>':'')+'</details>'
+  pair('平常成交',money(x.avg)+' 張')+pair('每天約',money(x.turn)+' 萬元')+pair('當天成交量',num(x.ratio)+' 倍')+pair('近 20 天領先大盤',signed(x.rs,' 點'))+pair('前高比前低高',pc(x.width))+pair('日均波動占股價',pc(x.av))+pair('離前高',x.age+' 天')+pair('離 20 天均價',bxFmt(x.dist))+pair('當日收盤位置',pc(x.location))+pair('RSI 分數',num(x.rsi))+pair('MACD 動能',num(x.mac,3))+pair('KD 快線／慢線',num(x.K)+' / '+num(x.L))+pair('布林上緣',num(x.upper))+pair('當天漲跌',bxFmt(x.change))+pair('開盤跳空',bxFmt(x.gap))+(x.missing?'<small>資料不足　'+esc(bxTags(x.missing))+'</small>':'')+(x.buy?pair('持有時最高／最低漲跌',bxFmt(x.best)+' / '+bxFmt(x.adverse)):'')+'<small>符合的特徵　'+bxTags(x.bits)+'</small><button data-bchart="'+i+'">看突破日線圖</button>'+(x.buy&&x.exit?'<button data-bsale="'+i+'">看買賣位置</button>':'')+'</details>'
  }).join('')
  $('bxCases').onclick=e=>{
   const {bchart,bsale}=e.target.dataset,x=rows[+(bchart??bsale)]

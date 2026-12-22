@@ -199,3 +199,30 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #bxGo{width:100%;margin:13px 0 7px}#bxResult,#bxTabs{scroll-margin-top:10px}.bxMetrics,.boxTabs,.bxTable{display:grid;gap:4px}.bxMetrics{grid-template-columns:1fr 1fr;margin:14px 0}.bxMetrics b{font-size:25px}#bxSummary h2{margin:8px 0}.bxBar,.bxRatio i{height:8px;display:block;border-radius:10px;background:#07826c;overflow:hidden;margin-bottom:6px}.bxBar i,.bxRatio u{background:#d94756;height:100%;display:block}.bxGreen{color:#00715d}.bxRed{color:#bb233b}.boxTabs{grid-auto-flow:column;grid-auto-columns:1fr;border-radius:15px;background:#dbe9fb;padding:4px}.boxTabs button,#boxRoom .boxTabs button{background:transparent;box-shadow:none;border:0;font-size:15px;color:#405675;min-height:42px;padding:4px 0}.boxTabs button[aria-pressed=true],#boxRoom .boxTabs button[aria-pressed=true]{color:#0855c6;background:white;font-weight:700;box-shadow:0 3px 8px #3b619032}#boxRoom .bxFactor,.bxRank{border-top:1px solid #d6e5f5;padding:14px 0;margin:0}.bxFactor summary{position:relative;padding-right:18px}.bxFactor summary:after{position:absolute;top:2px;right:0}.bxRatio{display:grid;grid-template-columns:18px 1fr 56px;gap:8px;align-items:center;font-size:14px;text-align:right;color:#b42e4a;margin-top:7px}.bxRatio i{margin:0;background:#e5eef8;height:9px}.bxRatio.green{color:#016957}.bxRatio.green u{background:#038674}.bxTable{grid-template-columns:auto 1fr 1fr 1.4fr;text-align:right;background:#edf5ff;border-radius:14px;padding:11px 9px;font-size:14px}#bxRows .liveTitle,#bxFactor{margin:8px 0}#bxCases .liveTitle{font-size:14px}.bxFactor button,.bxRank button{margin-top:10px}#bxRank p{margin-bottom:6px}#bxBest details{margin-bottom:14px}#bxBest small{margin-bottom:5px}#bxForm .liveFields label{font-size:14px}#bxMsg:empty{display:none}#boxRoom button:disabled{opacity:.5}.bxLaunch{margin-bottom:0}.bxLaunch svg{background:#e7f3ff;border-radius:12px}.bxLaunch span{font-size:17px}
 @media(max-width:355px){#bxForm .liveFields label{font-size:13px}#boxRoom input[type=date]{font-size:13px}#boxRoom .boxTabs button{font-size:14px}.bxTable{font-size:13px}}
 #boxRoom summary:after,#boxRoom details[open]>summary:after{content:"";right:3px;top:13px}#boxRoom details[open]>summary:after{top:17px}#boxRoom .bxRatio{font-weight:550}#boxRoom .bxFactor summary{padding-right:20px}
+
+#bxChoose,#bxDesign{border-top:1px solid var(--line);margin:8px 0 0;padding-top:6px}
+#boxRoom summary small{font-size:13px;font-weight:450;margin:4px 0 0}
+#boxRoom .choice780{padding:10px 0;border-bottom:1px solid var(--line)}
+#boxRoom .choice780 select{max-width:85px;flex:none;font-size:15px;margin:0}
+#boxRoom .choice780 details{margin:0}#boxRoom .choice780 summary{font-size:14px;font-weight:500;padding:4px 22px 4px 0}
+#boxRoom .choice780 b{line-height:1.5;font-size:15px}#boxRoom .choice780 select:has(option[value=must]:checked){background-color:#d9ecff;color:#0052bd;font-weight:700}
+#boxRoom .choice780 select:has(option[value=pool]:checked){background-color:#e1f6f4;color:#006d64}
+.nextBtns{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0}#boxRoom .nextBtns button,.nextBtns button{margin:0;min-height:44px;font-size:15px;padding:8px 10px;flex:auto}
+.goal780{border-radius:12px;background:#eaf3ff;color:#174488;padding:12px;font-size:14px}
+#bxBest details{margin:0 0 6px}#bxGridFile{width:100%;margin:0 0 14px}#bxBest .bxTable{grid-template-columns:auto 1fr 1.24fr 1.18fr;gap:6px 2px;padding:12px 7px;font-size:clamp(12px,3.6vw,15px)}
+#bxBest .bxRank{padding:16px 0 4px}#bxBest .bxRank>b{font-size:17px}#bxBest .bxRank p{margin:7px 0 10px}
+#boxDailyCard{border:1px solid #b3dfef;background:linear-gradient(112deg,#f9ffff,#e0f3ff);box-shadow:var(--shade)}
+#boxDailyCard .nextBtns{margin-bottom:0}
+#bxPortfolio input,#bxPortfolio select{width:100%;padding:8px;font-size:16px;min-height:44px}
+#bxPortfolio .liveFields{margin-top:15px}#bxPortfolio .bxMetrics{gap:9px}
+#bookNumbers .bxMetrics>div{padding:10px;background:#edf5ff;border-radius:14px;overflow-wrap:anywhere}
+#bookNumbers .bxMetrics b{font-size:clamp(15px,4.4vw,20px)}
+.bxLine{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:15px}
+#bookCurve svg{height:auto;display:block}#bookAlert:empty{display:none}
+#accountDaily{margin-top:8px}#bxPortfolio .liveTitle h1{font-size:23px}
+#boxRoom #factorNav{position:sticky;top:4px;z-index:2}#boxRoom .bxFactor .bxRatio{line-height:1.6}
+#bxPortfolio button,#boxDailyCard button{min-height:44px}
+@media(max-width:365px){#boxRoom .nextBtns button{font-size:14px;padding:6px 7px}#bxBest .bxRank>b{font-size:15px}#bxPortfolio .liveTitle h1{font-size:20px}}
+.phase780{margin:9px 0 14px;padding-left:4px}
+#boxRoom details[open] > summary:after{transform:rotate(225deg)}
+#boxRoom details:not([open]) > summary:after{transform:rotate(45deg)}

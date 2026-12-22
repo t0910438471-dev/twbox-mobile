@@ -1152,38 +1152,126 @@ function labRun(p,events=new Map()){
 
 
 // One trial per threshold crossing. No capital is pooled across trials.
-const features=['成交量至少是平常 1.5 倍','近 20 天贏大盤至少 5 個百分點','前高比前低高不超過 12%','近 14 天日均波動不超過股價 3%','近 5 天均價高於 20 天均價','大盤站上前三個完整月份高點','平常每天至少成交 2,000 張','收在當天最高與最低之間的上方 25%','離前高已有 10 個交易日','收盤比 20 天均價高不到 10% 且在均價上']
-const fm=features.map((_,i)=>1<<i),masks=[0,...fm,...fm.flatMap((a,i)=>fm.slice(i+1).map(b=>a|b))]
+// Stable indices map the same rule to research, the daily list and portfolio simulation.
+const factorDefs=[
+ ['量價','成交量至少是平常 # 倍','用今天的成交量除以前 20 天平均量。平常 1,000 張，1.5 倍就是 1,500 張。',1.5,0,30,.1],
+ ['強弱','近 20 天領先大盤至少 # 個百分點','股票漲 8%，指數漲 3%，就是領先 5 個百分點。',5,-50,100,1],
+ ['風險','前高比前低高不超過 #%','衡量箱子有多寬。低點 100、高點 112，寬度就是 12%。',12,0,150,1],
+ ['風險','近 14 天平均波動不超過股價 #%','每天用高低差和相對昨收的價差取最大值，算 14 天平均，再除以股價。也考慮跳空。',3,.1,30,.1],
+ ['趨勢','5 天均價高於 20 天均價','這一週的平均價格高過近一個月，短期走勢比較強。'],
+ ['強弱','大盤站上前三個完整月份高點','今天的加權指數收盤超過前三個月的最高點，不使用本月尚未發生的價格。'],
+ ['量價','平常每天至少成交 # 張','取今天之前 20 個交易日的平均量，排除平常成交太少的股票。',2000,0,1000000,100],
+ ['量價','收盤位於當天區間上方 #% 內','例如當天 90 到 100 元，上方 25% 表示收在 97.5 元以上。整天同價時略過。',25,1,100,1],
+ ['趨勢','距離前高至少 # 天','用突破日減前高出現日，只算交易日。數字大代表隔了比較久才突破。',10,1,500,1],
+ ['風險','收在 20 天均價以上，且高不到 #%','若 20 天均價是 100 元、上限 10%，收盤須在 100 元至未滿 110 元之間。',10,.1,100,.5],
+ ['強弱','RSI 至少 #','看近 14 天漲跌力量。上漲力道較大，分數就較高。50 大致平衡，分數不等於勝率。',55,0,100,1],
+ ['風險','RSI 不超過 #','限制漲勢過熱。例如 70 代表超過 70 分先跳過。和下限一起用可選一段範圍。',70,0,100,1],
+ ['強弱','MACD 動能在零線上','12 天與 26 天加權均價的差，減去這個差的 9 天加權均值。結果大於零，代表短期動能較強。'],
+ ['強弱','MACD 動能今天轉正','昨天動能小於或等於零，今天變成正數，只挑剛轉強的第一天。'],
+ ['趨勢','收盤突破前 20 天最高價','收盤高於前 20 天內最高的成交價，計算前高時排除今天。'],
+ ['趨勢','5、20、60 天均價依序由高到低','短期均價大於中期，中期又大於長期。至少需要 60 天。'],
+ ['趨勢','20 天均價往上走','今天的 20 天平均價高於 5 個交易日前的 20 天平均價。'],
+ ['強弱','收盤高過布林上緣','20 天均價再加兩倍標準差。價格走出近期常見範圍時會符合，也可能已經漲太急。'],
+ ['強弱','KD 快線高於慢線','先看收盤在最近 9 天高低區間的位置，再平滑兩次，反應較快的 K 在 D 之上表示近期偏強。'],
+ ['量價','近 5 天上漲日成交量較多','上漲日累加量、下跌日扣掉量，近 5 天合計要大於零。這是量價推估，並非實際資金流向。'],
+ ['量價','前 5 天平均量大於前 20 天','都不看今天，判斷突破前是否已開始熱絡。'],
+ ['風險','當天成交量不超過平常 # 倍','平常 1,000 張，設定 3 倍就會排除超過 3,000 張的爆量日。',3,.1,100,.1],
+ ['量價','收盤價不超過 # 元','例如 100 元買一張約需 10 萬元，還要另算買進費用。',200,1,100000,1],
+ ['強弱','當天漲幅至少 #%','以當天收盤和前一個收盤相比，使用已知價格調整。',2,-10,50,.5],
+ ['量價','收盤高於開盤','當天買盤把價格推到開盤價以上，仍有可能低於昨天收盤。'],
+ ['趨勢','收盤突破前 60 天最高價','只與不含今天的前 60 個交易日比較，比一個月的新高更嚴格。'],
+ ['風險','向上跳空不超過 #%','檢查突破當天開盤相對昨天收盤的漲幅。這個條件不會偷看隔天進場價。',3,0,30,.5],
+ ['強弱','KD 今天黃金交叉','昨天 K 不高於 D，今天 K 高於 D，只選快線剛超過慢線的第一天。']
+]
+const fm=factorDefs.map((_,i)=>1<<i),allBits=(1<<fm.length)-1
+const ruleOptions=p=>{
+ const req=p.req??0,pool=p.pool??1023,depth=p.depth??2
+ ok([req,pool].every(x=>Number.isInteger(x)&&x>=0&&x<=allBits)&&!(req&pool)&&[1,2,3].includes(depth),'請檢查必選及參與比較的條件。')
+ const v=factorDefs.map((d,i)=>{if(d.length<4)return null
+  const x=p.values?.[i]??d[3];ok(Number.isFinite(x)&&x>=d[4]&&x<=d[5],'請檢查「'+d[1].replace('#','設定值')+'」的範圍。');return x})
+ const labels=factorDefs.map((d,i)=>d[1].replace('#',String(v[i])))
+ const goal=p.goal||[60,1,5]
+ ok(Array.isArray(goal)&&goal.length===3&&goal.every((x,i)=>Number.isFinite(x)&&x>=[0,-100,0][i]&&x<=100),'目標數字不在允許範圍。')
+ return {req,pool,depth,v,labels,goal}
+}
+function snapshot(t,a,o,h,l,c,vol,run,ratio,rs,width,av,trend,age,dist,avg,location,ma,cfg){
+ const start=t-Math.min(run,120)+1
+ let gain=0,loss=0,m12=0,m26=0,signal=0,hist=NaN,prevHist=NaN,K=50,L=50,priorK,priorD,flow=0,high20=0,high60=0,vol5=0,sq=0,sum60=0,sumOld=0
+ for(let i=start;i<=t;i++){
+  const j=i-start,px=c[i],diff=px-c[i-1]
+  if(j){gain=j<=14?gain+Math.max(diff,0)/14:(13*gain+Math.max(diff,0))/14;loss=j<=14?loss+Math.max(-diff,0)/14:(13*loss+Math.max(-diff,0))/14}
+  m12=j<12?m12+px/12:m12+(px-m12)*2/13
+  m26=j<26?m26+px/26:m26+(px-m26)*2/27
+  if(j>=25){const gap=m12-m26;signal=j<34?signal+gap/9:signal+(gap-signal)*.2
+   if(j>=33){prevHist=hist;hist=gap-signal}}
+  if(j>=8){
+   let hi=0,lo=Infinity
+   for(let u=i-8;u<=i;u++){if(h[u]>hi)hi=h[u];if(l[u]<lo)lo=l[u]}
+   priorK=K;priorD=L;K=(2*K+(hi>lo?100*(px-lo)/(hi-lo):50))/3;L=(2*L+K)/3
+  }
+  if(i>t-5&&Math.abs(diff)>1e-7)flow+=Math.sign(diff)*vol[i]
+  if(i>=t-5&&i<t)vol5+=vol[i]
+  if(i>t-20)sq+=(px-ma)**2
+  if(i>=t-20&&i<t)high20=Math.max(high20,h[i])
+  if(i>=t-60&&i<t)high60=Math.max(high60,h[i])
+  if(i>t-60)sum60+=px
+  if(i>t-25&&i<=t-5)sumOld+=px
+ }
+ const rsi=gain+loss?100*gain/(gain+loss):50,upper=ma+2*Math.sqrt(sq/20),px=c[t]*a.f[t],change=pct(c[t],c[t-1]),gap=pct(o[t],c[t-1]),v=cfg.v
+ const eps=1e-7
+ const raw=[ratio>=v[0]-eps,rs>=v[1]-eps,width<=v[2]+eps,av<=v[3]+eps,trend,regime[t]===1,avg>=v[6],location==null?null:location>=100-v[7]-eps,age>=v[8],dist>=-eps&&dist<v[9]-eps,rsi>=v[10]-eps,rsi<=v[11]+eps,run>=34?hist>0:null,run>=35?hist>0&&prevHist<=0:null,c[t]>high20+1e-7,run>=60?trend&&ma>sum60/60+eps:null,run>=25?ma>sumOld/20+eps:null,c[t]>upper+1e-7,K>L,flow>0,vol5/5000>avg,ratio<=v[21]+eps,px<=v[22]+1e-7,change>=v[23]-1e-7,c[t]>o[t]+1e-7,run>=61?c[t]>high60+1e-7:null,gap<=v[26]+1e-7,K>L&&priorK<=priorD]
+ let bits=0,missing=0
+ for(let i=0;i<raw.length;i++){if(raw[i]===null)missing|=fm[i];else if(raw[i])bits|=fm[i]}
+ return {bits,missing,rsi,mac:run>=34?hist*a.f[t]:null,K,L,change,gap,upper:upper*a.f[t],flow:flow/1000}
+}
+function subsets(pool,depth){
+ const v=[0],b=fm.filter(i=>pool&i)
+ for(let i=0;i<b.length;i++){
+  v.push(b[i])
+  if(depth>1)for(let j=0;j<i;j++){v.push(b[i]|b[j]);if(depth>2)for(let k=0;k<j;k++)v.push(b[i]|b[j]|b[k])}
+ }
+ return v
+}
+
 let previousBox=null
-function group(){return {n:0,w:0,sum:0,market:0,loss:0,gain:0,top:-Infinity,open:0,skip:0,flat:0,distinct:0,last:''}}
+function group(){return {n:0,w:0,fall:0,worst:0,big:0,sum:0,market:0,loss:0,gain:0,top:-Infinity,open:0,skip:0,flat:0,distinct:0,last:''}}
 function count(g,x){
  if(x.status==='open')return g.open++
  if(x.status==='skip')return g.skip++
+ const heat=x.exit==null?100:-x.adverse;g.fall+=heat;g.worst=Math.max(g.worst,heat);if(x.ret<=-10)g.big++
  g.n++;g.sum+=x.ret;g.market+=x.index
  if(x.id!==g.last){g.distinct++;g.last=x.id}
  if(x.status==='win'){g.w++;g.gain+=x.ret}else if(x.status==='flat')g.flat++;else g.loss-=x.ret
  g.top=Math.max(g.top,x.ret)
 }
-function stat(g){const n=g.n;return {n,w:g.w,flat:g.flat,loss:n-g.w-g.flat,win:n?100*g.w/n:null,avg:n?g.sum/n:null,index:n?g.market/n:null,without:n>1?(g.sum-g.top)/(n-1):null,pf:g.loss?g.gain/g.loss:null,stocks:g.distinct,open:g.open,skip:g.skip}}
+function stat(g){const n=g.n;return {n,risk:n?g.fall/n:null,worst:n?g.worst:null,big:n?g.big*100/n:null,balance:n>1?(g.sum-g.top)/(n-1)+(g.w/n*100-50)/10-g.fall/n*.5:null,w:g.w,flat:g.flat,loss:n-g.w-g.flat,win:n?100*g.w/n:null,avg:n?g.sum/n:null,index:n?g.market/n:null,without:n>1?(g.sum-g.top)/(n-1):null,pf:g.loss?g.gain/g.loss:null,stocks:g.distinct,open:g.open,skip:g.skip}}
 function above(x,hi,v){return v===0?x>hi+1e-7:x>=hi*(1+v/100)-1e-7}
 function below(x,lo,v){return v===0?x<lo-1e-7:x<=lo*(1-v/100)+1e-7}
-function boxStudy(p){
+function boxStudy(p,only=false){
+ const cfg=ruleOptions(p),{req,pool,depth,labels:features,goal}=cfg,masks=only?[0]:subsets(pool,depth)
  const {from,to,up,down,k,lots,vr,amount,min,code=''}=p
  const A=D.findIndex(d=>d>=from),Z=D.findLastIndex(d=>d<=to)
  ok(A>=0&&Z>=A&&from>=D[0]&&to<=D.at(-1),'日期超出資料範圍，請重新選擇。')
  ok(Number.isInteger(k)&&k>=1&&k<=5&&[up,down,lots,vr,amount].every(v=>Number.isFinite(v)&&v>=0)&&up<=30&&down<=30&&[30,60,100,200].includes(min),'請檢查百分比、熱度與樣本門檻。')
  ok(!code||db.has(code),'查無該股票。可留空研究全部股票。')
  const cut=A+Math.floor((Z-A+1)*.7)-1
- const ups=[...new Set([up,0,1,2])],downs=[...new Set([down,0,1,2])]
- const sets=ups.map(u=>downs.map(d=>masks.map(mask=>({up:u,down:d,mask,train:group(),test:group()}))))
- const cases=[],mCache=new Map()
- const match=bits=>{if(!mCache.has(bits))mCache.set(bits,masks.map((m,i)=>(bits&m)===m?i:-1).filter(i=>i>=0));return mCache.get(bits)}
+ const ups=only||p.fixed?[up]:[...new Set([up,0,1,2])],downs=only||p.fixed?[down]:[...new Set([down,0,1,2])]
+ const sets=ups.map(u=>downs.map(d=>masks.map(mask=>({up:u,down:d,mask:mask|req,train:group(),test:group()}))))
+ const cases=[],map=new Map(masks.map((m,i)=>[m,i])),mCache=new Map()
+ function match(bits){
+  const key=bits&pool
+  if(!mCache.has(key)){
+   if(mCache.size>=512)mCache.clear()
+   mCache.set(key,subsets(key,depth).map(m=>map.get(m)))
+  }
+  return mCache.get(key)
+ }
  const bound=t=>D[t]<20150601?.065:.095
  let iter=0
- previousBox=null
+ if(!only)previousBox=null
  for(const [id,a] of db){
   if(code&&id!==code)continue
-  if(++iter%250===0)notify('正在逐檔核對箱型　'+iter+' / '+db.size)
+  if(++iter%250===0&&!only)notify('正在逐檔核對箱型　'+iter+' / '+db.size)
   const {f,volume:v,atr}=a
   const [o,h,l,c]=['o','h','l','c'].map(key=>{
    const raw=a[key].rawCents
@@ -1239,13 +1327,19 @@ function boxStudy(p){
    if(t>=A&&run>=21&&hi>=0&&low>0&&top>low&&c[t-1]>=low&&avg>=lots&&ratio>=vr&&turn+1e-7>=amount&&c[t]>top+1e-7){
     const indexes=ups.map((u,i)=>above(c[t],top,u)&&!above(c[t-1],top,u)?i:-1).filter(i=>i>=0)
     if(indexes.length){
-     const rs=pct(c[t],c[t-20])-pct(I[t],I[t-20]),width=pct(top,low),av=atr[t]*100/c[t],age=t-hi,location=h[t]>l[t]?pct(c[t]-l[t],h[t]-l[t])+100:null,trend=ma5/5>ma20/20,dist=pct(c[t],ma20/20)
-     const bits=[ratio>=1.5,rs>=5,width<=12,av<=3,trend,regime[t]===1,avg>=2000,location>=75,age>=10,dist>=0&&dist<10].reduce((m,b,i)=>b?m|fm[i]:m,0)
+     const rs=pct(c[t],c[t-20])-pct(I[t],I[t-20]),width=pct(top,low),av=atr[t]*100/c[t],age=t-hi,location=h[t]>l[t]?pct(c[t]-l[t],h[t]-l[t])+100:null,trend=ma5/5>ma20/20+1e-7,dist=pct(c[t],ma20/20)
+     const extra=snapshot(t,a,o,h,l,c,v,run,ratio,rs,width,av,trend,age,dist,avg,location,ma20/20,cfg),bits=extra.bits
+     if((bits&req)!==req){
+      vol+=v[t]-(run>20?v[t-20]:0)
+      amt+=v[t]*c[t]*f[t]-(run>20?v[t-20]*c[t-20]*f[t-20]:0)
+      continue
+     }
+     const matchIds=only?[]:match(bits)
      const rows=downs.map(d=>resolve(t,d))
      for(const i of indexes)for(const [j,z] of rows.entries()){
       const phase=t>cut?'test':z.end&&z.end<=D[cut]?'train':z.status==='skip'&&t<cut?'train':'cross'
-      if(phase!=='cross')for(const m of match(bits))count(sets[i][j][m][phase],z)
-      if(i===0&&j===0)cases.push({...z,phase,bits,date:D[t],avg,turn,ratio,rs,width,av,age,location,trend,dist,env:regime[t],breakout:pct(c[t],top),highDay:D[hi],lowDay:D[origin[t]],top:top*f[t],low:low*f[t],close:c[t]*f[t]})
+      if(!only&&phase!=='cross')for(const m of matchIds)count(sets[i][j][m][phase],z)
+      if(i===0&&j===0)cases.push({...z,...extra,phase,date:D[t],avg,turn,ratio,rs,width,av,age,location,trend,dist,env:regime[t],breakout:pct(c[t],top),highDay:D[hi],lowDay:D[origin[t]],top:top*f[t],low:low*f[t],close:c[t]*f[t]})
      }
     }
    }
@@ -1253,41 +1347,127 @@ function boxStudy(p){
    amt+=v[t]*c[t]*f[t]-(run>20?v[t-20]*c[t-20]*f[t-20]:0)
   }
  }
+ if(only)return cases
  const grid=sets.flat(2).map(g=>({...g,train:stat(g.train),test:stat(g.test)}))
  const qualified=grid.filter(x=>x.train.n>=min&&x.train.stocks>=(code?1:10))
- function rank(key){return qualified.slice().sort((x,y)=>y.train[key]-x.train[key]||y.train.n-x.train.n||x.mask-y.mask).slice(0,5)}
- previousBox={cases,p,grid}
- return {first:D[A],end:D[Z],cut:cut>=A?D[cut]:null,after:D[cut+1],features,total:grid.length,eligible:qualified.length,win:rank('win'),avg:rank('avg'),baseline:grid[0],...boxCases({})}
+ const passes=v=>v.win>=goal[0]&&v.avg>=goal[1]&&v.risk<=goal[2]
+ const good=qualified.filter(x=>passes(x.train))
+ function rank(key){
+  const source=key==='goal'?good:key==='risk'?qualified.filter(x=>x.train.avg>0):qualified
+  const score=g=>key==='goal'?g.balance:key==='risk'?-g.risk:g[key]
+  return source.slice().sort((x,y)=>score(y.train)-score(x.train)||y.train.n-x.train.n||x.mask-y.mask).slice(0,5)
+ }
+ previousBox={cases,p,grid,features}
+ return {first:D[A],end:D[Z],cut:cut>=A?D[cut]:null,after:D[cut+1],features,total:grid.length,eligible:qualified.length,achieved:good.length,goal:rank('goal'),risk:rank('risk'),balance:rank('balance'),win:rank('win'),avg:rank('avg'),baseline:grid[0],...boxCases({})}
+
 }
 const boxNames={win:'賺錢',loss:'虧錢',flat:'打平',open:'未結算',skip:'沒買到',train:'前段',test:'後段',cross:'跨期或未完'}
 function boxCases({phase='',status='',mask=0,page=0,word='',order='date',csv=false}){
  ok(previousBox,'請重新開始分析。')
- const {cases,grid,p}=previousBox
+ const {cases,grid,p,features}=previousBox
  const selected=cases.filter(x=>(x.bits&mask)===mask&&(!phase||x.phase===phase)&&(!word||(x.id+labelAt(x.id,ix.get(x.date))).includes(word)))
- const g=group(),fg=features.map(group)
+ const g=group(),fg=features.map(group),absent=features.map(()=>({win:0,loss:0,total:0}))
  let cross=0
  for(const x of selected){
   count(g,x);if(x.phase==='cross')cross++
-  for(const [i,v] of fg.entries())if(x.bits&fm[i])count(v,x)
+  for(const [i,v] of fg.entries())if(x.bits&fm[i])count(v,x);else if(x.missing&fm[i]){absent[i].total++;if(['win','loss'].includes(x.status))absent[i][x.status]++}
  }
  const rows=selected.filter(x=>!status||x.status===status)
  rows.sort((a,b)=>(order==='max'?(b.ret??-Infinity)-(a.ret??-Infinity):order==='min'?(a.ret??Infinity)-(b.ret??Infinity):0)||b.date-a.date||a.id.localeCompare(b.id))
  const out=stat(g),n=rows.length,append=x=>({...x,name:labelAt(x.id,ix.get(x.date))})
  if(csv){
-  const title=['代號','名稱','狀態','期間','突破日','收盤','前高日','前高','前低日','前低','突破%','平常張數','平常成交萬元','量倍數','領先大盤百分點','箱寬%','波動%','前高天數','收盤位置%','近5天均價高於20天','離20天均價%','大盤狀態','買進日','買價','含費成本','防守低點日','防守價','跌破日','結算日','賣價','淨損益','淨報酬%','同期指數%','持有最大漲幅%','持有最大跌幅%','缺價天數','賣出延遲天數','最後估值日','未實現%','說明','設定突破%','設定跌破%','左右天數','最低日均張','最低量倍數','最低成交萬元',...features]
+  const title=['代號','名稱','狀態','期間','突破日','收盤','前高日','前高','前低日','前低','突破%','平常張數','平常成交萬元','量倍數','領先大盤百分點','箱寬%','波動%','前高天數','收盤位置%','近5天均價高於20天','離20天均價%','大盤狀態','買進日','買價','含費成本','防守低點日','防守價','跌破日','結算日','賣價','淨損益','淨報酬%','同期指數%','持有最大漲幅%','持有最大跌幅%','缺價天數','賣出延遲天數','最後估值日','未實現%','說明','設定突破%','設定跌破%','左右天數','最低日均張','最低量倍數','最低成交萬元','RSI14','MACD柱','K9','D9','日漲跌%','跳空%','布林上緣','五日漲跌量差張','必須符合',...features]
   const fmt=v=>typeof v==='number'?String(+v.toFixed(6)):v==null?'':'"'+String(v).replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"'
   const parts=['\ufeff'+title.map(fmt).join(',')+'\r\n']
   let buf=''
   for(const x of rows){
-   buf+=[x.id,append(x).name,boxNames[x.status],boxNames[x.phase],x.date,x.close,x.highDay,x.top,x.lowDay,x.low,x.breakout,x.avg,x.turn,x.ratio,x.rs,x.width,x.av,x.age,x.location,+x.trend,x.dist,({1:'多頭',0:'一般',2:'盤整','-1':'空頭'})[x.env],x.buy,x.entry,x.cost,x.defend,x.line,x.trigger,x.end,x.exit,x.net,x.ret,x.index,x.best,x.adverse,x.gaps,x.delay,x.mark,x.floating,x.why,p.up,p.down,p.k,p.lots,p.vr,p.amount,...fm.map(m=>+(!!(x.bits&m)))].map(fmt).join(',')+'\r\n'
+   buf+=[x.id,append(x).name,boxNames[x.status],boxNames[x.phase],x.date,x.close,x.highDay,x.top,x.lowDay,x.low,x.breakout,x.avg,x.turn,x.ratio,x.rs,x.width,x.av,x.age,x.location,+x.trend,x.dist,({1:'多頭',0:'一般',2:'盤整','-1':'空頭'})[x.env],x.buy,x.entry,x.cost,x.defend,x.line,x.trigger,x.end,x.exit,x.net,x.ret,x.index,x.best,x.adverse,x.gaps,x.delay,x.mark,x.floating,x.why,p.up,p.down,p.k,p.lots,p.vr,p.amount,x.rsi,x.mac,x.K,x.L,x.change,x.gap,x.upper,x.flow,features.filter((_,i)=>p.req&fm[i]).join('、'),...fm.map(m=>x.missing&m?'資料不足':+(!!(x.bits&m)))].map(fmt).join(',')+'\r\n'
    if(buf.length>250000){parts.push(new TextEncoder().encode(buf));buf=''}
   }
   parts.push(buf);return new Blob(parts,{type:'text/csv;charset=utf-8'})
  }
- return {stats:out,cross,signals:selected.length,factors:fg.map(stat),n,rows:rows.slice(page*15,page*15+15).map(append)}
+ return {stats:out,cross,signals:selected.length,factors:fg.map(stat),absent,n,rows:rows.slice(page*15,page*15+15).map(append)}
 }
 
-return {boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+function bxExport(){
+ ok(previousBox,'請先研究。')
+ const {grid,features,p}=previousBox
+ const csv=r=>r.map(x=>x==null?'':typeof x==='number'?+x.toFixed(6):'"'+String(x).replaceAll('"','""')+'"').join(',')
+ const fields=['n','stocks','win','avg','index','without','risk','worst','big','balance','open','skip']
+ const cols=['結算數','股票數','勝率%','平均報酬%','同期指數%','扣掉最佳後%','平均曾跌%','最深曾跌%','虧一成比例%','平衡分數','未結算','未買到']
+ const lines=[csv(['突破%','跌破%','條件','代碼','可排名','前段達標',...['前','後'].flatMap(k=>cols.map(c=>k+c))])]
+ const goal=ruleOptions(p).goal
+ for(const x of grid){
+  const g=x.train,can=g.n>=p.min&&g.stocks>=(p.code?1:10)
+  lines.push(csv([x.up,x.down,features.filter((_,i)=>x.mask&fm[i]).join('、'),x.mask,+can,+(can&&g.win>=goal[0]&&g.avg>=goal[1]&&g.risk<=goal[2]),...['train','test'].flatMap(k=>fields.map(f=>x[k][f]))]))
+ }
+ return new Blob(['\ufeff',lines.join('\r\n')],{type:'text/csv;charset=utf-8'})
+}
+function boxPortfolio(request){
+ const {p,capital,slots}=request
+ ok(Number.isSafeInteger(capital)&&capital>=1000&&capital<=1e10&&[1,3,5,10,15,20].includes(slots),'練習金或持股上限不正確。')
+ const cfg=ruleOptions(p),A=D.findIndex(d=>d>=p.from),Z=D.findLastIndex(d=>d<=p.to),byDate=new Map()
+ const reuse=previousBox&&JSON.stringify(previousBox.p)===JSON.stringify(p)
+ const events=reuse?previousBox.cases:boxStudy(p,true)
+ for(const x of events){
+  if(!byDate.has(x.date))byDate.set(x.date,[])
+  byDate.get(x.date).push(x)
+ }
+ // Make selections using only information available at the close of the signal day.
+ const order=(a,b)=>b.turn-a.turn||a.id.localeCompare(b.id)
+ for(const a of byDate.values())a.sort(order)
+ let cash=capital,nav=capital,peak=capital,dd=0,minCash=cash,exposure=0,denied=0,skip=0,trades=[],positions=[],curve=[],used=0,matched=capital
+ const mark=(pos,t)=>{
+  const a=db.get(pos.x.id)
+  if(a.c[t]&&a.volume[t])pos.last=a.c[t]*pos.units
+  return pos.last-charge(pos.last,-1,defaults)
+ }
+ for(let t=A;t<=Z;t++){
+  if(t>A){
+   const held=new Set(positions.map(z=>z.x.id)),orders=[]
+   let left=cash
+   for(const x of byDate.get(D[t-1])||[]){
+    if(held.has(x.id)||positions.length+orders.length>=slots){denied++;continue}
+    const value=x.close*1000,need=value+charge(value,1,defaults)
+    if(need>Math.min(left,nav/slots)){denied++;continue}
+    orders.push(x);left-=need
+   }
+   matched*=1+exposure*(I[t]/I[t-1]-1)
+   for(const x of orders){
+    if(!x.buy||x.buy!==D[t]||x.cost>Math.min(cash,nav/slots)){skip++;continue}
+    cash-=x.cost;positions.push({x,last:x.entry*1000,units:1000*db.get(x.id).f[t]})
+   }
+   minCash=Math.min(minCash,cash)
+   ok(cash>=-1e-6&&positions.length<=slots,'資金或持股數異常')
+   positions=positions.filter(({x})=>{
+    if(x.end!==D[t])return true
+    cash+=x.cost+x.net
+    trades.push({id:x.id,signal:x.date,buy:x.buy,end:x.end,entry:x.entry,exit:x.exit,ret:x.ret,net:x.net,why:x.why,trigger:x.trigger})
+    return false
+   })
+  }
+  let invested=0
+  for(const z of positions)invested+=mark(z,t)
+  nav=cash+invested;peak=Math.max(peak,nav);dd=Math.max(dd,(1-nav/peak)*100)
+  exposure=nav?invested/nav:0;used+=exposure
+  curve.push({date:D[t],nav,index:capital*I[t]/I[A],cash,held:positions.length,matched})
+ }
+ const open=positions.map(z=>({id:z.x.id,buy:z.x.buy,trigger:z.x.trigger,entry:z.x.entry,net:mark(z,Z)-z.x.cost,line:z.x.line}))
+ ok(Math.abs(nav-capital-[...open,...trades].reduce((s,z)=>s+z.net,0))<.01,'損益未對平')
+ const list=(byDate.get(D[Z])||[]).map(x=>({id:x.id,name:labelAt(x.id,Z),close:x.close,ratio:x.ratio,turn:x.turn,rs:x.rs,top:x.top,low:x.low,held:open.some(y=>y.id===x.id),cost:x.close*1000+charge(x.close*1000,1,defaults)}))
+ const win=trades.filter(x=>x.net>0),lost=trades.filter(x=>x.net<0),n=trades.length
+ const sum=l=>l.reduce((v,x)=>v+x.net,0)
+ const annual=[]
+ let prev=curve[0]
+ curve.forEach((r,i)=>{if(i===curve.length-1||Math.floor(r.date/10000)!==Math.floor(curve[i+1].date/10000)){
+  if(r.date!==prev.date)annual.push({date:r.date,ret:pct(r.nav,prev.nav),index:pct(r.index,prev.index)})
+  prev=r
+ }})
+ return {signals:events.length,from:D[A],to:D[Z],capital,slots,nav,cash,minCash,open,trades,curve,annual,denied,skip,ret:pct(nav,capital),index:pct(I[Z],I[A]),mix:pct(matched,capital),used:used/Math.max(Z-A,1)*100,dd,win:n?100*win.length/n:null,pf:lost.length?sum(win)/-sum(lost):null,list,labels:cfg.labels.filter((_,i)=>p.req&fm[i]),riskLimit:nav/slots}
+}
+
+info.factorDefs=factorDefs
+return {boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
 }
 const liveHost='https://twbox-monitor.twlab-5d564d661ba2.workers.dev',ownerBox='n6a0Ysr5fO7qSBoLoOJJbWnn0i1IKHyHJEbRfqoGF-0Cc8uo0xepwYJcMngl4AVpSu8w93rTONXiYmTE99NwdfbITWy5dCU'
 const lockKey='watch779:pack'
@@ -1395,7 +1575,7 @@ async function api(route,p){
   return model.labRun(p,v)
  }
  if(route==='measure')return model.run(p).summary
- if(['boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
+ if(['boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)

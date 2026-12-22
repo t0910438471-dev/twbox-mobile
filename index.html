@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=788"><script defer src="./practice.js?v=788"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=789"><script defer src="./practice.js?v=789"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -18,7 +18,7 @@
 <div class="idx784"><span>加權指數</span><b id="bench784"></b><span>最大回落</span><b id="indexDD784"></b></div>
 <p id="stable784" role="status"></p>
 <details id="graph784"><summary>看走勢和判斷方法</summary>
-<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button></div><div id="line784"></div><p id="blocks784"></p>
+<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button><button data-set787="HI" aria-pressed="false">H 和 I</button><button data-set787="FGHI" aria-pressed="false">F 到 I</button></div><div id="line784"></div><p id="blocks784"></p>
 <p>用相同收盤日期比。報酬含持股估值與費用。勝率只看已賣出或認列全損的交易。最大回落是從先前最高的收盤資產跌下來最深的一次。</p>
 <p>至少兩組啟用、同時追蹤 60 個交易日，每組至少結算 20 筆才評比。先找報酬為正又贏大盤、勝率達 60%、最大回落不超過 15% 的策略。每 20 天比一次，至少三分之二的完整區段要領先大盤。先比領先次數，再比回落較小、超越大盤較多。未達標就不選。</p>
 <p>換條件或加入新組會縮短共同期間。舊持股沿用原規則，等它們結清再比較。暫停新買進的組別不列入比較。歷史帳戶保留。</p>
@@ -37,10 +37,10 @@
 <div id="totals781"></div></article>
 <article class="card watchCard" id="hybrid788" hidden>
 <div class="liveTitle"><h2>盤中防跌，收盤保住獲利</h2><strong id="check788"></strong></div>
-<p id="allocation788"></p>
-<div class="steps786"><div>盤中跌到<b>−8% 停損</b></div><div>收盤漲到<b>+20% 啟動</b></div><div>收盤回跌<b>10% 賣出</b></div></div>
-<p>假設買在 100 元，盤中跌到 92 元就觸發停損。盤中一度漲到 120 元，收盤只有 118 元，還不啟動停利。</p>
-<details><summary>什麼時候才會賣？</summary><p>收盤達 120 元才啟動。假如最高收盤來到 130 元，之後收盤跌到 117 元或更低，等下一個可成交開盤賣出。收盤跌破箱底 2% 也會安排賣出。</p><p>盤中停損看已結束的一分鐘線。觸發後用下一根有成交的開盤價，等該分鐘結束才記帳。缺報價或接近跌停時，成交可能延到隔天。</p><p>與 F、G 採用相同選股條件。按預算買整張，隔天開盤接近漲停、超出預算或沒及時取得開盤價就不買。可暫停或恢復新買進。</p></details>
+<p id="allocation788"></p><div id="edge789" hidden>多一道選股條件　<b>近 20 天領先大盤至少 5 個百分點</b>例如大盤漲 3%，股票至少要漲 8%。</div>
+<div class="steps786"><div>盤中跌到<b id="stop789">−8% 停損</b></div><div>收盤漲到<b>+20% 啟動</b></div><div>收盤回跌<b>10% 賣出</b></div></div>
+<p>假設買在 100 元，盤中跌到 <span id="example789">92</span> 元就觸發停損。盤中一度漲到 120 元，收盤只有 118 元，還不啟動停利。</p>
+<details><summary>什麼時候才會賣？</summary><p>收盤達 120 元才啟動。假如最高收盤來到 130 元，之後收盤跌到 117 元或更低，等下一個可成交開盤賣出。收盤跌破箱底 2% 也會安排賣出。</p><p>盤中停損看已結束的一分鐘線。觸發後用下一根有成交的開盤價，等該分鐘結束才記帳。缺報價或接近跌停時，成交可能延到隔天。</p><p><span id="screen789">與 F、G 採用相同選股條件。</span>按預算買整張，隔天開盤接近漲停、超出預算或沒及時取得開盤價就不買。可暫停或恢復新買進。</p></details>
 </article>
 <article class="card watchCard" id="bars787" hidden>
 <div class="liveTitle"><h2>一分鐘買賣規則</h2><strong id="check787"></strong></div>
@@ -49,7 +49,7 @@
 <p>買在 100 元，跌到 92 元觸發停損。漲到 115 元啟動移動停利，最高來到 120 元後跌到 110.40 元就觸發。</p>
 <details><summary>何時才會看到成交？</summary><p>下一個交易日看開盤能否買進。持股用已結束的一分鐘行情判斷，觸發後按下一根有成交的分鐘開盤價模擬賣出，等這根結束才記帳。行情延遲時會稍晚顯示。若接近跌停或收盤後才確認跌破箱底，等下一個可成交開盤。</p><p>股票與張數在盤後先決定，開盤超出預算、漲停附近或沒及時取得開盤價就不買。F、G 的條件固定，可各自暫停或恢復。</p></details>
 </article>
-<article class="card watchCard" id="impact788" hidden><h2>少了最大幾筆，還有賺嗎？</h2><p id="profit788"></p><div class="steps786" id="minus788"></div><small>只看最近最多 90 個交易日已結算的模擬交易。直接扣除贏最多的幾筆，不重新選股或計算未賣的持股。</small></article>
+<article class="card watchCard" id="impact788" hidden><h2>少了最大幾筆，還有賺嗎？</h2><p id="profit788"></p><div class="steps786" id="minus788"></div><p id="loss789"></p><small>只看最近最多 90 個交易日已結算的模擬交易。直接扣除贏最多的幾筆，不重新選股或計算未賣的持股。</small></article>
 <article id="daily786" class="card watchCard" hidden>
 <div class="liveTitle"><h2>日 K 買賣規則</h2><strong>只看收盤</strong></div>
 <p>盤中短暫跌破不會賣。收盤達到任一條件，就等下一次可成交的開盤。</p>

@@ -260,3 +260,10 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #minus788 b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:14px}
 .graphs787{grid-template-columns:repeat(2,1fr)}
 @media(min-width:600px){#switch787{grid-template-columns:repeat(8,minmax(0,1fr))}.graphs787{grid-template-columns:repeat(4,1fr)}}
+
+#edge789:not([hidden]){margin:10px 0 14px;border-radius:12px;border-left:3px solid #08736b;background:linear-gradient(105deg,#e3f6f1,#f1f9fd);padding:12px 14px;color:#174955;line-height:1.65;font-size:14px}
+#edge789 b{display:block;color:#075948;margin-bottom:2px}
+#loss789{font-weight:600;color:#244970}
+#switch787{grid-template-columns:repeat(3,minmax(0,1fr))}
+#switch787 button{min-height:44px}
+@media(min-width:600px){#switch787{grid-template-columns:repeat(9,minmax(0,1fr))}.graphs787{grid-template-columns:repeat(3,1fr)}}

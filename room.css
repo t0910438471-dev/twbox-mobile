@@ -373,3 +373,10 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 .budget7100{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:13px;margin-top:9px;padding-bottom:6px;border-bottom:6px solid #256292}
 .half7100{border-image:linear-gradient(to right,#128471 50%,#ecf4f6 50%) 1}
 #demo7100 p{font-size:13px;line-height:1.6;margin:8px 0 0}
+
+#switch787 [data-turn7101],button[data-set787="turn7101"]{grid-column:1/-1;min-height:44px}
+#switch787 [data-turn7101]{border:0;color:white;background:linear-gradient(115deg,#19375d,#5f418e);box-shadow:0 4px 10px #13557520}
+#demo7101{padding:11px;border-radius:14px;background:white;box-shadow:0 4px 15px #19375018;margin:12px 0}
+#rank7101 p{font-size:13px;line-height:1.6}
+#rank7101 span{display:flex;justify-content:space-between;gap:3px;border-radius:8px;background:#edf3f9;margin:6px 0;padding:9px 6px;font-size:13px}
+#rank7101 span:first-child{color:#462878;background:#eee7fb;font-weight:700}

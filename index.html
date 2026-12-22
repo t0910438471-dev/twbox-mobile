@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=784"><script defer src="./practice.js?v=784"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=786"><script defer src="./practice.js?v=786"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -35,6 +35,13 @@
 <div class="liveTitle"><span id="vaultLabel784">獨立模擬資產 · 元</span><strong id="state781"></strong></div>
 <b id="value781"></b><span id="pnl781"></span>
 <div id="totals781"></div></article>
+<article id="daily786" class="card watchCard" hidden>
+<div class="liveTitle"><h2>日 K 買賣規則</h2><strong>只看收盤</strong></div>
+<p>盤中短暫跌破不會賣。收盤達到任一條件，就等下一次可成交的開盤。</p>
+<div class="steps786"><div>跌到買價以下<b>5% 停損</b></div><div>收盤先漲<b>15% 啟動</b></div><div>最高收盤回跌<b>8% 賣出</b></div></div>
+<p>例如買在 100 元，收盤到 115 元才開始追蹤。最高收盤到 120 元後，收在 110.40 元或更低才觸發。收盤跌破箱底 2% 也會準備賣出。</p>
+<details><summary>為什麼開盤後還沒看到成交？</summary><p>盤後日 K 到齊後，才用當天正式開盤價結算前一天的預約。這組不使用分 K，盤中資產也不會跳動。</p></details>
+</article>
 <article class="card watchCard" id="day782">
 <div class="liveTitle"><h2>盤中自動買賣</h2><strong id="wire782"></strong></div>
 <p id="feed782"></p>
@@ -61,13 +68,13 @@
 </article>
 <article class="card watchCard">
 <h2>目前怎麼買賣？</h2><p id="rule781"></p><ul id="terms781"></ul>
-<p>每組獨立計算本金，一檔一張、上限 5 檔。每檔最多用該組資產的五分之一。</p>
+<div id="intraday786"><p>每組獨立計算本金，一檔一張、上限 5 檔。每檔最多用該組資產的五分之一。</p>
 <details><summary>什麼時候才算買到？</summary>
 <p>週一盤後選出股票，週二開盤取得正式成交就模擬買進。若開盤超過 5 分鐘，或開盤成交資料晚到超過 2 分鐘，就略過。沒有補買過去的訊號。</p>
 <p>缺價、接近漲停、錢不夠或訊號太晚就不買。接近跌停先不賣，等下一筆可成交報價。連續 60 個交易日無報價按全損估計。扣掉手續費、賣出稅與滑價，持股也先估賣出成本。新上市股票可能不在研究範圍內。</p>
-<p>買入後即時看成交價，碰到停損或停利就等下一筆可成交報價模擬賣出。斷線時改查報價與已完成的分鐘資料，可能延遲或漏掉短暫觸價。若收盤跌破箱底防線，隔天也會嘗試賣出。相同股票只查一次。各組與手動帳戶共用 5 檔串流，依 A 到 D 再到手動的順序分配，額度以外定期查價，成交時機可能不同。兩個帳戶各自記帳，不會真的下單。</p></details>
+<p>買入後即時看成交價，碰到停損或停利就等下一筆可成交報價模擬賣出。斷線時改查報價與已完成的分鐘資料，可能延遲或漏掉短暫觸價。若收盤跌破箱底防線，隔天也會嘗試賣出。相同股票只查一次。各組與手動帳戶共用 5 檔串流，依 A 到 D 再到手動的順序分配，額度以外定期查價，成交時機可能不同。各組獨立記帳，沒有真實下單。</p></details></div><p id="sizing786" hidden>最多 5 檔。每檔用資產的五分之一和剩餘現金中較少的金額，按收盤價扣除費用後取整張。隔天開盤超出上限或接近漲停就取消整筆，接近跌停延後賣出。當天賣出的錢不能用來買當天開盤。E 組保留原始日線規則，可暫停或恢復新買進。</p>
 <div class="nextBtns"><button id="edit781" class="primary">調整選股條件</button><button id="toggle781"></button></div>
-<small>更換策略會保留現金和持股。已買的股票仍照買進時的賣出規則處理。</small></article>
+<small id="editing786">更換策略會保留現金和持股。已買的股票仍照買進時的賣出規則處理。</small></article>
 <button id="up784" class="wide">回到策略比較</button></div><button class="wide" data-page="home">回首頁</button></section>
 <section id="home">
 <div class="splash" data-page="account" role="button" tabindex="0" aria-label="前往模擬帳戶"><div><h2>我的模擬資產</h2><b id="myValue">NT$ —</b><p>練習金，沒有真的買股票</p><span id="stamp"></span></div>

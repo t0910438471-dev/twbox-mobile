@@ -290,3 +290,11 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #pair790.triple791 strong,#pair790.triple791 b{font-size:clamp(12px,3.45vw,15px);overflow-wrap:anywhere}
 #pair790.triple791 small{font-size:12px}
 @media(min-width:600px){#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 3}}
+
+#switch787 [data-lm792]{background:#553b8c;color:#fff;border-color:#553b8c;grid-column:span 3}
+#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 2}
+#pair790 .lots792{display:flex;gap:5px;margin:9px 0}
+.lots792 i{height:9px;flex:1;background:#cdd8e9;border-radius:3px}
+.lots792 i.keep{background:var(--tone)}
+#pair790 .key792{font-size:13px;color:var(--tone);font-weight:600}
+@media(min-width:600px){#switch787 [data-jump787="M"]{grid-column:span 3}#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 3}}

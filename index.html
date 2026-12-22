@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=799"><script defer src="./practice.js?v=799"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7100"><script defer src="./practice.js?v=7100"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -18,7 +18,7 @@
 <div class="idx784"><span>加權指數</span><b id="bench784"></b><span>最大回落</span><b id="indexDD784"></b></div>
 <p id="stable784" role="status"></p>
 <details id="graph784"><summary>看走勢和判斷方法</summary>
-<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button><button data-set787="HI" aria-pressed="false">H 和 I</button><button data-set787="FGHI" aria-pressed="false">F 到 I</button><button data-set787="JK" aria-pressed="false">J 和 K</button><button data-set787="IJK" aria-pressed="false">I、J、K</button><button data-set787="JKL" aria-pressed="false">J、K、L</button><button data-set787="LM" aria-pressed="false">L 和 M</button><button data-set787="MN" aria-pressed="false">M 和 N</button><button data-set787="LN" aria-pressed="false">L 和 N</button><button data-set787="OP" aria-pressed="false">O 和 P</button><button data-set787="MO" aria-pressed="false">M 和 O</button><button data-set787="NP" aria-pressed="false">N 和 P</button><button data-set787="QR" aria-pressed="false">Q 和 R</button><button data-set787="STU" aria-pressed="false">S、T、U</button><button data-set787="VWX" aria-pressed="false">V、W、X</button><button data-set787="four798" aria-pressed="false">Y、Z、AA、AB</button><button data-set787="pair799" aria-pressed="false">AC 和 AD</button></div><div id="pair790" hidden></div><div id="line784"></div><p id="blocks784"></p>
+<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button><button data-set787="HI" aria-pressed="false">H 和 I</button><button data-set787="FGHI" aria-pressed="false">F 到 I</button><button data-set787="JK" aria-pressed="false">J 和 K</button><button data-set787="IJK" aria-pressed="false">I、J、K</button><button data-set787="JKL" aria-pressed="false">J、K、L</button><button data-set787="LM" aria-pressed="false">L 和 M</button><button data-set787="MN" aria-pressed="false">M 和 N</button><button data-set787="LN" aria-pressed="false">L 和 N</button><button data-set787="OP" aria-pressed="false">O 和 P</button><button data-set787="MO" aria-pressed="false">M 和 O</button><button data-set787="NP" aria-pressed="false">N 和 P</button><button data-set787="QR" aria-pressed="false">Q 和 R</button><button data-set787="STU" aria-pressed="false">S、T、U</button><button data-set787="VWX" aria-pressed="false">V、W、X</button><button data-set787="four798" aria-pressed="false">Y、Z、AA、AB</button><button data-set787="pair799" aria-pressed="false">AC 和 AD</button><button data-set787="budget7100" aria-pressed="false">AD 和 AE</button></div><div id="pair790" hidden></div><div id="line784"></div><p id="blocks784"></p>
 <p>用相同收盤日期比。報酬含持股估值與費用。勝率只看已賣出或認列全損的交易。最大回落是從先前最高的收盤資產跌下來最深的一次。</p>
 <p>至少兩組啟用、同時追蹤 60 個交易日，每組至少結算 20 筆才評比。先找報酬為正又贏大盤、勝率達 60%、最大回落不超過 15% 的策略。每 20 天比一次，至少三分之二的完整區段要領先大盤。先比領先次數，再比回落較小、超越大盤較多。未達標就不選。</p>
 <p>換條件或加入新組會縮短共同期間。舊持股沿用原規則，等它們結清再比較。暫停新買進的組別不列入比較。歷史帳戶保留。</p>
@@ -38,7 +38,11 @@
 <article class="card watchCard" id="hybrid788" hidden>
 <div class="liveTitle"><h2>盤中防跌，收盤保住獲利</h2><strong id="check788"></strong></div>
 <p id="allocation788"></p><div id="guide790" hidden><strong id="focus790"></strong><section id="detail797" hidden>
-<strong id="idea797"></strong><p id="rule797"></p><div id="example797"></div><details><summary>看例子，怎麼算？</summary><p id="more797"></p></details>
+<strong id="idea797"></strong><p id="rule797"></p><div id="example797"></div><div id="demo7100" hidden>
+<div class="compare7100"><button type="button" data-price7100="25">每股 25 元</button><button type="button" data-price7100="85">每股 85 元</button></div>
+<div class="budget7100"><span>原預算 17 萬</span><b id="full7100"></b></div>
+<div class="budget7100 half7100"><span>減半 8.5 萬</span><b id="small7100"></b></div>
+<p id="why7100" aria-live="polite"></p></div><details><summary>看例子，怎麼算？</summary><p id="more797"></p></details>
 </section><div id="guard796" hidden><b id="phase796"></b><p id="who796"></p>
 <div id="steps796" aria-label="原先持有六張符合條件的股票，分級保留張數"></div>
 <small>上圖假設原本有 6 張，亮色是目前大盤級別。已賣的會扣掉，不會每天重賣。大盤好轉也不自動補買。</small>

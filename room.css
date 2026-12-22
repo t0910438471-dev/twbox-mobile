@@ -363,3 +363,13 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #pair790.pair799 section{min-width:0;border-radius:15px;border-top:3px solid var(--tone);padding:12px 4px;box-shadow:0 3px 10px #132e590c}
 #pair790.pair799 strong{font-size:14px}
 #pair790.pair799 small{font-size:12px;white-space:normal}
+
+#switch787 [data-budget7100],button[data-set787="budget7100"]{grid-column:1/-1;min-height:44px}
+#switch787 [data-budget7100]{border:0;color:white;background:linear-gradient(110deg,#164475,#046556);box-shadow:0 4px 10px #13557520}
+#demo7100{padding:11px;border-radius:14px;background:#fff;box-shadow:0 3px 12px #17375910;margin:12px 0}
+.compare7100{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.compare7100 button{font-size:13px;padding:6px 0;border-radius:10px;min-height:44px}
+.compare7100 button[aria-pressed=true]{background:#145b89;color:white}
+.budget7100{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:13px;margin-top:9px;padding-bottom:6px;border-bottom:6px solid #256292}
+.half7100{border-image:linear-gradient(to right,#128471 50%,#ecf4f6 50%) 1}
+#demo7100 p{font-size:13px;line-height:1.6;margin:8px 0 0}

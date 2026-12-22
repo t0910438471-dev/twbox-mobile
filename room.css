@@ -402,3 +402,14 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #weak7112 button[aria-pressed=true]{background:#09675d;color:white}
 #pair790.trio7112 section>small:first-of-type{min-height:3.3em;display:block}
 #pair790.trio7112 strong,#pair790.trio7112 small{overflow-wrap:anywhere}
+
+#overlap7113{padding:12px 14px;margin:10px 0 14px;border:1px solid #c8dae9;border-radius:16px;background:linear-gradient(115deg,#f0f7ff,#f6fcfb);color:#174364}
+#league784 #overlap7113{padding:12px 14px}#overlap7113 summary{cursor:pointer;font-size:15px;font-weight:700}
+#overlap7113 p{margin:8px 0;line-height:1.55;overflow-wrap:anywhere;font-size:14px}
+#overlap7113 small{display:block;color:#52697a;line-height:1.6}
+.select7113,.values7113{display:flex;gap:10px;align-items:center;margin:12px 0}
+.select7113 select,.values7113 span{min-width:0;flex:1;background:white;border-radius:12px;box-shadow:0 2px 5px #0d39540b;padding:10px;color:#204062}
+.select7113 select{font-size:16px;height:46px;border:1px solid #b6cce0}
+.values7113 span{font-size:13px}
+.values7113 b{display:block;color:#086560;font-size:23px;font-variant-numeric:tabular-nums}
+#switch787 [data-go7113]{background:#126967;color:white}

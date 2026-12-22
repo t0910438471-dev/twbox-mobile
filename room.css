@@ -322,3 +322,8 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #dyn794 .size793 div{padding:12px 3px}
 #dyn794 .size793 b{margin:3px 0}
 @media(min-width:600px){#switch787{grid-template-columns:repeat(8,minmax(0,1fr))}#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 2}}
+
+#switch787 [data-qr795]{grid-column:span 2;border:0;color:white;background:linear-gradient(110deg,#433971,#6d45a1)}
+#flow795{border-radius:14px;background:linear-gradient(125deg,#f6f4ff,#ebf5fb);padding:14px;margin:12px 0;border:1px solid #d5ddee;color:#253455;line-height:1.6}
+#flow795>b{font-size:16px;color:#493283}
+#flow795 small{display:block;font-size:13px;color:#3f5570}

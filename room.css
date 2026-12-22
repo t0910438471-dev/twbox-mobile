@@ -267,3 +267,15 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #switch787{grid-template-columns:repeat(3,minmax(0,1fr))}
 #switch787 button{min-height:44px}
 @media(min-width:600px){#switch787{grid-template-columns:repeat(9,minmax(0,1fr))}.graphs787{grid-template-columns:repeat(3,1fr)}}
+
+#switch787{grid-template-columns:repeat(4,minmax(0,1fr))}
+#switch787 [data-pair790]{background:#153d70;color:white;font-size:13px}
+#guide790:not([hidden]){padding:12px 15px;background:linear-gradient(120deg,#eaf6f5,#eef3ff);color:#163858;margin:8px 0 16px;border-radius:14px;border:1px solid #d2e6ee;line-height:1.6;font-size:14px}
+#guide790 strong{color:#005c59;font-size:16px}
+#guide790 p{margin:5px 0}
+#pair790:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#pair790 section{padding:12px 10px;background:#f2f7ff;border:1px solid #dae6f5;border-top:3px solid var(--tone);border-radius:14px;line-height:1.6}
+#pair790 strong{color:var(--tone);font-size:14px}
+#pair790 small{display:block;margin:5px 0}
+#pair790 b{font-size:16px;color:#143668;display:block}
+@media(min-width:600px){#switch787{grid-template-columns:repeat(6,minmax(0,1fr))}.graphs787{grid-template-columns:repeat(4,1fr)}}

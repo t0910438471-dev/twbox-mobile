@@ -259,6 +259,7 @@ async function fullSource(keys){
 function compact(a,f){
  const cents=Int32Array.from(a,(x,t)=>Math.round(x*100*f[t]))
  return new Proxy(cents,{get:(v,k)=>{
+ if(k==='rawCents')return v
  if(k==='findLastIndex')return fn=>{for(let i=v.length-1;i>=0;i--)if(fn(v[i]/(100*f[i])))return i;return -1}
  if(k==='length')return v.length
  if(typeof k==='string'&&v[k]!==undefined)return v[k]/(100*f[k])
@@ -766,7 +767,7 @@ function paper(request={},persist=true){
  ok(date>=(a.orders.at(-1)?.date||0),'不能插入早於前筆的委託')
  ok(!a.orders.some(x=>x.id===id&&x.date===date),'這檔股票當天已經練習過，請改選另一天')
  if(request.atClose){ok(date===D.at(-1)||!persist||request.restoring,'請使用最近收盤日');ok(!a.orders.some(x=>x.date===date&&!x.atClose),'已有等待開盤的委託，請先撤回當天等待中的單。')}
- a.orders.push({id,lots,side,date,...(request.atClose?{atClose:true}:{})})
+ a.orders.push({id,lots,side,date,...(request.atClose?{atClose:true}:{}),...(request.restoring&&request.live?{live:request.live}:{})})
  }
  if(request.action==='cancel'){ok(!a.orders.at(-1)?.atClose&&a.orders.at(-1)?.date===D.at(-1),'僅能撤回最後一筆待成交單');a.orders.pop()}
  let realized=0,cash=a.capital,positions=[],history=[],last=-1,available=0,reserve=0
@@ -782,9 +783,10 @@ function paper(request={},persist=true){
  if(side>0){const v=pendingCost(id,lots,t);if(v>available){row.status='預留款不足';continue}available-=v;reserve+=v;row.reserve=v}
  continue
  }
- const px=x.atClose?b.c[e]:b.o[e],v=px*b.f[e]*lots*1000
+ const px=x.live?x.live.fill/b.f[e]:x.atClose?b.c[e]:b.o[e],v=px*b.f[e]*lots*1000
  const ref=x.atClose?b.c[t-1]:b.c[t]
- if(!px||!ref||side*(px/ref-1)>=(D[e]<20150601?.065:.095)-1e-8||retire.has(id+'_'+D[e])){row.status='無法成交';continue}
+ if(x.live)ok(side===-1&&x.atClose&&pos.lots===lots&&Number.isFinite(x.live.fill)&&x.live.fill>0&&saleDate(x.live.sold)===date&&/^[a-f0-9]{32}$/.test(x.live.ref)&&px>=b.l[e]-.00001&&px<=b.h[e]+.00001,'盤中成交與當天價格不符')
+ if(!px||!ref||!x.live&&side*(px/ref-1)>=(D[e]<20150601?.065:.095)-1e-8||retire.has(id+'_'+D[e])){row.status='無法成交';continue}
  if(side===1){
  const cost=v+charge(v,1,defaults)
  if(cost>available){row.status='現金不足';continue}
@@ -804,7 +806,7 @@ function paper(request={},persist=true){
  let nav=cash
  for(let p of positions){
  const b=db.get(p.id),t=b.c.findLastIndex(y=>y>0),v=b.c[t]*p.units
- p.mark=D[t];p.price=b.c[t]*b.f[t];p.value=v-charge(v,-1,defaults);nav+=p.value;p.pnl=p.value-p.cost
+ p.shares=p.units/b.f[t];p.mark=D[t];p.price=b.c[t]*b.f[t];p.value=v-charge(v,-1,defaults);nav+=p.value;p.pnl=p.value-p.cost
  Object.assign(p,positionInfo(p,history.some(x=>x.id===p.id&&x.side<0&&x.status==='待次日開盤')))
  }
  const floating=positions.reduce((u,p)=>u+p.pnl,0)
@@ -1149,8 +1151,202 @@ function labRun(p,events=new Map()){
 }
 
 
-return {info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+// One trial per threshold crossing. No capital is pooled across trials.
+const features=['成交量至少是平常 1.5 倍','近 20 天贏大盤至少 5 個百分點','前高比前低高不超過 12%','近 14 天日均波動不超過股價 3%','近 5 天均價高於 20 天均價','大盤站上前三個完整月份高點','平常每天至少成交 2,000 張','收在當天最高與最低之間的上方 25%','離前高已有 10 個交易日','收盤比 20 天均價高不到 10% 且在均價上']
+const fm=features.map((_,i)=>1<<i),masks=[0,...fm,...fm.flatMap((a,i)=>fm.slice(i+1).map(b=>a|b))]
+let previousBox=null
+function group(){return {n:0,w:0,sum:0,market:0,loss:0,gain:0,top:-Infinity,open:0,skip:0,flat:0,distinct:0,last:''}}
+function count(g,x){
+ if(x.status==='open')return g.open++
+ if(x.status==='skip')return g.skip++
+ g.n++;g.sum+=x.ret;g.market+=x.index
+ if(x.id!==g.last){g.distinct++;g.last=x.id}
+ if(x.status==='win'){g.w++;g.gain+=x.ret}else if(x.status==='flat')g.flat++;else g.loss-=x.ret
+ g.top=Math.max(g.top,x.ret)
 }
+function stat(g){const n=g.n;return {n,w:g.w,flat:g.flat,loss:n-g.w-g.flat,win:n?100*g.w/n:null,avg:n?g.sum/n:null,index:n?g.market/n:null,without:n>1?(g.sum-g.top)/(n-1):null,pf:g.loss?g.gain/g.loss:null,stocks:g.distinct,open:g.open,skip:g.skip}}
+function above(x,hi,v){return v===0?x>hi+1e-7:x>=hi*(1+v/100)-1e-7}
+function below(x,lo,v){return v===0?x<lo-1e-7:x<=lo*(1-v/100)+1e-7}
+function boxStudy(p){
+ const {from,to,up,down,k,lots,vr,amount,min,code=''}=p
+ const A=D.findIndex(d=>d>=from),Z=D.findLastIndex(d=>d<=to)
+ ok(A>=0&&Z>=A&&from>=D[0]&&to<=D.at(-1),'日期超出資料範圍，請重新選擇。')
+ ok(Number.isInteger(k)&&k>=1&&k<=5&&[up,down,lots,vr,amount].every(v=>Number.isFinite(v)&&v>=0)&&up<=30&&down<=30&&[30,60,100,200].includes(min),'請檢查百分比、熱度與樣本門檻。')
+ ok(!code||db.has(code),'查無該股票。可留空研究全部股票。')
+ const cut=A+Math.floor((Z-A+1)*.7)-1
+ const ups=[...new Set([up,0,1,2])],downs=[...new Set([down,0,1,2])]
+ const sets=ups.map(u=>downs.map(d=>masks.map(mask=>({up:u,down:d,mask,train:group(),test:group()}))))
+ const cases=[],mCache=new Map()
+ const match=bits=>{if(!mCache.has(bits))mCache.set(bits,masks.map((m,i)=>(bits&m)===m?i:-1).filter(i=>i>=0));return mCache.get(bits)}
+ const bound=t=>D[t]<20150601?.065:.095
+ let iter=0
+ previousBox=null
+ for(const [id,a] of db){
+  if(code&&id!==code)continue
+  if(++iter%250===0)notify('正在逐檔核對箱型　'+iter+' / '+db.size)
+  const {f,volume:v,atr}=a
+  const [o,h,l,c]=['o','h','l','c'].map(key=>{
+   const raw=a[key].rawCents
+   if(!raw)return a[key]
+   const z=new Float64Array(Z+1)
+   for(let t=0;t<=Z;t++)z[t]=raw[t]/(100*f[t])
+   return z
+  })
+  const floor=new Float64Array(Z+1),origin=new Int32Array(Z+1)
+  let last=-1,run=0,hi=-1,vol=0,amt=0,ma5=0,ma20=0
+  for(let t=0;t<=Z;t++){
+   if(!c[t]||!v[t]){last=-1;run=0;continue}
+   if(++run>=2*k+1&&pivot(l,t,k,-1))last=t-k
+   if(last>=0){floor[t]=l[last];origin[t]=last}
+  }
+  run=0
+  function resolve(t,d){
+   const e=t+1,z={id,status:'skip',why:'區間結束，還沒有下一個開盤'}
+   if(e>Z)return z
+   if(!o[e]||!v[e]||retire.has(id+'_'+D[e])||o[e]/c[t]-1>=bound(e)-1e-8){z.why='缺價、下市或開盤接近漲停';return z}
+   const units=1000*f[e],basis=units*o[e],cost=basis+charge(basis,1,defaults)
+   let line=floor[t],at=origin[t],fire=0,prev=o[e],seen=e,adverse=0,best=0,gaps=0,delay=0
+   Object.assign(z,{status:'open',buy:D[e],entry:basis/1000,cost})
+   for(let j=e;j<=Z;j++){
+    if(retire.has(id+'_'+D[j])||j-seen>=60&&!(c[j]&&v[j])){
+     z.status='loss';z.why='下市或連續 60 天缺價，保守按全損';z.end=D[j];z.exit=null;z.net=-cost;z.ret=-100;z.index=pct(I[j],I[e]);break
+    }
+    if(!c[j]||!v[j]){gaps++;continue}
+    if(fire){
+     if(o[j]>0&&o[j]/prev-1>-bound(j)+1e-8){
+      const gross=o[j]*units
+      z.net=gross-charge(gross,-1,defaults)-cost;z.ret=100*z.net/cost
+      z.status=z.net>1e-7?'win':z.net< -1e-7?'loss':'flat';z.end=D[j];z.exit=o[j]*f[j];z.why='收盤跌破後，在可成交的開盤賣出';z.index=pct(I[j],I[e])
+      adverse=Math.min(adverse,pct(o[j],o[e]));best=Math.max(best,pct(o[j],o[e]));break
+     }
+     delay++
+    }
+    seen=j;prev=c[j];adverse=Math.min(adverse,pct(l[j],o[e]));best=Math.max(best,pct(h[j],o[e]))
+    if(!fire){
+     if(floor[j]){line=floor[j];at=origin[j]}
+     if(below(c[j],line,d))fire=j
+    }
+   }
+   if(!z.end){z.why=fire?'已觸發，等待可成交開盤':'還沒跌破';z.mark=D[seen];const gross=prev*units;z.floating=100*(gross-charge(gross,-1,defaults)-cost)/cost}
+   return Object.assign(z,{gaps,delay,adverse,best,defend:D[at],line:line*f[fire||seen]*(1-d/100),trigger:fire?D[fire]:null})
+  }
+  for(let t=0;t<=Z;t++){
+   if(!c[t]||!v[t]){run=vol=amt=ma5=ma20=0;hi=-1;continue}
+   run++
+   if(run>=2*k+1&&pivot(h,t,k,1))hi=t-k
+   ma5+=c[t]-(run>5?c[t-5]:0);ma20+=c[t]-(run>20?c[t-20]:0)
+   const avg=vol/20000,turn=amt/200000,ratio=20*v[t]/vol,low=floor[t],top=h[hi]
+   if(t>=A&&run>=21&&hi>=0&&low>0&&top>low&&c[t-1]>=low&&avg>=lots&&ratio>=vr&&turn+1e-7>=amount&&c[t]>top+1e-7){
+    const indexes=ups.map((u,i)=>above(c[t],top,u)&&!above(c[t-1],top,u)?i:-1).filter(i=>i>=0)
+    if(indexes.length){
+     const rs=pct(c[t],c[t-20])-pct(I[t],I[t-20]),width=pct(top,low),av=atr[t]*100/c[t],age=t-hi,location=h[t]>l[t]?pct(c[t]-l[t],h[t]-l[t])+100:null,trend=ma5/5>ma20/20,dist=pct(c[t],ma20/20)
+     const bits=[ratio>=1.5,rs>=5,width<=12,av<=3,trend,regime[t]===1,avg>=2000,location>=75,age>=10,dist>=0&&dist<10].reduce((m,b,i)=>b?m|fm[i]:m,0)
+     const rows=downs.map(d=>resolve(t,d))
+     for(const i of indexes)for(const [j,z] of rows.entries()){
+      const phase=t>cut?'test':z.end&&z.end<=D[cut]?'train':z.status==='skip'&&t<cut?'train':'cross'
+      if(phase!=='cross')for(const m of match(bits))count(sets[i][j][m][phase],z)
+      if(i===0&&j===0)cases.push({...z,phase,bits,date:D[t],avg,turn,ratio,rs,width,av,age,location,trend,dist,env:regime[t],breakout:pct(c[t],top),highDay:D[hi],lowDay:D[origin[t]],top:top*f[t],low:low*f[t],close:c[t]*f[t]})
+     }
+    }
+   }
+   vol+=v[t]-(run>20?v[t-20]:0)
+   amt+=v[t]*c[t]*f[t]-(run>20?v[t-20]*c[t-20]*f[t-20]:0)
+  }
+ }
+ const grid=sets.flat(2).map(g=>({...g,train:stat(g.train),test:stat(g.test)}))
+ const qualified=grid.filter(x=>x.train.n>=min&&x.train.stocks>=(code?1:10))
+ function rank(key){return qualified.slice().sort((x,y)=>y.train[key]-x.train[key]||y.train.n-x.train.n||x.mask-y.mask).slice(0,5)}
+ previousBox={cases,p,grid}
+ return {first:D[A],end:D[Z],cut:cut>=A?D[cut]:null,after:D[cut+1],features,total:grid.length,eligible:qualified.length,win:rank('win'),avg:rank('avg'),baseline:grid[0],...boxCases({})}
+}
+const boxNames={win:'賺錢',loss:'虧錢',flat:'打平',open:'未結算',skip:'沒買到',train:'前段',test:'後段',cross:'跨期或未完'}
+function boxCases({phase='',status='',mask=0,page=0,word='',order='date',csv=false}){
+ ok(previousBox,'請重新開始分析。')
+ const {cases,grid,p}=previousBox
+ const selected=cases.filter(x=>(x.bits&mask)===mask&&(!phase||x.phase===phase)&&(!word||(x.id+labelAt(x.id,ix.get(x.date))).includes(word)))
+ const g=group(),fg=features.map(group)
+ let cross=0
+ for(const x of selected){
+  count(g,x);if(x.phase==='cross')cross++
+  for(const [i,v] of fg.entries())if(x.bits&fm[i])count(v,x)
+ }
+ const rows=selected.filter(x=>!status||x.status===status)
+ rows.sort((a,b)=>(order==='max'?(b.ret??-Infinity)-(a.ret??-Infinity):order==='min'?(a.ret??Infinity)-(b.ret??Infinity):0)||b.date-a.date||a.id.localeCompare(b.id))
+ const out=stat(g),n=rows.length,append=x=>({...x,name:labelAt(x.id,ix.get(x.date))})
+ if(csv){
+  const title=['代號','名稱','狀態','期間','突破日','收盤','前高日','前高','前低日','前低','突破%','平常張數','平常成交萬元','量倍數','領先大盤百分點','箱寬%','波動%','前高天數','收盤位置%','近5天均價高於20天','離20天均價%','大盤狀態','買進日','買價','含費成本','防守低點日','防守價','跌破日','結算日','賣價','淨損益','淨報酬%','同期指數%','持有最大漲幅%','持有最大跌幅%','缺價天數','賣出延遲天數','最後估值日','未實現%','說明','設定突破%','設定跌破%','左右天數','最低日均張','最低量倍數','最低成交萬元',...features]
+  const fmt=v=>typeof v==='number'?String(+v.toFixed(6)):v==null?'':'"'+String(v).replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"'
+  const parts=['\ufeff'+title.map(fmt).join(',')+'\r\n']
+  let buf=''
+  for(const x of rows){
+   buf+=[x.id,append(x).name,boxNames[x.status],boxNames[x.phase],x.date,x.close,x.highDay,x.top,x.lowDay,x.low,x.breakout,x.avg,x.turn,x.ratio,x.rs,x.width,x.av,x.age,x.location,+x.trend,x.dist,({1:'多頭',0:'一般',2:'盤整','-1':'空頭'})[x.env],x.buy,x.entry,x.cost,x.defend,x.line,x.trigger,x.end,x.exit,x.net,x.ret,x.index,x.best,x.adverse,x.gaps,x.delay,x.mark,x.floating,x.why,p.up,p.down,p.k,p.lots,p.vr,p.amount,...fm.map(m=>+(!!(x.bits&m)))].map(fmt).join(',')+'\r\n'
+   if(buf.length>250000){parts.push(new TextEncoder().encode(buf));buf=''}
+  }
+  parts.push(buf);return new Blob(parts,{type:'text/csv;charset=utf-8'})
+ }
+ return {stats:out,cross,signals:selected.length,factors:fg.map(stat),n,rows:rows.slice(page*15,page*15+15).map(append)}
+}
+
+return {boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+}
+const liveHost='https://twbox-monitor.twlab-5d564d661ba2.workers.dev',ownerBox='n6a0Ysr5fO7qSBoLoOJJbWnn0i1IKHyHJEbRfqoGF-0Cc8uo0xepwYJcMngl4AVpSu8w93rTONXiYmTE99NwdfbITWy5dCU'
+const lockKey='watch779:pack'
+const saleDate=ms=>+new Date(ms+28800000).toISOString().slice(0,10).replaceAll('-','')
+async function remote(action,body={}){
+ const pair=await unlock()
+ ok(pair,'請先用原本的專屬連結開通。')
+ const cap=td.decode(await decrypt(pair.aes,un64(ownerBox),'owner779'))
+ let res,data
+ try{
+  res=await fetch(liveHost+'/'+action,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(18000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+cap},body:JSON.stringify(body)})
+  data=await res.json()
+ }catch{throw Error('還沒收到盯盤服務的回覆。請重新整理，確認結果後再操作。')}
+ ok(res.ok,data.error||'請稍後再試。')
+ return data
+}
+async function liveBridge(p){
+ const {action}=p
+ ok(['state','arm','off','invite','subscribe','unsubscribe','test','rejoin'].includes(action)&&model.info.unlocked,'請先切換到已開通的完整歷史。')
+ const locks=await cache(lockKey)||[]
+ if(action==='rejoin'&&!locks.length)return null
+ if(['invite','subscribe','unsubscribe','test'].includes(action))return remote(action,action==='subscribe'?{sub:p.sub}:{})
+ let data
+ if(action==='arm'){
+  const a=model.paper(),pos=a.positions.find(x=>x.id===p.id)
+  ok(pos&&pos.mark===model.info.latest&&!a.history.some(x=>x.id===p.id&&x.status==='待次日開盤'),'請先確認最近收盤價及未成交委託。')
+  ok(!locks.some(x=>x.id===p.id),'這檔已有設定，請先重新整理或停止盯盤。')
+  ok(p.stop>0&&p.stop<p.take&&Number.isFinite(p.take),'停損價要大於零，且低於停利價。')
+  const {id,lots,cost,shares,mark,entry}=pos,ref=hex(crypto.getRandomValues(new Uint8Array(16)))
+  ok(JSON.stringify(ledger)===JSON.stringify(await cache(ledgerKey)),'其他分頁已更新，請重新載入。')
+  locks.push({id,ref,entry,lots,cost})
+  await cache(lockKey,locks)
+  data=await remote('arm',{id,lots,cost,shares,mark,ref,basis:pos.price,stop:p.stop,take:p.take})
+ }else data=action==='off'?await remote('off',{ref:p.ref}):await remote('state')
+ const keep=[],applied=[]
+ for(const lock of locks){
+  const r=data.sales.find(x=>x.ref===lock.ref)
+  if(!r){if(data.items.some(x=>x.ref===lock.ref))keep.push(lock);continue}
+  if(ledger.orders.some(x=>x.live?.ref===r.ref))continue
+  const date=saleDate(r.sold)
+  if(date>model.info.latest){r.wait='等盤後行情更新，再記入原帳戶';keep.push(lock);continue}
+  const old=JSON.stringify(ledger)
+  try{
+   const pos=model.paper().positions.find(x=>x.id===r.id)
+   ok(pos&&pos.entry===lock.entry&&pos.lots===r.lots&&Math.abs(pos.cost-r.cost)<.5)
+   const live={ref:r.ref,fill:r.fill,sold:r.sold,why:r.hit.why,net:r.net}
+   const at=ledger.orders.findIndex(o=>o.date>date||o.date===date&&!o.atClose)
+   ledger.orders.splice(at<0?ledger.orders.length:at,0,{date,id:r.id,lots:r.lots,side:-1,atClose:true,live})
+   const actual=model.paper().history.find(o=>o.live?.ref===r.ref)
+   ok(actual?.fill===date&&Math.abs(actual.realized-r.net)<.5)
+   await cache(ledgerKey,ledger,old);applied.push(r.id)
+  }catch{ledger=JSON.parse(old);r.wait='持股、價位或金額未對平，已暫停入帳。請核對原帳戶。';keep.push(lock)}
+ }
+ await cache(lockKey,keep)
+ for(const r of data.sales)r.booked=ledger.orders.some(o=>o.live?.ref===r.ref)
+ for(const r of data.items)r.local=keep.some(x=>x.ref===r.ref)
+ return {...data,applied}
+}
+
 async function api(route,p){
  if(!store)await openDB()
  if(route==='unlock')return {ready:!!await unlock(p?.code)}
@@ -1174,8 +1370,10 @@ async function api(route,p){
  return model.info
  }
  ok(model,'請先載入行情')
+ if(route==='live')return liveBridge(p)
  if(route==='backup')return {format:'twbox-ledger-1',key:ledgerKey,account:ledger}
  if(route==='restore'){
+ if(ledgerKey==='ledger:pack-773')ok(!(await cache(lockKey))?.length,'請先核對盯盤帳戶。')
  ok(!ledger.orders.length&&ledger.capital===1000000,'只可還原到未修改的空白帳戶')
  ok(p?.format==='twbox-ledger-1'&&p.key===ledgerKey&&Array.isArray(p.account?.orders)&&p.account.orders.length<=2000,'帳本格式或股票範圍不符')
  const prev=JSON.stringify(ledger)
@@ -1183,7 +1381,7 @@ async function api(route,p){
  model.paper({action:'start',capital:p.account.capital})
  for(const x of p.account.orders){
  ok(typeof x.id==='string'&&/^\d{4}$/.test(x.id),'代號錯誤')
- model.paper({action:'order',id:x.id,lots:x.lots,side:x.side,date:x.date,atClose:x.atClose===true,restoring:true})
+ model.paper({action:'order',id:x.id,lots:x.lots,side:x.side,date:x.date,atClose:x.atClose===true,restoring:true,live:x.live})
  }
  await cache(ledgerKey,ledger,prev)
  return true
@@ -1197,11 +1395,12 @@ async function api(route,p){
   return model.labRun(p,v)
  }
  if(route==='measure')return model.run(p).summary
- if(['findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
+ if(['boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
  if(route==='paper'){
+ if(ledgerKey==='ledger:pack-773'&&p.action==='order')ok(!(await cache(lockKey))?.some(x=>x.id===p.id),'請先到盤中盯盤，停止這檔或等賣出入帳。')
  ok(p.latest===model.info.latest&&['start','cancel','order'].includes(p.action),'行情已更新，請先重新試算')
  const prior=JSON.stringify(ledger)
  try{
@@ -1216,7 +1415,7 @@ onmessage=async e=>{
  const {id,route,p}=e.data
  if(busy)return postMessage({id,error:'處理中，請稍後再試'})
  busy=true
- try{postMessage({id,value:await api(route,p)})}
+ try{const go=()=>api(route,p);const value=['live','paper','restore'].includes(route)&&navigator.locks?await navigator.locks.request('twbox-paper',go):await go();postMessage({id,value})}
  catch(e){postMessage({id,error:e.message||'載入未完成'})}
  finally{busy=false}
 }

@@ -1,6 +1,6 @@
 'use strict'
-const key='twbox-mobile-v778-1',root=self.registration.scope
-const entries=['','room.css?v=778','practice.js?v=778','worker.js?v=778','view.html'].map(f=>root+f)
+const key='twbox-mobile-v779-1',root=self.registration.scope
+const entries=['','room.css?v=779','practice.js?v=779','worker.js?v=779','view.html','app.webmanifest','icon-192.png'].map(f=>root+f)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(key);await c.addAll(entries.map(u=>new Request(u,{cache:'reload'})));await self.skipWaiting()
 })()))
@@ -19,5 +19,20 @@ self.addEventListener('fetch',e=>{
  if(response.ok){await c.put(q,response.clone());return response}
  }catch{}
  return (await c.match(q))||Response.error()
+ })())
+})
+
+self.addEventListener('push',event=>{
+ let v={}
+ try{v=event.data.json()}catch{}
+ event.waitUntil(self.registration.showNotification('台股練習室 · 模擬交易',{body:v.msg||'請打開盯盤查看最新狀態。',tag:v.tag||'twbox',icon:root+'icon-192.png'}))
+})
+self.addEventListener('notificationclick',event=>{
+ event.notification.close()
+ event.waitUntil((async()=>{
+  const list=await self.clients.matchAll({type:'window'})
+  const current=list.find(x=>x.url.startsWith(root))
+  if(current){current.postMessage('monitor');return current.focus()}
+  return self.clients.openWindow(root+'?push=1')
  })())
 })

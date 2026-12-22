@@ -69,14 +69,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=778')
+ worker=new Worker('./worker.js?v=779')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -131,7 +131,7 @@ async function load(o,refresh=false){
  if(!unlocked&&o.mode==='pack'&&!localStorage.getItem('twbox-selection'))throw Error('請先用你的專屬連結開通完整歷史。')
  const old=chosen&&JSON.stringify(o)===JSON.stringify(chosen)
  const v=await api('init',{...o,refresh})
- config=v;chosen=o;ready=true
+ config=v;chosen=o;ready=true;$('research779').hidden=!v.unlocked
  try{localStorage.setItem('twbox-selection',JSON.stringify(o))}catch{}
  $('mode').value=o.mode;$('span').value=String(o.span||60);$('custom').value=o.codes?.join(',')||home.codes.join(',');mode()
  if(!old||!fields.length){build();$('err').textContent='';r=settings=null;$('result').hidden=true;draft={};$('sort').value='score';$('paperMsg').textContent='';$('ticket').open=false}
@@ -151,6 +151,7 @@ async function load(o,refresh=false){
  message('source',helpText[v.mode]+'，共 '+money(v.count)+' 檔。日線從 '+iso(v.first)+' 到 '+iso(v.latest)+'。'+(v.mode==='pack'?'分 K 可試算 2023-05-22 至 '+iso(v.minuteLast)+'。盤中停損從 2023-05-23 起，按分鐘摘要判斷，不提供完整逐分鐘圖。':'用你的專屬連結開通後，就可以用分 K 試算。'))
  message('syncState',v.cloud?'雲端已檢查到 '+iso(v.cloud)+'。'+(v.delay||''):(v.delay||'以頁面顯示的日期為準。'))
  $('orderDate').max=$('orderDate').value=iso(v.latest);$('orderDate').min=iso(v.first)
+ watchData=null;liveErr='';if(v.unlocked)try{watchData=await api('live',{action:current==='live'?'state':'rejoin'})}catch(e){liveErr=e.message}
  await observe();await refreshTools(!old)
  message('status',v.delay||(v.lag?'最新交易日還沒收齊，先看 '+iso(v.latest)+' 的資料。':''))
  refreshAt=Date.now()
@@ -158,7 +159,7 @@ async function load(o,refresh=false){
  message('status',e.message.includes('研究檔')?'請先用專屬連結開通完整歷史。':e.message.includes('fetch')||e.message.includes('Load failed')?'連線中斷，可按重試接續下載。':e.message)
  const retry=document.createElement('button');retry.textContent='重試';retry.onclick=()=>load(o,true);$('status').append(retry)
  const lite=document.createElement('button');lite.textContent='用公開日線';lite.onclick=()=>{invite='';load(home)};$('status').append(lite)
- }finally{disable(false)}
+ }finally{disable(false);if(current==='live'){renderLive();if(ready&&config.unlocked&&!watchData&&!liveErr)visitLive()}}
 }
 async function observe(){
  plan=await api('observe',{...draft,rank:$('sort').value})
@@ -197,8 +198,8 @@ function renderAccount(){
  message('myValue','NT$ '+money(a.nav));$('myValue').classList.toggle('long',a.nav>=1e7)
  $('balance').innerHTML=metric('總共還有',money(a.nav)+' 元')+metric('還能花',money(a.available)+' 元')+metric('已賣出的賺賠',money(a.realized)+' 元')+metric('還沒賣的賺賠',money(a.floating)+' 元')
  $('paperCash').value=a.capital;$('initial').hidden=!!a.history.length
- $('holdings').innerHTML=a.positions.map(x=>'<div><b>'+esc(x.id)+' '+esc(x.name)+'　'+x.lots+' 張</b><p>'+iso(x.mark)+' 最近價格 '+num(x.price)+' 元，估計'+(x.pnl>=0?'賺 ':'賠 ')+fmt(x.pnl)+'（'+signed(100*x.pnl/x.cost,'%')+'）。'+(x.line?'可留意最近的低點 '+num(x.line)+' 元。':'')+esc(x.signal)+'</p><button data-stock="'+x.id+'">看圖</button> '+(!['待賣出','報價中斷'].includes(x.signal)?'<button data-sell="'+x.id+'">練習賣出</button>':'')+'</div>').join('')||'<p>目前沒有股票。先去看看哪些股票符合條件。</p><button data-page="watch">去看名單</button>'
- $('history').innerHTML=a.history.slice().reverse().map(x=>'<div><b>'+x.id+(x.atClose?' 收盤練習':'')+'　'+(x.side===1?'買進':'賣出')+' '+x.lots+' 張</b>　'+esc(x.status)+'<small>'+iso(x.date)+' 決定'+(x.fill?'，'+iso(x.fill)+' 每股 '+num(x.price)+' 元成交':x.reserve?'，預留 '+fmt(x.reserve):'')+'</small></div>').join('')||'<p>送出練習單後，會在這裡看到結果。</p>'
+ $('holdings').innerHTML=a.positions.map(x=>'<div><b>'+esc(x.id)+' '+esc(x.name)+'　'+x.lots+' 張</b><p>'+iso(x.mark)+' 最近價格 '+num(x.price)+' 元，估計'+(x.pnl>=0?'賺 ':'賠 ')+fmt(x.pnl)+'（'+signed(100*x.pnl/x.cost,'%')+'）。'+(x.line?'可留意最近的低點 '+num(x.line)+' 元。':'')+esc(x.signal)+'</p><button data-stock="'+x.id+'">看圖</button> '+(config.unlocked&&(watchData?.items.some(z=>z.id===x.id)||watchData?.sales.some(z=>z.id===x.id&&z.wait))?'<button data-page="live">盯盤／待入帳</button>':!['待賣出','報價中斷'].includes(x.signal)?'<button data-sell="'+x.id+'">練習賣出</button>':'')+'</div>').join('')||'<p>目前沒有股票。先去看看哪些股票符合條件。</p><button data-page="watch">去看名單</button>'
+ $('history').innerHTML=a.history.slice().reverse().map(x=>'<div><b>'+x.id+(x.live?' 盤中自動模擬':x.atClose?' 收盤練習':'')+'　'+(x.side===1?'買進':'賣出')+' '+x.lots+' 張</b>　'+esc(x.status)+'<small>'+iso(x.date)+' 決定'+(x.fill?'，'+iso(x.fill)+' 每股 '+num(x.price)+' 元成交':x.reserve?'，預留 '+fmt(x.reserve):'')+'</small></div>').join('')||'<p>送出練習單後，會在這裡看到結果。</p>'
  $('cancel').hidden=a.history.at(-1)?.status!=='待次日開盤'
 }
 async function submitPaper(action){
@@ -354,7 +355,7 @@ $('restore').onchange=async e=>{
 $('export').onclick=()=>{if(r)download(JSON.stringify({format:'twbox-1',universe:chosen,...r}),'TWBox-'+r.date+'.json')}
 function boot(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
- create();page('home');let prev=null
+ create();navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='monitor')page('live')});page(location.search.includes('push=1')?'live':'home');let prev=null
  try{prev=JSON.parse(localStorage.getItem('twbox-selection'))}catch{}
  load(prev)
  const check=()=>{if(ready&&!busy&&!document.hidden&&['home','scan','account'].includes(current)&&Date.now()-refreshAt>900000)load(chosen,true)}
@@ -408,7 +409,8 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
- if(k!=='stock')$('labReturn').hidden=true
+ if(k==='live')visitLive()
+ if(k!=='stock')$('labReturn').hidden=$('bxReturn').hidden=true
  if(k==='stock')requestAnimationFrame(()=>{if(!ready||busy)return;if(!graph)openChart();else drawChart()})
  if(k==='home'&&ready&&!busy&&Date.now()-refreshAt>900000)load(chosen,true)
 }
@@ -422,7 +424,7 @@ function activeStock(s){
 }
 const dateBefore=n=>config.dates[Math.max(0,config.dates.length-1-n)]
 async function refreshTools(reset){
- initLab(reset)
+ initLab(reset);bxInit(reset)
  const end=iso(config.latest),key=dbKey()
  for(const id of ['since','until','inDate','outDate','graphEnd']){
   const b=$(id),atEnd=b.max===b.value
@@ -1221,6 +1223,244 @@ $('seeReplay').onclick=async()=>{
   watchMode(true);labResult=x;page('lab');labFinish(p,x)
  }catch(e){message('replaySummary','這次無法重算。'+e.message)}finally{disable(false)}
 }
+
+
+let watchData=null,focusPos='',pulling=false,liveErr=''
+const onHome=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches
+const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+function liveStamp(t){return t?new Date(t+28800000).toISOString().slice(5,19).replace('T',' '):'等待成交'}
+function livePos(id){return plan?.paper.positions.find(x=>x.id===id)}
+function liveLine(x){return x.hit?.why==='stop'?'停損':'停利'}
+function renderLive(){
+ const full=ready&&config.unlocked,s=full?watchData:null,paired=s?.paired,need=ios()&&!onHome()
+ message('pushHelp',need?'先用 Safari 分享選單加入主畫面，再從主畫面圖示開啟。若兩邊資料不同，可先在這裡取得通知配對碼。':full?'允許後會試送一則通知。鎖定畫面可能顯示股票代號與模擬損益。':'只收通知也可以。在已開通的 Safari 點「取得通知配對碼」，再到這裡輸入。')
+ $('codeWrap').hidden=full||need
+ $('getPin').hidden=!full
+ $('enablePush').hidden=need
+ $('tryPush').hidden=$('removePush').hidden=!paired
+ message('pushState',paired?'已綁定 1 台裝置。'+(s.lastPush?'上次推播'+(s.lastPush.code>=200&&s.lastPush.code<300?'服務已接受。':'未獲確認，請試送。'):''):s?'還沒綁定，賣出時只會留紀錄。':'')
+ message('wireNow',!full?'需要已開通的完整歷史':liveErr?'狀態待確認':!s?'正在查詢':!s.items.length?'尚未啟用':!s.active?'等待交易時段':!s.lastCheck||s.at-s.lastCheck>90000?'等待雲端確認':s.failures?'部分資料待確認':s.wire?'即時串流已連線':'正在重連，改查報價')
+ $('wireNow').parentElement.classList.toggle('online',!!(s?.active&&s.wire&&!liveErr&&s.at-s.lastCheck<90000))
+ message('liveCount',s?s.items.length+' / 5 檔已設定':'只盯你選的股票')
+ message('liveTime',s?.items.length?'雲端最近檢查　'+(s.lastCheck?liveStamp(s.lastCheck):'尚待開盤')+'（台灣時間）':'電腦關機、網頁關閉，雲端仍會按設定模擬賣出。')
+ message('liveAlert',liveErr)
+ $('activeList').innerHTML=(s?.items||[]).map(x=>'<article class="card watchCard"><div class="liveTitle"><h2>'+esc(x.id)+'　'+x.lots+' 張</h2><button data-off="'+x.ref+'">停止盯盤</button></div><p>'+(x.paused?esc(x.paused):x.hit?'已碰到'+liveLine(x)+'，'+(x.blocked?'接近跌停，':'')+'等下一筆有效成交':x.price?'最近 '+num(x.price)+' 元 · '+liveStamp(x.last):'等待啟用後的第一筆成交')+'</p><div class="liveRange"><span>跌到 '+num(x.stop)+'</span><b>整筆賣出</b><span>漲到 '+num(x.take)+'</span></div>'+(x.local?'':'<small>在其他帳戶啟用。請回原瀏覽器核對。</small>')+'</article>').join('')
+ const list=(s?plan.paper.positions:[]).filter(p=>p.mark===config.latest&&!s.items.some(r=>r.id===p.id)&&!s.sales.some(r=>r.wait&&r.id===p.id)&&!plan.paper.history.some(r=>r.id===p.id&&r.status==='待次日開盤'))
+ $('liveEdit').hidden=!list.length||s.items.length>=5
+ $('liveIntro').innerHTML=!full?'<p>請回原本開通的瀏覽器，使用完整歷史和自己的練習帳戶。</p><button data-page="help">查看資料設定</button>':!s?'<p>連線成功後可選持股。</p>':s.items.length>=5?'<p>已達免費方案上限。</p>':!plan.paper.positions.length?'<p>先到「買賣」用練習金買一檔。模擬成交後，回這裡設定價格。</p><button data-page="deal" class="primary">模擬買股票</button>':!list.length?'<p>沒有其他可設定的持股。等待成交、缺價或待入帳時無法新增。</p>':''
+ if(list.length){
+  const box=$('watchWhich'),prev=box.value,sel=focusPos||prev;focusPos=''
+  box.innerHTML=list.map(x=>'<option value="'+x.id+'">'+x.id+' '+esc(x.name||'')+' · '+x.lots+' 張</option>').join('')
+  if(list.some(x=>x.id===sel))box.value=sel
+  if(prev!==box.value||!$('stopAt').value)prepareLive()
+ }
+ $('liveHistory').innerHTML=(s?.sales||[]).slice().reverse().map(x=>'<div class="saleRow"><strong>'+x.id+' · '+liveLine(x)+'　'+signed(Math.round(x.net),' 元')+'</strong><p>'+liveStamp(x.hit.at)+' 碰到 '+num(x.hit.line)+' 元'+(x.hit.source==='minute'?'（分 K 補查）':'')+'<br>'+liveStamp(x.sold)+' 賣 '+x.lots+' 張，每股 '+num(x.fill)+' 元</p><small>'+esc(x.wait||(x.booked?'已記入練習帳戶':'回原帳戶核對'))+'</small></div>').join('')||'<p>賣出後，這裡會列出原因、時間和實際模擬賣價。</p>'
+}
+function prepareLive(){
+ const x=livePos($('watchWhich').value)
+ if(!x)return
+ const avg=x.cost/x.shares
+ message('watchCost','每股成本約 '+num(avg)+' 元（含買進費用）。最近收盤 '+num(x.price)+' 元。以下先填跌 5%、漲 10% 的例子，你可以改價。')
+ $('stopAt').value=(avg*.95).toFixed(2);$('takeAt').value=(avg*1.1).toFixed(2);showLines()
+}
+function showLines(){
+ const x=livePos($('watchWhich').value),a=+$('stopAt').value,b=+$('takeAt').value
+ if(!x)return
+ const avg=x.cost/x.shares
+ document.querySelector('#liveEdit .liveRange b').textContent=num(avg)
+ message('liveRule',a>0&&b>a?'從啟用後開始，跌到 '+num(a)+' 元或漲到 '+num(b)+' 元，等下一筆有效成交就賣出全部 '+x.lots+' 張。'+(a>=x.price||b<=x.price?'注意，最近收盤已在範圍外，可能很快觸發。':''):'請讓停損價大於 0，且比停利價低。')
+}
+$('watchWhich').onchange=prepareLive
+$('stopAt').oninput=$('takeAt').oninput=showLines
+async function liveUpdate(action='state',body={},quiet=false){
+ if(busy||pulling||!ready||!config.unlocked){if(!quiet)renderLive();return}
+ pulling=true
+ if(!quiet)disable(true)
+ try{
+  const result=await api('live',{action,...body})
+  liveErr=''
+  if(result?.items){
+   watchData=result
+   if(result.applied.length)await observe()
+   else renderAccount()
+  }
+  return result
+ }catch(e){liveErr=e.message}
+ finally{pulling=false;if(!quiet)disable(false);if(current==='live')renderLive()}
+}
+function visitLive(){
+ renderLive()
+ if(!busy&&ready&&config.unlocked)liveUpdate()
+}
+$('syncLive').onclick=visitLive
+$('armLive').onclick=async()=>{
+ const id=$('watchWhich').value
+ if(!id||busy||pulling)return
+ message('armNote','正在向雲端確認…')
+ const r=await liveUpdate('arm',{id,stop:+$('stopAt').value,take:+$('takeAt').value})
+ message('armNote',liveErr)
+ if(r){$('activeList').scrollIntoView({block:'center'});message('liveAlert',id+' 已啟用。'+(!r.paired?'若要收到訊息，請開啟手機通知。':''))}
+}
+$('activeList').onclick=async e=>{const ref=e.target.dataset.off;if(ref&&confirm('停止這檔的自動模擬賣出？原持股會保留。'))await liveUpdate('off',{ref})}
+$('getPin').onclick=async()=>{
+ const r=await liveUpdate('invite')
+ if(r){message('pinResult',r.code+'　10 分鐘內有效，請勿分享。');setTimeout(()=>message('pinResult',''),600000)}
+}
+function pushResult(r){
+ message('pushFeedback',r?.accepted?'已交給推播服務。請確認這台手機有收到測試。':liveErr||'推播還沒成功，請檢查通知權限後重試。')
+}
+$('tryPush').onclick=async()=>pushResult(await liveUpdate('test'))
+$('removePush').onclick=async()=>{if(confirm('要停止手機通知嗎？已設定的盯盤會繼續。')){await liveUpdate('unsubscribe');message('pushFeedback',liveErr||'已停止傳送通知。')}}
+$('enablePush').onclick=async()=>{
+ const full=ready&&config.unlocked,code=$('pairPin').value.trim()
+ if(!full&&!/^\d{12}$/.test(code))return message('pushFeedback','請輸入 Safari 上取得的 12 位數字。')
+ if(!('Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window))return message('pushFeedback','請從 iPhone 主畫面圖示開啟，並確認 iOS 至少是 16.4。')
+ $('enablePush').disabled=true
+ try{
+  const permission=await Notification.requestPermission()
+  if(permission!=='granted')throw Error('尚未允許通知，請到裝置設定開啟。')
+  message('pushFeedback','正在登記這支手機…')
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,r)=>setTimeout(()=>r(Error('請重新開啟主畫面圖示。')),12000))])
+  const key=Uint8Array.from(atob('BPioq-bjxVjSkC4Pw1CIjvrMhNGuZUK1s_SUtt0cN1z_0kJPl9JYa6a-0mHPD44WWUToUEAZRIKzFVgrOodNpEU'.replaceAll('-','+').replaceAll('_','/')+'='),x=>x.charCodeAt(0))
+  const sub=(await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({applicationServerKey:key,userVisibleOnly:true})).toJSON()
+  if(full){
+   const result=await liveUpdate('subscribe',{sub});pushResult(result)
+   if(result)await liveUpdate()
+  }else{
+   const res=await fetch('https://twbox-monitor.twlab-5d564d661ba2.workers.dev/pair',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,sub}),signal:AbortSignal.timeout(18000)})
+   const data=await res.json();if(!res.ok)throw Error(data.error||'配對失敗')
+   $('pairPin').value='';pushResult(data)
+  }
+ }catch(e){message('pushFeedback',e.message.match(/[\u4e00-\u9fa5]/)?e.message:'通知登記失敗。請檢查網路與通知權限，從主畫面重試。')}
+ finally{$('enablePush').disabled=false}
+}
+setInterval(()=>{if(!document.hidden&&current==='live'&&!pending.size&&watchData?.items.length&&!document.querySelector('#liveEdit :focus'))liveUpdate('state',{},true)},20000)
+
+$('research779').onclick=e=>{
+ const which=e.target.dataset.study779
+ if(!which||!ready||busy||!config.unlocked)return
+ build()
+ for(const [k,v] of Object.entries({from:'2018-12-28',to:'2025-12-31',size:'auto',minVR:1,minRS:0,rank:'amt',top:3,slots:5,exit:which==='120'?'D120':'D60'}))el(k).value=v
+ if(which==='cost')for(const k of ['fee','slip'])el(k).value=+el(k).value*2
+ dates();changed();page('trial');form.requestSubmit()
+}
+
+
+const bx=k=>$('bxForm').elements.namedItem(k),bxFields=['from','to','up','down','code','lots','k','vr','amount','min']
+let studyBox=null,bxOpt=null,bxMask=0,bxPage=0,bxSort='win',bxScroll=0,bxSub=null
+const bxFmt=v=>v==null?'—':signed(v,'%')
+const bxTags=m=>studyBox.features.filter((_,i)=>m&1<<i).join('、')||'不加其他條件'
+const bxWhen=q=>'突破 '+q.up+'% 買 · 跌破 '+q.down+'% 賣'
+function bxExample(){
+ if(!ready)return
+ const d=config.dates
+ const old=config.first<=20190101&&config.latest>=20251231
+ const o={from:old?20190101:d[Math.max(0,d.length-240)],to:old?20251231:config.latest,lots:1000,k:2,vr:1,amount:0,up:1,down:1,code:'',min:old?100:30}
+ for(const k of bxFields)bx(k).value=['from','to'].includes(k)?iso(o[k]):o[k]
+ bxExplain()
+}
+function bxExplain(){
+ const u=+bx('up').value,d=+bx('down').value
+ message('bxHint','例如前高 100 元，收盤'+(u?'到 '+num(100+u)+' 元以上':'高於 100 元')+'才買。最近低點 90 元，收盤'+(d?'到 '+num(90*(1-d/100))+' 元以下':'低於 90 元')+'才賣。都等下一個開盤成交。')
+ $('bxResult').hidden=true;message('bxMsg','')
+}
+function bxInit(reset){
+ for(const k of ['from','to']){bx(k).min=iso(config.first);bx(k).max=iso(config.latest)}
+ if(reset||!bx('from').value)bxExample()
+ $('bxResult').hidden=true;studyBox=null
+ message('bxScope',money(config.count)+' 檔可查 · '+iso(config.first)+' 至 '+iso(config.latest)+(config.unlocked?'':'。開通完整歷史可拉長年份。'))
+}
+$('bxExample').onclick=bxExample
+$('bxForm').oninput=bxExplain
+$('bxForm').onsubmit=e=>{e.preventDefault();bxRun()}
+async function bxRun(mask=0){
+ if(busy||!ready)return
+ const p=Object.fromEntries(bxFields.map(k=>[k,['from','to'].includes(k)?asNum(bx(k).value):k==='code'?bx(k).value.trim():+bx(k).value]))
+ disable(true);$('bxForm').inert=true;$('bxResult').hidden=true
+ message('bxMsg','正在逐檔檢查買賣，長區間可能需要一分鐘。')
+ const prior=$('status').textContent
+ try{
+  const result=await api('boxStudy',p)
+  studyBox=result;bxOpt=p;bxMask=mask
+  bxSub=mask?await api('boxCases',{mask}):result
+  for(const k of ['bxStatus','bxWord','bxPhase'])$(k).value=''
+  $('bxSort').value='date';bxPage=0
+  message('bxMsg','');$('bxResult').hidden=false;bxSummary();bxWhy();bxBest();bxFill(bxSub);bxTab('Why')
+  $('bxResult').scrollIntoView({block:'start'})
+ }catch(e){message('bxMsg',e.message)}
+ finally{disable(false);$('bxForm').inert=false;message('status',prior)}
+}
+function bxSummary(){
+ const {stats:s,signals}=bxSub
+ $('bxSummary').innerHTML='<small>'+iso(studyBox.first)+' 至 '+iso(studyBox.end)+' · '+bxWhen(bxOpt)+'</small>'+(bxMask?'<p>已加選 '+bxTags(bxMask)+' <button id="bxClear">取消加選</button></p>':'')+'<h2>'+money(signals)+' 次突破，結算 '+money(s.n)+' 筆</h2><div class="bxMetrics"><div><small>賺錢比例</small><b>'+pc(s.win)+'</b></div><div><small>平均每筆</small><b>'+bxFmt(s.avg)+'</b></div></div><div class="bxBar"><i style="width:'+(s.win||0)+'%"></i></div><div class="liveTitle"><strong class="bxRed">賺 '+money(s.w)+' 筆</strong><strong class="bxGreen">賠 '+money(s.loss)+' 筆</strong></div><p>打平 '+s.flat+' · 未結算 '+s.open+' · 沒買到 '+s.skip+'</p><small>每筆獨立算一張。同期大盤平均 '+bxFmt(s.index)+'，去掉最賺的一筆後，平均每筆 '+bxFmt(s.without)+'。'+(s.n<30?'結算太少，先拉長時間再判斷。':'')+'</small>'
+ if($('bxClear'))$('bxClear').onclick=()=>bxRun()
+}
+function bxTab(id){
+ for(const b of $('bxTabs').children){const yes=b.dataset.btab===id;b.setAttribute('aria-pressed',yes);$('bx'+b.dataset.btab).hidden=!yes}
+}
+$('bxTabs').onclick=e=>{if(e.target.dataset.btab)bxTab(e.target.dataset.btab)}
+function bxWhy(){
+ const {stats:s,factors}=bxSub
+ if(!s.w||!s.loss){$('bxWhy').innerHTML='<p>需要同時有賺錢和虧錢案例才能比較。試著拉長時間或降低熱度。</p>';return}
+ const ranked=factors.map((g,i)=>({i,g,a:100*g.w/s.w,b:100*g.loss/s.loss})).sort((a,b)=>Math.abs(b.a-b.b)-Math.abs(a.a-a.b))
+ function line({i,g,a,b}){
+  const diff=a-b
+  return '<details class="bxFactor"><summary><b>'+studyBox.features[i]+'</b><small>'+(Math.abs(diff)<.01?'兩邊差不多':(diff>0?'賺錢時':'虧錢時')+'多見 '+num(Math.abs(diff),1)+' 個百分點')+'</small><span class="bxRatio">賺 <i><u style="width:'+a+'%"></u></i>'+num(a,1)+'%</span><span class="bxRatio green">賠 <i><u style="width:'+b+'%"></u></i>'+num(b,1)+'%</span></summary><p>賺錢的 '+s.w+' 筆中有 '+g.w+' 筆符合。虧錢的 '+s.loss+' 筆中有 '+g.loss+' 筆符合。只看有這點的案例，勝率 '+pc(g.win)+'，平均 '+bxFmt(g.avg)+'。</p><button data-factor="'+i+'">看符合的案例</button></details>'
+ }
+ $('bxWhy').innerHTML='<h2>賺和賠，哪裡不一樣？</h2><p>每 100 筆賺錢或虧錢的案例中，有幾筆有這個特徵？差距最大的排前面。點開看實際筆數。</p>'+ranked.map(line).join('')+'<small>以上是整段期間的描述，差距不代表原因。到「找組合」看後段驗證。</small>'
+}
+$('bxWhy').onclick=e=>{if(e.target.dataset.factor!=null){$('bxFactor').value=String(1<<+e.target.dataset.factor);$('bxStatus').value=$('bxWord').value=$('bxPhase').value='';bxTab('Rows');bxList(0)}}
+function bxBest(){
+ const s=studyBox,arr=s[bxSort],ref=s.baseline.test
+ function rankRow(x,i){
+  const a=x.train,b=x.test,small=b.n<30||(!bxOpt.code&&b.stocks<10),v=bxSort
+  const text=small?'後段樣本不足，先不下結論。':!ref.n?'原設定後段無結算案例，無法比較。':b[v]<=ref[v]?'後段沒有超過原設定。':b.avg<=0?'後段平均仍虧損。':b.avg<=b.index?'後段平均仍未贏過同期大盤。':'後段平均高於同期大盤，仍需更多資料確認。'
+  return '<div class="bxRank"><b>'+(i+1)+'　'+bxWhen(x)+'</b><p>'+bxTags(x.mask)+'</p><div class="bxTable"><span></span><span>筆數</span><span>勝率</span><span>每筆平均</span>'+[['前段',a],['後段',b]].map(([name,t])=>'<b>'+name+'</b><span>'+money(t.n)+'</span><span>'+pc(t.win)+'</span><span>'+bxFmt(t.avg)+'</span>').join('')+'</div><p>'+text+'</p><small>後段 '+b.stocks+' 檔，未結算 '+b.open+' 筆。同期大盤 '+bxFmt(b.index)+'。扣掉最大獲利後平均 '+bxFmt(b.without)+'。</small><button data-rerun="'+i+'">套用這組，看所有案例</button></div>'
+ }
+ $('bxBest').innerHTML='<h2>先找規則，再換時間驗證</h2><p>用前 70% 交易日找出'+(bxSort==='win'?'勝率':'平均報酬')+'最高的組合。後 30% 只看結果，不參加排名。</p><div class="boxTabs"><button data-objective="win" aria-pressed="'+(bxSort==='win')+'">勝率優先</button><button data-objective="avg" aria-pressed="'+(bxSort==='avg')+'">收益優先</button></div><p>後段從 '+iso(s.after)+' 起。原設定未加選前，後段 '+ref.n+' 筆，勝率 '+pc(ref.win)+'，平均 '+bxFmt(ref.avg)+'。</p><details><summary>這次比較了 '+s.total+' 組，'+s.eligible+' 組可排名</summary><p>買賣幅度各測 0%、1%、2% 和你的設定，配合 10 個特徵中的零到兩項。固定熱度和高低點確認天數。前段至少 '+bxOpt.min+' 筆，'+(bxOpt.code?'限這一檔':'且至少 10 檔')+'。跨越分界或前段未結算的訊號不參與排名。後段已看過，嘗試越多次越可能碰巧挑中。</p></details>'+(arr.length?arr.map(rankRow).join(''):'<p>沒有足夠案例可排名。請拉長日期或放寬條件。</p>')
+}
+$('bxBest').onclick=e=>{
+ const {objective,rerun}=e.target.dataset
+ if(objective){bxSort=objective;bxBest()}
+ if(rerun!=null&&!busy){const q=studyBox[bxSort][+rerun];bx('up').value=q.up;bx('down').value=q.down;bxExplain();bxRun(q.mask)}
+}
+const bxKinds={win:'賺錢',loss:'虧錢',flat:'打平',open:'未結算',skip:'沒買到'}
+function bxFill(result){
+ const {rows,n}=result
+ if(!$('bxFactor')){
+  $('bxStatus').parentElement.insertAdjacentHTML('afterend','<select id="bxFactor" aria-label="加看特徵"></select>')
+  $('bxFactor').onchange=()=>bxList(0)
+ }
+ if(result===bxSub)$('bxFactor').innerHTML='<option value="0">不另限特徵</option>'+studyBox.features.map((s,i)=>'<option value="'+(1<<i)+'">'+s+'</option>').join('')
+ message('bxN','共 '+money(n)+' 筆，點開看買賣過程與條件。')
+ message('bxPage',n?(bxPage+1)+' / '+Math.ceil(n/15):'沒有符合的案例')
+ $('bxNext').disabled=(bxPage+1)*15>=n;$('bxPrev').disabled=!bxPage;$('bxCSV').disabled=!n
+ $('bxCases').innerHTML=rows.map((x,i)=>{
+  const pair=(a,b)=>'<div class="liveTitle"><span>'+a+'</span><b>'+b+'</b></div>'
+  return '<details class="bxFactor"><summary><b>'+x.id+' '+esc(x.name)+'　'+bxKinds[x.status]+' '+(x.ret!=null?bxFmt(x.ret):'')+'</b><small>'+iso(x.date)+' 突破 · '+(x.net!=null?signed(Math.round(x.net),' 元'):x.why)+'</small></summary><p>'+iso(x.highDay)+' 前高 '+num(x.top)+'，'+iso(x.lowDay)+' 前低 '+num(x.low)+'。突破日收 '+num(x.close)+' 元，超過前高 '+pc(x.breakout)+'。</p>'+(x.buy?'<p>'+iso(x.buy)+' 開盤買 '+num(x.entry)+' 元。最新防守依 '+iso(x.defend)+' 低點，門檻 '+num(x.line)+' 元。'+(x.trigger?iso(x.trigger)+' 收盤跌破。':'')+(x.end?iso(x.end)+(x.exit?' 開盤賣 '+num(x.exit)+' 元。':x.why):x.why+'，估計 '+bxFmt(x.floating))+'</p>':'')+
+  pair('平常成交',money(x.avg)+' 張')+pair('每天約',money(x.turn)+' 萬元')+pair('當天成交量',num(x.ratio)+' 倍')+pair('近 20 天領先大盤',signed(x.rs,' 點'))+pair('前高比前低高',pc(x.width))+pair('日均波動占股價',pc(x.av))+pair('離前高',x.age+' 天')+pair('離 20 天均價',bxFmt(x.dist))+pair('當日收盤位置',pc(x.location))+(x.buy?pair('持有時最高／最低漲跌',bxFmt(x.best)+' / '+bxFmt(x.adverse)):'')+'<small>符合的特徵　'+bxTags(x.bits)+'</small><button data-bchart="'+i+'">看突破日線圖</button>'+(x.buy&&x.exit?'<button data-bsale="'+i+'">看買賣位置</button>':'')+'</details>'
+ }).join('')
+ $('bxCases').onclick=e=>{
+  const {bchart,bsale}=e.target.dataset,x=rows[+(bchart??bsale)]
+  if(!x||busy)return
+  bxScroll=scrollY;jumpChart(x.id,bchart!=null?x.date:x.end,bchart!=null?null:{buy:x.buy,sell:x.end});$('bxReturn').hidden=false
+ }
+}
+async function bxList(page,csv=false){
+ if(busy)return
+ const p={mask:bxMask|+$('bxFactor').value,status:$('bxStatus').value,phase:$('bxPhase').value,word:$('bxWord').value.trim(),order:$('bxSort').value,page,csv}
+ disable(true)
+ try{
+  const result=await api('boxCases',p)
+  if(csv){download(result,'箱型案例-'+bxOpt.from+'-'+bxOpt.to+'.csv','text/csv;charset=utf-8');return}
+  bxPage=page;bxFill(result);$('bxTabs').scrollIntoView()
+ }catch(e){message('bxN',e.message)}finally{disable(false)}
+}
+$('bxPrev').onclick=()=>bxList(bxPage-1);$('bxNext').onclick=()=>bxList(bxPage+1)
+$('bxFind').onclick=()=>bxList(0);$('bxCSV').onclick=()=>bxList(0,true)
+for(const id of ['bxSort','bxStatus','bxPhase'])$(id).onchange=()=>bxList(0)
+$('bxReturn').onclick=()=>{page('boxRoom');window.scrollTo(0,bxScroll)}
+
 
 
 boot()

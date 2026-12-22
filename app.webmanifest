@@ -1,0 +1,18 @@
+{
+  "name": "台股練習室",
+  "short_name": "台股練習室",
+  "lang": "zh-Hant",
+  "display": "standalone",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#edf5ff",
+  "theme_color": "#edf5ff",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ]
+}

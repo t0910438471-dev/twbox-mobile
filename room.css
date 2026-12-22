@@ -339,3 +339,12 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #guard796 #steps796 span b{display:block;font-size:14px;color:inherit}
 #guard796 #steps796 span[aria-current=true] b{color:#fff!important;-webkit-text-fill-color:#fff}
 #steps796 span[aria-current=true]{background:#0b645f;color:#fff;box-shadow:0 3px 7px #17355425}
+
+#switch787 [data-vwx797]{grid-column:1/-1;border:0;color:white;background:linear-gradient(120deg,#153f7c,#08655f);min-height:44px}
+#detail797{margin:12px 0;padding:14px;color:#16425c;line-height:1.55;background:linear-gradient(140deg,#fff,#eff5fc);border:1px solid #c9d9e7;border-radius:16px;box-shadow:0 5px 14px #1135580a}
+#detail797 #idea797{font-size:16px;color:#194b88}
+#example797{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+#example797 span{font-size:12px;text-align:center;background:#dfeaf7;color:#204769;border-radius:10px;padding:9px 1px}
+#example797 span:last-child{background:#ccede6;color:#084943}
+#detail797 #example797 b{display:block;font-size:15px;color:inherit}
+#detail797 summary{font-size:14px;font-weight:650;color:#125799;cursor:pointer}

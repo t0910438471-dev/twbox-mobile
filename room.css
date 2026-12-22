@@ -298,3 +298,17 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 .lots792 i.keep{background:var(--tone)}
 #pair790 .key792{font-size:13px;color:var(--tone);font-weight:600}
 @media(min-width:600px){#switch787 [data-jump787="M"]{grid-column:span 3}#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 3}}
+
+#switch787 [data-jump787="M"],#switch787 [data-lm792],#switch787 [data-mn793]{grid-column:span 1}
+#switch787 [data-lm792],#switch787 [data-mn793]{background:#173e6a;color:white;border:0;font-size:13px}
+#calm793 details{background:#fff;border:1px solid #cbddec;border-radius:13px;padding:10px;margin:11px 0;color:#274661}
+#calm793 summary{font-weight:bold;font-size:14px;color:#175484;cursor:pointer}
+#calm793 label{display:block;margin:12px 0 4px;font-size:14px}
+#calm793 input{width:100%;min-width:0;accent-color:#137164;font-size:16px}
+#av793{height:34px;padding:0}
+.size793{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;font-size:13px}
+.size793 div{padding:9px 4px;background:#eef4fb;border-radius:12px}
+.size793 div+div{background:#ddf4ef;color:#135e52}
+.size793 b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+#calm793 small{font-size:13px;line-height:1.5;display:block}
+@media(min-width:600px){#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 1}}

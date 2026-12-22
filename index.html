@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=792"><script defer src="./practice.js?v=792"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=793"><script defer src="./practice.js?v=793"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -18,7 +18,7 @@
 <div class="idx784"><span>加權指數</span><b id="bench784"></b><span>最大回落</span><b id="indexDD784"></b></div>
 <p id="stable784" role="status"></p>
 <details id="graph784"><summary>看走勢和判斷方法</summary>
-<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button><button data-set787="HI" aria-pressed="false">H 和 I</button><button data-set787="FGHI" aria-pressed="false">F 到 I</button><button data-set787="JK" aria-pressed="false">J 和 K</button><button data-set787="IJK" aria-pressed="false">I、J、K</button><button data-set787="JKL" aria-pressed="false">J、K、L</button><button data-set787="LM" aria-pressed="false">L 和 M</button></div><div id="pair790" hidden></div><div id="line784"></div><p id="blocks784"></p>
+<div class="graphs787"><button data-set787="all" aria-pressed="true">全部</button><button data-set787="EFG" aria-pressed="false">E、F、G</button><button data-set787="FG" aria-pressed="false">F 和 G</button><button data-set787="FGH" aria-pressed="false">F、G、H</button><button data-set787="HI" aria-pressed="false">H 和 I</button><button data-set787="FGHI" aria-pressed="false">F 到 I</button><button data-set787="JK" aria-pressed="false">J 和 K</button><button data-set787="IJK" aria-pressed="false">I、J、K</button><button data-set787="JKL" aria-pressed="false">J、K、L</button><button data-set787="LM" aria-pressed="false">L 和 M</button><button data-set787="MN" aria-pressed="false">M 和 N</button><button data-set787="LN" aria-pressed="false">L 和 N</button></div><div id="pair790" hidden></div><div id="line784"></div><p id="blocks784"></p>
 <p>用相同收盤日期比。報酬含持股估值與費用。勝率只看已賣出或認列全損的交易。最大回落是從先前最高的收盤資產跌下來最深的一次。</p>
 <p>至少兩組啟用、同時追蹤 60 個交易日，每組至少結算 20 筆才評比。先找報酬為正又贏大盤、勝率達 60%、最大回落不超過 15% 的策略。每 20 天比一次，至少三分之二的完整區段要領先大盤。先比領先次數，再比回落較小、超越大盤較多。未達標就不選。</p>
 <p>換條件或加入新組會縮短共同期間。舊持股沿用原規則，等它們結清再比較。暫停新買進的組別不列入比較。歷史帳戶保留。</p>
@@ -37,7 +37,15 @@
 <div id="totals781"></div></article>
 <article class="card watchCard" id="hybrid788" hidden>
 <div class="liveTitle"><h2>盤中防跌，收盤保住獲利</h2><strong id="check788"></strong></div>
-<p id="allocation788"></p><div id="guide790" hidden><strong id="focus790"></strong><p id="how790"></p><div id="split791" hidden><div class="lots791"><b>買 5 張</b> → <b>先賣 2 張</b> → <b>留 3 張</b></div>只買 1 張就不拆。分批賣出的錢先回到現金，賣完才算一次勝負。</div><details><summary>為什麼有些強勢股沒入選？</summary><p>還要比大盤多漲至少 5 個百分點，而且不能離平均價太遠。假如近 20 天平均價是 100 元，今天收在 100 元到未滿 110 元才符合。收在 110 元就跳過。</p></details></div><div id="edge789" hidden>多一道選股條件　<b>近 20 天領先大盤至少 5 個百分點</b>例如大盤漲 3%，股票至少要漲 8%。</div>
+<p id="allocation788"></p><div id="guide790" hidden><strong id="focus790"></strong><div id="calm793" hidden><p>看最近 14 天，每天上下跳動的幅度連同跳空一起算。平均不超過股價的 3.5% 才入選。每檔預算上限仍是 14%。</p>
+<details id="demo793"><summary>動手試算　波動越大，買得越少？</summary>
+<p>這是研究試算，不改變任何帳戶。假設可用現金 100 萬元，沒有其他持股。</p>
+<label for="price793">每股價格（元）</label><input id="price793" type="number" min="1" max="100000" step="0.01" value="25" inputmode="decimal">
+<label for="av793">平均波動 <b id="pct793"></b></label><input type="range" id="av793" min="1" max="10" step="0.1" value="3.5">
+<div class="size793"><div>N 組原規則<b id="fixed793"></b></div><div>波動調整示例<b id="flex793"></b></div></div>
+<p id="ex793" aria-live="polite"></p>
+<small>示例放寬波動門檻，以 14% 乘上 3.5% 除以目前波動，最少編列 5%、最多 20%。只買整張並預留手續費和滑價。其他選股條件假設都符合。</small>
+</details></div><p id="how790"></p><div id="split791" hidden><div class="lots791"><b>買 5 張</b> → <b>先賣 2 張</b> → <b>留 3 張</b></div>只買 1 張就不拆。分批賣出的錢先回到現金，賣完才算一次勝負。</div><details><summary>為什麼有些強勢股沒入選？</summary><p>還要比大盤多漲至少 5 個百分點，而且不能離平均價太遠。假如近 20 天平均價是 100 元，今天收在 100 元到未滿 110 元才符合。收在 110 元就跳過。</p></details></div><div id="edge789" hidden>多一道選股條件　<b>近 20 天領先大盤至少 5 個百分點</b>例如大盤漲 3%，股票至少要漲 8%。</div>
 <div class="steps786"><div>盤中跌到<b id="stop789">−8% 停損</b></div><div>收盤漲到<b>+20% 啟動</b></div><div>收盤回跌<b>10% 賣出</b></div></div>
 <p>假設買在 100 元，起初盤中跌到 <span id="example789">92</span> 元就觸發停損。盤中一度漲到 120 元，收盤只有 118 元，還不啟動停利。</p>
 <details><summary>什麼時候才會賣？</summary><p>收盤達 120 元才啟動。假如最高收盤來到 130 元，之後收盤跌到 117 元或更低，等下一個可成交開盤賣出。收盤跌破箱底 2% 也會安排賣出。</p><p>盤中停損看已結束的一分鐘線。觸發後用下一根有成交的開盤價，等該分鐘結束才記帳。缺報價或接近跌停時，成交可能延到隔天。</p><p><span id="screen789">與 F、G 採用相同選股條件。</span>按預算買整張，隔天開盤接近漲停、超出預算或沒及時取得開盤價就不買。可暫停或恢復新買進。</p></details>

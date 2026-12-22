@@ -76,7 +76,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=781')
+ worker=new Worker('./worker.js?v=782')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -1707,28 +1707,67 @@ $('bxReturn').onclick=()=>{page('boxRoom');window.scrollTo(0,bxScroll)}
 
 
 
+function describe782(stop,take){
+ return '例如買在 100 元，跌到 '+num(100-stop)+' 元或漲到 '+num(100+take)+' 元就觸發。等下一筆可成交報價賣出，價格可能不同。'
+}
+function draw782(z){
+ const v=z.live,r=z.risk
+ if(!v||!r)throw Error('請先重新整理，確認新版雲端設定。')
+ const stale=v.active&&(!v.check||Date.now()-v.check>90000)
+ const label=!v.ids.length?'等待入選':!v.active?'等交易時段':stale?'待確認':v.bad?'部分報價延遲':v.wire?'即時連線':'定期查價'
+ message('wire782',label)
+ $('wire782').classList.toggle('active',label==='即時連線')
+ message('feed782',(!v.ids.length?'沒有待買或持股，先保留現金。':v.active?'追蹤 '+v.ids.length+' 檔。'+(v.check?'最近核對 '+liveStamp(v.check)+'。':'等待有效成交。'):'下次開盤自動檢查 '+v.ids.length+' 檔。')+'關閉網頁也會執行。')
+ message('sl782','−'+r.stop+'%');message('tp782','+'+r.take+'%')
+ message('example782',describe782(r.stop,r.take))
+ if(!$('edit782').open){
+ $('stop782').value=r.stop;$('take782').value=r.take;preview782()
+ }
+}
+function preview782(){
+ const a=$('stop782'),b=$('take782')
+ const valid=a.checkValidity()&&b.checkValidity()
+ message('calc782',valid?describe782(+a.value,+b.value):'請填 0.5 至 50，最多一位小數。')
+ $('save782').disabled=!valid
+ return valid
+}
+$('stop782').oninput=$('take782').oninput=preview782
+$('save782').onclick=async()=>{
+ if(!preview782()||cloudBusy||!cloudState)return
+ const stop=+$('stop782').value,take=+$('take782').value
+ if(!confirm('下一筆模擬買進開始，跌 '+stop+'% 停損、漲 '+take+'% 停利。已持有股票維持原設定。確定儲存？'))return
+ await sync781('risk',{stop,take})
+ if(cloudState.risk.stop===stop&&cloudState.risk.take===take)$('edit782').open=false
+}
+function refresh782(){
+ if(current==='cloud781'&&ready&&!busy&&!cloudBusy&&!document.hidden&&config?.unlocked&&!$('edit782').open)sync781()
+}
+setInterval(()=>{if(cloudState?.live?.active&&cloudState.live.ids.length)refresh782()},20000)
+document.addEventListener('visibilitychange',refresh782)
+
+
 let cloudState=null,cloudBusy=false
 function draw781(z){
  const b=z.book,p=z.p,universe=new Map(config.universe.map(x=>[x.id,x.name])),name=id=>esc(id+' '+(universe.get(id)||''))
  const ids=rows=>rows.map(x=>x.id).join('、')||'無'
  const moneyChange=x=>signed(Math.round(x),' 元')
- const row=x=>'<p>'+name(x.id)+' · '+esc(x.type)+(x.price?' '+num(x.price)+' 元':'')+(x.net==null?'':'　'+moneyChange(x.net))+'</p>'
- const held=b.held.filter(x=>x.fire)
+ const row=x=>'<p>'+(x.time?liveStamp(x.time).slice(6)+'　':'')+name(x.id)+' · '+esc(x.type)+(x.why?'（'+esc(x.why)+'）':'')+(x.price?' '+num(x.price)+' 元':'')+(x.net==null?'':'　'+moneyChange(x.net))+'</p>'
+ const held=b.held.filter(x=>x.fire||x.hit)
  const status=z.active?'自動執行中':'已暫停新買進'
  const warning=z.problem?'讀取失敗，已保留上次結果，雲端會再試。':z.waiting?'等候資料補齊，未補齊的日期不交易。':''
- message('preview781',warning||iso(z.day).slice(5)+' · '+(z.active?z.list.length+' 檔入選':'暫停買入')+' · '+(z.paired?'已綁定通知':'尚未綁定通知'))
- message('notice781',warning+'最近檢查 '+(z.checked?liveStamp(z.checked):'等待排程')+'（台灣時間）。只有新交易日才結算。')
- message('state781',status);message('date781',iso(z.day).slice(5)+' 收盤')
+ message('preview781',warning||iso(z.day).slice(5)+' · '+(z.active?b.held.length+' 檔持有':'暫停買入')+' · '+(z.paired?'已綁定通知':'尚未綁定通知'))
+ draw782(z);message('notice781',warning+'選股資料至 '+iso(z.day)+' · 台灣時間')
+ message('state781',status);message('date781',z.live.date?iso(z.live.date).slice(5)+' 盤中紀錄':'選股與交易')
  message('pair781',z.paired?'已綁定一台裝置。新結果會發送到該裝置。':'尚未綁定。點「手機通知」允許並試送。')
  message('value781',money(b.nav));message('pnl781','累計 '+moneyChange(b.nav-1e6))
- $('totals781').innerHTML=['可用現金|'+money(b.cash),'持股|'+b.held.length+' / 5','最大回落|'+pc(b.dd)].map(t=>'<div>'+t.split('|')[0]+'<b>'+t.split('|')[1]+'</b></div>').join('')
- $('news781').innerHTML='<div class="queue781">下次開盤待買　<b>'+ids(b.orders)+'</b><br>下次開盤待賣　<b>'+ids(held)+'</b></div>'+(z.log.map(row).join('')||'<p>當日沒有模擬成交。</p>')+(z.active&&!b.orders.length?'<small>'+(z.list.length?'未預約買進。可能剛啟用、已持有、預算不足或沒有空位。':'沒有符合的股票，先留現金。')+'</small>':'')
+ $('totals781').innerHTML=['可用現金|'+money(b.cash),'持股|'+b.held.length+' / 5','收盤回落最大|'+pc(b.dd)].map(t=>'<div>'+t.split('|')[0]+'<b>'+t.split('|')[1]+'</b></div>').join('')
+ $('news781').innerHTML='<div class="queue781">已預約買進　<b>'+ids(b.orders)+'</b><br>等待賣出　<b>'+ids(held)+'</b></div>'+(z.log.map(row).join('')||'<p>當日沒有模擬成交。</p>')+(z.active&&!b.orders.length&&!z.live.date?'<small>'+(z.list.length?'未預約買進。可能剛啟用、已持有、預算不足或沒有空位。':'沒有符合的股票，先留現金。')+'</small>':'')
  message('count781','查看入選名單（'+z.list.length+' 檔）')
  $('hits781').innerHTML=z.list.map(x=>'<div class="bxLine"><b>'+name(x.id)+'</b><p>收盤 '+num(x.close)+' 元，前高 '+num(x.top)+' 元。成交量是平常 '+num(x.ratio)+' 倍。</p>'+(config.dates.includes(z.day)?'<button data-eod="'+x.id+'">看走勢</button>':'請先更新本機行情再看圖。')+'</div>').join('')||'今天沒有股票過關。'
  message('held781','持股與損益（'+b.held.length+' 檔）')
- $('hold781').innerHTML=b.held.map(x=>'<div class="bxLine"><b>'+name(x.id)+'　'+moneyChange(x.net)+'</b><p>'+iso(x.buy)+' 買進 · 防守價 '+num(x.limit)+' 元。'+(x.fire?'待賣出。':'')+(x.missing?'缺價 '+x.missing+' 天，先沿用上次估值。':'')+'</p></div>').join('')||'目前沒有持股。'
+ $('hold781').innerHTML=b.held.map(x=>'<div class="bxLine"><b>'+name(x.id)+'　'+moneyChange(x.net)+'</b><p>'+iso(x.buy)+' 買進 · 最近 '+num(x.price)+' 元<br>停損 '+num(x.stop)+' 元 · 停利 '+num(x.take)+' 元<br>收盤防線 '+num(x.limit)+' 元。'+(x.paused?'暫停，等盤後核對。':x.hit||x.fire?'待賣出。':'')+(x.missing?'缺價 '+x.missing+' 天。':'')+'</p></div>').join('')||'目前沒有持股。'
  $('journal781').innerHTML=b.journal.slice().reverse().map(j=>'<div class="bxLine"><b>'+iso(j.day)+' · '+j.count+' 檔入選</b><p>資產 '+money(j.nav)+' 元</p>'+j.log.map(row).join('')+'</div>').join('')||'從啟用後的第一個新交易日開始記錄。'
- message('rule781',(p.code?'只看 '+p.code+'。':'')+'收盤突破最近高點 '+p.up+'% 才買，跌破最近低點 '+p.down+'% 就賣。高低點左右各看 '+p.k+' 天。')
+ message('rule781',(p.code?'只看 '+p.code+'。':'')+'收盤突破最近高點 '+p.up+'% 才買，收盤跌破最近低點 '+p.down+'% 就等下次開盤賣。高低點左右各看 '+p.k+' 天。')
  $('terms781').innerHTML=['過去 20 天平均每天至少 '+p.lots+' 張，當天成交量至少是平常 '+p.vr+' 倍。',...(p.amount?['平常至少成交 '+p.amount+' 萬元。']:[]),...labels780(p)].map(x=>'<li>'+esc(x)+'</li>').join('')
  message('toggle781',z.active?'暫停新買進':'恢復選股買進')
  $('cloudBody').hidden=false
@@ -1743,13 +1782,13 @@ async function sync781(action='state',p){
  }
  cloudBusy=true
  for(const k of ['sync781','toggle781','enable781','apply781'])if($(k))$(k).disabled=true
- message('notice781','正在核對雲端帳戶…')
+ if(!cloudState||action!=='state')message('notice781','正在核對雲端帳戶…')
  try{
  const body={p,revision:cloudState?.revision,day:cloudState?.day}
  const z=await api('eod',{action,body})
  if(!z.ready||!config.unlocked)throw Error('雲端帳戶尚未就緒。')
  cloudState=z;draw781(z)
- if(action!=='state'){page('cloud781');message('notice781',z.active?'已套用。從下一次更新的收盤開始，舊訊號不補買。':'已停止新增買進。原有持股會繼續檢查賣出。')}
+ if(action==='risk')message('notice781','已儲存。將從下一筆模擬買進開始套用。');else if(action!=='state'){page('cloud781');message('notice781',z.active?'已套用。從下一次更新的收盤開始，舊訊號不補買。':'已停止新增買進。原有持股會繼續檢查賣出。')}
  }catch(e){
  message('notice781',e.message+' 請重新整理確認狀態。');message('preview781','連線待確認 · 點此重試')
  if(action!=='state')alert(e.message)

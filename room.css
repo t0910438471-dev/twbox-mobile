@@ -348,3 +348,11 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #example797 span:last-child{background:#ccede6;color:#084943}
 #detail797 #example797 b{display:block;font-size:15px;color:inherit}
 #detail797 summary{font-size:14px;font-weight:650;color:#125799;cursor:pointer}
+
+#switch787 [data-four798],button[data-set787="four798"]{grid-column:1/-1;min-height:44px}
+#switch787 [data-four798]{background:linear-gradient(112deg,#122e52,#09665f);border:0;color:white;font-weight:700}
+#pair790.four798:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pair790.four798 section{padding:12px 5px;border-radius:14px;border-top:3px solid var(--tone);box-shadow:0 3px 8px #0c324109}
+#pair790.four798 strong{font-size:14px}
+#pair790.four798 small{white-space:normal;font-size:12px}
+@media(min-width:780px){#pair790.four798:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}}

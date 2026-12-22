@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=782"><script defer src="./practice.js?v=782"></script></head>
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=783"><script defer src="./practice.js?v=783"></script></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
 <main>
@@ -18,13 +18,19 @@
 <article class="card watchCard" id="day782">
 <div class="liveTitle"><h2>盤中自動買賣</h2><strong id="wire782"></strong></div>
 <p id="feed782"></p>
-<div id="targets782"><div>跌到這裡停損<b id="sl782"></b></div><div>漲到這裡停利<b id="tp782"></b></div></div>
+<div id="targets782"><div>跌到這裡停損<b id="sl782"></b></div><div><span id="mode783">停利方式</span><b id="tp782"></b></div><div id="trailBox783">從高點回跌<b id="drop783"></b></div></div>
+<div id="demo783"></div>
 <small id="example782"></small>
-<details id="edit782"><summary>調整新買進的停損和停利</summary>
-<div class="fields782"><label>跌幾 % 就賣<input type="number" id="stop782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label><label>漲幾 % 就賣<input type="number" id="take782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label></div>
-<p id="calc782"></p><button id="save782" class="wide primary">儲存新條件</button>
-<small>每項可填 0.5 到 50。已持有的股票繼續沿用原設定。</small>
+<details id="edit782"><summary>調整賣法或套用選股組合</summary>
+<label>選股條件<select id="pick783"><option value="-1">保留目前選股，只改賣法</option><option value="0">箱型 · 看成交熱度</option><option value="1">綜合 · 大盤強、波動小</option><option value="2">收益 · 多等一點再進場</option><option value="3">低波動強勢 · 領先大盤</option><option value="4">量價趨勢 · 成交放大</option></select></label>
+<p id="terms783"></p>
+<label>賣出方式<select id="modeSelect783"><option value="trail">移動停利 · 從高點回跌才賣</option><option value="fixed">固定停利 · 漲到目標就賣</option></select></label>
+<div class="fields782"><label>跌幾 % 停損<input type="number" id="stop782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label><label><span id="when783">漲幾 % 啟動</span><input type="number" id="take782" inputmode="decimal" min="0.5" max="50" step="0.1" required></label></div>
+<label id="dropWrap783">從最高價回跌幾 % 才賣<input id="trail783" type="number" inputmode="decimal" min="0.5" max="50" step="0.1" value="5" required></label>
+<p id="calc782" role="status"></p><button id="save782" class="wide primary">套用到雲端模擬</button>
+<small>各項可填 0.5 到 50。已持有的股票沿用原設定，收盤跌破箱底也會準備賣出。觸價和實際模擬賣價可能不同。</small>
 </details></article>
+
 
 <article class="card watchCard">
 <div class="liveTitle"><h2 id="date781">收盤結果</h2><button id="push781">手機通知</button></div>

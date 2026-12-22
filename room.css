@@ -393,3 +393,12 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 #switch787 [data-aj7111]{background:linear-gradient(130deg,#084267,#086761);border:0;color:white;box-shadow:0 4px 10px #13557525}
 #switch787 [data-jump787="AJ"]{border-color:#137970}
 #pair790.risk7111 small,#pair790.risk7111 strong{overflow-wrap:anywhere}
+
+#switch787 [data-go7112],button[data-set787="trio7112"]{grid-column:1/-1;min-height:44px}
+#switch787 [data-go7112]{background:linear-gradient(125deg,#133b69,#05675c);border:0;color:white;box-shadow:0 5px 14px #153e5626}
+#switch787 [data-jump787="AK"],#switch787 [data-jump787="AL"]{border-color:#11776a}
+#weak7112 p{color:#104767;margin:9px 0;font-weight:600}
+#weak7112 button{padding:7px 2px;font-size:14px;min-height:44px}
+#weak7112 button[aria-pressed=true]{background:#09675d;color:white}
+#pair790.trio7112 section>small:first-of-type{min-height:3.3em;display:block}
+#pair790.trio7112 strong,#pair790.trio7112 small{overflow-wrap:anywhere}

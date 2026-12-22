@@ -312,3 +312,13 @@ nav button{width:19%;font-size:14px;gap:3px;padding:4px 0}nav button[aria-curren
 .size793 b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 #calm793 small{font-size:13px;line-height:1.5;display:block}
 @media(min-width:600px){#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 1}}
+
+#switch787 [data-op794]{grid-column:span 2;border:0;color:white;background:linear-gradient(120deg,#103966,#0b756c)}
+#dyn794 details{background:#fff;border:1px solid #c9dfea;border-radius:14px;padding:12px;margin:12px 0;color:#183e5d}
+#dyn794 summary{font-size:14px;color:#105a78;cursor:pointer;font-weight:650}
+#dyn794 label,#dyn794 small{display:block;margin-top:8px;font-size:13px}
+#dyn794 input{min-width:0;width:100%;accent-color:#126e78;font-size:16px}
+#av794{height:38px;padding:0}
+#dyn794 .size793 div{padding:12px 3px}
+#dyn794 .size793 b{margin:3px 0}
+@media(min-width:600px){#switch787{grid-template-columns:repeat(8,minmax(0,1fr))}#switch787 [data-pair790],#switch787 [data-three791]{grid-column:span 2}}

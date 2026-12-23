@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7140')
+ worker=new Worker('./worker.js?v=7141')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -2527,6 +2527,54 @@ $('hits781').onclick=e=>{if(e.target.dataset.eod&&!busy)jumpChart(e.target.datas
 
 boot()
 
+function similar41(){
+ const extra=['均線轉強','靠近前高','跌時抗跌','穩步上行']
+ const goals=['最常賺','跌得最少','累積賺最多']
+ function features(I,t,m){
+ const curve=Array.from({length:61},(_,i)=>100*(I[t-60+i]/I[t-60]-1))
+ let variance=0,peak=0,dd=0
+ for(let j=t-19;j<=t;j++)variance+=(100*(I[j]/I[j-1]-1))**2
+ for(let j=t-59;j<=t;j++){peak=Math.max(peak,I[j]);dd=Math.max(dd,100*(1-I[j]/peak))}
+ const gap=100*(I[t]/m.ma60-1),vol=Math.sqrt(variance/20),rise=curve[60]
+ const phase=m.change<=0?(gap>0?'高位整理':'走勢偏弱'):gap<=0?'低位反彈':m.prev<=m.old?'重新站穩':m.change>=8?'短線急漲':m.wide<50?'少數撐盤':dd>=6?'震盪走高':'平穩走高'
+ return {date:m.date,kind:m.kind,wide:m.wide,change:m.change,curve,gap,vol,rise,dd,phase}
+ }
+ function dist(a,b){
+ let shape=0
+ for(let j=5;j<=60;j+=5)shape+=((a.curve[j]-b.curve[j])/6)**2/12
+ return Math.sqrt(.4*shape+.2*((a.wide-b.wide)/20)**2+.2*((a.gap-b.gap)/5)**2+.2*((a.vol-b.vol)/.7)**2)
+ }
+ function nearest(data,at,n){
+ const ref=data[at]
+ return data.slice(0,at).filter(b=>b.end&&b.end<=ref.date).map(b=>({b,d:dist(ref,b)})).sort((x,y)=>x.d-y.d||y.b.date-x.b.date).slice(0,n)
+ }
+ const compound=rs=>100*(rs.reduce((a,r)=>a*(1+r/100),1)-1)
+ function summary(paths){
+ let high=1,nav=1,dd=0,n=0,w=0,paid=0,hit=0,good=0,ex=1
+ const byId=new Map(),runs=[],idx=[],stress=[]
+ for(const [p,b] of paths){
+ for(const v of p.values){high=Math.max(high,nav*v);dd=Math.max(dd,100*(1-nav*v/high))}
+ nav*=1+p.ret/100;hit+=+(p.ret>b.idx);good+=+(p.ret>0);runs.push(p.ret);idx.push(b.idx);stress.push(p.stress)
+ let invested=0
+ for(const r of p.rows){n++;w+=+(r.net>0);invested+=r.paid;byId.set(r.id,(byId.get(r.id)||0)+r.net)}
+ paid+=invested;ex*=1+b.idx/100*invested/1e6
+ }
+ const top=[...byId].filter(t=>t[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(t=>t[0])
+ const noTop=compound(paths.map(([p])=>p.rows.filter(r=>!top.includes(r.id)).reduce((a,r)=>a+r.net,0)/1e4))
+ const rest=runs.map((r,i)=>[r,idx[i]]).sort((a,b)=>b[0]-a[0]).slice(3)
+ return {months:runs.length,n,w,win:n?100*w/n:null,used:runs.length?paid/1e4/runs.length:0,dd,ret:100*(nav-1),idx:compound(idx),stress:compound(stress),hit,good,ex:100*(ex-1),top,noTop,less:rest.length?compound(rest.map(t=>t[0])):null,lessIdx:rest.length?compound(rest.map(t=>t[1])):null}
+ }
+ function rank(hits,rules,goal){
+ const ordered=hits.map(x=>x.b).sort((a,b)=>a.date-b.date)
+ const key=['win','dd','ret'][goal]
+ return rules.map((name,k)=>{
+ const s=summary(ordered.map(b=>[b.paths[k],b]))
+ return {...s,k,name,ok:s.months>=6&&s.n>=30&&s.used>=25}
+ }).sort((a,b)=>+b.ok-+a.ok||(goal===1?a.dd-b.dd:b[key]-a[key])||a.k-b.k)
+ }
+ return {extra,goals,features,dist,nearest,summary,rank,compound}
+}
+
 function setupMarket40(root,jump,offline=false){
  const money=x=>Math.round(x).toLocaleString('zh-TW'),pc=x=>x==null?'—':x.toFixed(2)+'%',date=x=>String(x).replace(/^(....)(..)(..)$/,'$1/$2/$3')
  const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -2560,7 +2608,87 @@ function setupMarket40(root,jump,offline=false){
  return '<details id="history40"><summary>哪些月份像這樣？</summary><p>綠色是「'+s.types[kind]+'」的判斷月，從左到右為 1 到 12 月。下個月才計算表現。</p><div class="mcal"><b>年份</b>'+Array.from({length:12},(_,i)=>'<b>'+(i+1)+'</b>').join('')+[...years].map(([yr,a])=>'<b>'+yr+'</b>'+dots(a)).join('')+'</div></details>'
  }
  const metric=['win','dd','ret']
+ const sim=similar41()
+ let mode=0,at=0,near=0,limit=1,which=0,chosen=-1,reveal=false
+ const tab41=()=>opt(['找相似走勢','基本六類','細看漲勢'],'mode41',mode)
+ const mm=x=>date(x).slice(0,7)
+ const explain=[
+ '先看近 5 天和近 20 天的平均價。5 天前短線還在下方，現在超過長線，而且股價站上 20 天平均，成交額大的優先。例如果去 5 天平均從 98 元升到 102 元，跨過 100 元的長線。',
+ '股價還沒超越前 60 天最高價，距離高點在 5% 內，近 5 天平均成交量小於 20 天平均。離高點最近的優先。例如前高 100 元、現在 98 元。',
+ '近 20 天股價有漲。只看其中大盤下跌的日子，逐日加總個股比大盤多漲或少跌多少，挑總和為正且最大的。例子是大盤跌 3%，它只跌 1%，這天就多了 2 個百分點。',
+ '近 20 天有漲，至少 12 天收盤高過前一天，上漲天數多的優先。例如甲有 15 天漲，乙只有 12 天，甲排前面。']
+ function plot41(x,y){
+ const a=x.curve,b=y?.curve||[],lo=Math.min(...a,...b,0),hi=Math.max(...a,...b,0),Y=v=>111-(v-lo)*96/(hi-lo||1)
+ const line=(vals,c,dash)=>'<polyline points="'+vals.map((v,i)=>(37+i*4.2)+','+Y(v).toFixed(2)).join(' ')+'" stroke="'+c+'" fill="none" stroke-width="2.4" stroke-linejoin="round" '+dash+'/>'
+ const levels=[lo,hi,...(Y(0)-Y(hi)>15&&Y(lo)-Y(0)>15?[0]:[])]
+ return '<svg class="s41graph" viewBox="0 0 296 138" role="img" aria-label="兩段走勢從同一起點比較漲跌幅">'+levels.map(v=>'<path d="M36 '+Y(v)+'h254" stroke="'+(v?'#dee9ed':'#91b2bc')+'"/><text x="32" y="'+(Y(v)+4)+'" text-anchor="end">'+v.toFixed(1)+'%</text>').join('')+line(b,'#c16a22','stroke-dasharray="5 3"')+line(a,'#007568','')+'<text x="37" y="132">60 天前</text><text x="161" y="132" text-anchor="middle">30 天前</text><text x="289" y="132" text-anchor="end">判斷日</text></svg>'
+ }
+ let phase41='',era41=0
+ const descriptions41={
+ '重新站穩':'大盤近 20 天有漲，從 60 天平均線下方或線上，重新站到線上方。',
+ '平穩走高':'持續在 60 天均線上方，近 20 天漲不到 8%，至少一半股票站上 20 天均線。近 60 天從高點最多跌不到 6%。',
+ '震盪走高':'大盤近 20 天漲幅介於 0% 與 8% 之間，現在與 20 天前都站在 60 天均線上。至少一半股票高於 20 天均線，近 60 天曾從高點回落至少 6%。例如從 100 跌到 93，之後又漲回來。',
+ '短線急漲':'現在和 20 天前都在 60 天均線上方，近 20 天至少漲了 8%。',
+ '少數撐盤':'現在和 20 天前都在 60 天均線上方，近 20 天漲不到 8%，不到一半股票高於自己的 20 天平均。',
+ '高位整理':'指數仍在 60 天平均上方，但近 20 天沒漲。',
+ '低位反彈':'指數還沒站上 60 天平均，近 20 天已經上漲。',
+ '走勢偏弱':'指數還沒站上 60 天平均，近 20 天也沒漲。'}
+ const byPhase41=(seq,ph)=>seq.filter(b=>b.end&&b.phase===ph&&(!era41||(era41===1?b.end<20230101:b.end>=20230101)))
+ function atlas41(seq){
+ const names=Object.keys(descriptions41)
+ return '<article class="mp" id="s41date"><h2>上漲的路徑一樣嗎？</h2><p>最新是「'+seq.at(-1).phase+'」。點小圖看歷史上這類行情的下一個月。這裡會用到所選期間的全部結果。</p>'+opt(['全部年份','至 2022','2023 起'],'era41',era41)+'<div class="s41grid">'+names.map((ph,j)=>{
+ const samples=byPhase41(seq,ph)
+ return '<button data-ph41="'+j+'" aria-pressed="'+(ph===phase41)+'"><span>'+ph+'<small>'+samples.length+' 個月</small></span>'+spark(samples.at(-1)?.curve||[],'#138376',30)+'</button>'
+ }).join('')+'</div><p class="mexample"><b>'+phase41+'</b><br>'+descriptions41[phase41]+'</p><small>小圖取自各類最近一次判斷日的前 60 天。這裡的高低點按大盤收盤計算。</small></article>'
+ }
+ function show41(anchor){
+ const seq=s.seq,rules=s.rules.concat(sim.extra),x=seq[at],last=at===seq.length-1,fine=mode===2,hits=fine?byPhase41(seq,phase41).reverse().map(b=>({b})):sim.nearest(seq,at,[6,12,24][limit]),y=hits[near]?.b
+ const rows=sim.rank(hits,rules,which),winner=rows.find(t=>t.ok),z=chosen<0?rows[0]:rows.find(t=>t.k===chosen)
+ const key=['win','dd','ret'][which],max=Math.max(.01,...rows.map(t=>Math.abs(t[key]||0)))
+ const selector=seq.map((m,i)=>'<option value="'+i+'" '+(at===i?'selected':'')+'>'+(i===seq.length-1?'最新 · ':'')+date(m.date)+'　'+m.phase+'</option>').reverse().join('')
+ let h=tab41()+'<article class="mp" id="s41date"><div class="mrow"><label for="asof41"><b>想回到哪一天？</b></label><button class="s41today" data-now41>回到最新</button></div><select id="asof41">'+selector+'</select><div class="s41legend"><b>━ '+mm(x.date)+'</b>'+(y?'<span>┅ '+mm(y.date)+'</span>':'')+'</div>'+plot41(x,y)
+ if(y){
+ h+='<div class="s41matches">'+hits.slice(0,3).map(({b},j)=>'<button data-near41="'+j+'" aria-pressed="'+(near===j)+'">'+['最像','第 2 像','第 3 像'][j]+'<b>'+mm(b.date)+'</b></button>').join('')+'</div>'
+ h+='<p class="s41ex">兩條線都從 0% 起跑。實線這段漲跌 '+pc(x.rise)+'，虛線這段 '+pc(y.rise)+'。點月份就能換圖。</p>'
+ h+='<details><summary>哪裡相像？怎麼找出來的？</summary><div class="s41table">'+[['比較項目',mm(x.date),mm(y.date)],['走勢',x.phase,y.phase],['高於均價的股票',pc(x.wide),pc(y.wide)],['離 60 天均線',pc(x.gap),pc(y.gap)],['每天起伏',pc(x.vol),pc(y.vol)]].map(r=>'<div>'+r.map(t=>'<span>'+t+'</span>').join('')+'</div>').join('')+'</div><p>每 5 天比一次大盤離起點多遠，走勢占 40%。高過自己 20 天平均價的股票比例、指數離 60 天平均價多遠、近 20 天每天起伏大小，各占 20%。只找當時已經看得到下個月底結果的月份。排第一只是相對最像，後來未必相同。</p></details>'
+ }else h+='<p>這是資料裡第一個可以判斷的月末。請選晚一點的日期，才有更早的月份可比較。</p>'
+ h+='</article>'
+ if(fine)h=tab41()+atlas41(seq)+(y?'':'<p class="mstatus">這段時間沒有這類月份，可以換個期間看看。</p>')
+ if(y){
+ h+='<article class="mp" id="s41rank"><h2>以前遇到類似走勢，怎麼選？</h2>'+(fine?'':opt(['找 6 次','找 12 次','找 24 次'],'limit41',limit))+opt(sim.goals,'goal41',which)
+ h+='<p>找到 '+hits.length+' 次。'+['每買 100 筆，有幾筆扣掉費用後賺錢？','從高點到低點跌多少？條越短，跌得越少。','只在這些月份的下個月持有，其他時間留現金。'][which]+'</p>'
+ if(winner)h+='<p class="mexample"><b>'+winner.name+'　'+pc(winner[key])+'</b><br>'+['買了 '+winner.n+' 筆，賺了 '+winner.w+' 筆。','高點有 100 萬，最多會少約 '+money(1e4*winner.dd)+' 元。','100 萬元累積約變成 '+money((1+winner.ret/100)*100)+' 萬元。'][which]+'<br>這套累積 '+pc(winner.ret)+'，大盤 '+pc(winner.idx)+'。<br>'+winner.months+' 個月裡，有 '+winner.hit+' 個月贏過大盤。</p>'
+ else h+='<p class="mtip">資料太少，先不選第一名。至少要有 6 個月、30 筆，平均投入達 25%。</p>'
+ const row=t=>'<button data-pick41="'+t.k+'" aria-pressed="'+(z.k===t.k)+'"><span>'+t.name+'</span><i><em style="width:'+Math.abs(t[key]||0)*100/max+'%;background:'+(which===1?'#bf7821':t[key]<0?'#b54f49':'#188980')+'"></em></i><b>'+pc(t[key])+'</b></button>'
+ h+='<div class="mranks">'+rows.slice(0,4).map(row).join('')+'<details '+(chosen>=0&&rows.indexOf(z)>3?'open':'')+'><summary>看其他 8 種選法</summary>'+rows.slice(4).map(row).join('')+'</details></div><p>點一列看例子和股票。未達門檻的排在後面。</p></article>'
+ }
+ if(y){
+ h+='<article class="mp" id="s41detail"><div class="mrow"><h2>'+z.name+'</h2><small>'+(z.ok?'過去 '+z.months+' 個月':'樣本不足')+'</small></div><p class="s41ex">'+(z.k<8?examples[z.k].join(' 例子　'):explain[z.k-8])+'</p>'+facts([['賺錢比例',pc(z.win)],['最大跌幅',pc(z.dd)],['累積報酬',pc(z.ret)]])
+ h+='<p>'+z.n+' 筆中有 '+z.w+' 筆賺錢，'+z.hit+' 個月贏大盤。'+(z.less!=null?'扣掉最賺的 3 個月後，累積 '+pc(z.less)+'，大盤同段 '+pc(z.lessIdx)+'。':'')+'</p>'
+ h+='<details><summary>看每一次結果與風險</summary><p>平均投入 '+pc(z.used)+'，大盤投入相近金額時累積 '+pc(z.ex)+'。手續費和滑價加倍後剩 '+pc(z.stress)+'。抽掉總共賺最多的三檔，改留現金，累積 '+pc(z.noTop)+'。</p><div class="s41table"><div><span>判斷月 → 次月</span><span>選股</span><span>大盤</span></div>'+hits.map(({b})=>'<div><span>'+mm(b.date)+' → '+String(b.end).slice(4,6)+'</span><span>'+pc(b.paths[z.k].ret)+'</span><span>'+pc(b.idx)+'</span></div>').join('')+'</div></details></article>'
+ if(fine)h+='<p class="mexample">'+(phase41!==x.phase?'最新行情是「'+x.phase+'」，與選的類別不同。':'目前符合這個類別。')+'下方只示範套用到最新一天。</p>'
+ h+='<article class="mp" id="s41list"><h2>'+date(x.date)+' 會選到誰？</h2><p>用「'+z.name+'」選了 '+x.lists[z.k].length+' 檔。'+(last?'最新一日是預覽，月底才正式比較。':'這是當時的候選名單，開盤可能買不到。')+(offline?'':'點股票代號看圖。')+'</p>'
+ if(x.end)h+='<button class="mwide" data-reveal41>'+(reveal?'收起下個月結果':'揭曉下個月的結果')+'</button>'
+ if(x.end&&reveal){
+ const p=x.paths[z.k]
+ h+='<p class="mexample">到 '+date(x.end)+'，實際納入 '+p.rows.length+' 檔。<br><b>選股 '+pc(p.ret)+'　大盤 '+pc(x.idx)+'</b><br>100 萬估計變成 '+money(1e6+1e4*p.ret)+' 元。'+(p.uncertain?'有 '+p.uncertain+' 筆月底可能賣不掉。':'')+'</p>'
+ }
+ h+='<div class="s41stocks">'+x.lists[z.k].map(id=>{
+ const r=x.paths?.[z.k].rows.find(q=>q.id===id)
+ const result=reveal?(r?(r.net>0?'+':'')+money(r.net)+' 元':'未買到'):(last?esc(s.watch.flat().find(t=>t.id===id)?.name||''):'')
+ const tag=offline?'div':'button'
+ return '<'+tag+' data-stock41="'+esc(id)+'"><b>'+esc(id)+'</b><small>'+result+(offline?'':'  ›')+'</small></'+tag+'>'
+ }).join('')+'</div></article>'
+ }
+ h+='<article class="mp"><details><summary>怎麼計算？有哪些限制？</summary><p>從近 20 天成交金額前 400 名挑最多十檔，限股價至少 10 元且有 61 天交易的四位數非零開頭股票。每月以 100 萬計，每檔最多 10 萬，預留 3% 再以 100 股為單位算股數。下個交易日開盤試買，接近漲跌停、無開盤價或超過預算就跳過。月底用收盤估值，扣掉預估賣出成本，再把月報酬連乘。</p><p>每邊手續費 0.1425% 打 6.125 折，整張及零股各最低 20 元，賣出稅 0.3%，兩邊各估 0.05% 滑價，零股再加 0.1%。大盤用月底至下月底的指數，不扣費用。月底可能賣不掉，停牌、下市、還原價或零股成交可能有誤差。歷史排名不保證下個月表現。</p></details></article>'
+ root.querySelector('#m40result').innerHTML=h
+ if(anchor)root.querySelector('#'+anchor)?.scrollIntoView({block:'start'})
+ }
+ function date41(i){at=i;near=0;chosen=-1;reveal=false;show41('s41date')}
+ root.addEventListener('change',e=>{if(e.target.id==='asof41')date41(+e.target.value)})
+
  function render(anchor){
+ if(mode!==1)return show41(anchor)
  const y=root.querySelector('#m40result'),p=s.meta,g=s.groups[kind],pool=g.stats[period]
  const key=metric[goal],rows=pool.slice().sort((a,b)=>Number(b.n>=30&&b.used>=25)-Number(a.n>=30&&a.used>=25)||(goal===1?a.dd-b.dd:b[key]-a[key])||a.k-b.k)
  const months=rows[0].months,ok=months>=6&&rows.some(x=>x.n>=30&&x.used>=25)
@@ -2587,13 +2715,29 @@ function setupMarket40(root,jump,offline=false){
  html+='</article><article class="mp"><h2>用「'+x.name+'」看最新股票</h2><p>'+date(s.last)+' 的'+(same?'行情符合所選類型。':'行情是「'+s.types[p.kind]+'」，與你選的不同。')+'這是觀察名單，沒有下單。</p>'
  html+=list.map(t=>'<'+(offline?'div':'button')+' class="mstock" data-ticker="'+esc(t.id)+'"><b>'+esc(t.id)+' '+esc(t.name)+'</b><small>'+['成交額優先','日波動 '+pc(t.risk),'五天 '+pc(t.r5),'超過前高 '+pc(t.newHi),'成交量剩 '+pc(t.vol*100),'五天 '+pc(t.r5),'前段 '+pc(t.r55),'量為 '+t.v1.toFixed(1)+' 倍'][x.k]+(offline?'':'　›')+'</small></'+(offline?'div':'button')+'>').join('')||'<p>目前沒有符合條件的股票。</p>'
  html+='</article><article class="mp"><h2>這次怎麼比較？</h2><p>資料從 '+date(s.first)+' 開始，完整月從 '+date(s.begin)+' 訊號到 '+date(s.through)+'，合計 '+s.total+' 個月。先看月底的行情，再看下個月表現。最新未完整的月份不計入。</p><details><summary>看條件、成本與限制</summary><p>先取收盤價至少 10 元、近 61 天有交易、四位數且非 0 開頭的股票，再取 20 天成交金額前 400 名。每種方法最多十檔。大盤漲跌先看最近 20 天和 60 天平均，再看多少股票站上 20 天平均。剛轉強優先判斷。</p><p>每月用 100 萬元試算，每檔最多 10 萬元。以前收加 3% 預留，按 100 股向下取整。次日開盤接近漲跌停或超過預算就跳過。月末按收盤扣預估賣出成本估值。按月報酬連乘，不是實際逐筆複利成交。手續費 0.1425% 打 6.125 折，每筆最低 20 元。整張與零股分計。賣出稅 0.3%，每邊滑價 0.05%，零股再加 0.1%。</p><p>最大跌幅按每日收盤淨值計算。月底估值不代表一定能賣出。停牌、下市、零股價格與還原價可能有誤差。歷史已重複使用，樣本少時排名容易變動。</p></details></article>'
- y.innerHTML=html
+ y.innerHTML=tab41()+html
  if(anchor)root.querySelector('#'+anchor).scrollIntoView({block:'start'})
  }
- function receive(data){s=data;kind=s.meta.kind;goal=0;pick=-1;period=0;render()}
+ function receive(data){s=data;at=s.seq.length-1;chosen=-1;near=0;reveal=false;kind=s.meta.kind;goal=0;pick=-1;period=0;render()}
  root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!s||!b)return
  const d=b.dataset
+ if('mode41'in d){mode=+d.mode41;chosen=-1;reveal=false;if(mode===2){at=s.seq.length-1;phase41=s.seq[at].phase;near=0;era41=0}render();root.scrollIntoView({block:'start'});return}
+ if(mode!==1){
+ if('ph41'in d||'era41'in d){if('ph41'in d)phase41=Object.keys(descriptions41)[+d.ph41];else era41=+d.era41;chosen=-1;show41('s41date')}
+ if('now41'in d)date41(s.seq.length-1)
+ if('near41'in d){near=+d.near41;show41('s41date')}
+ if('goal41'in d||'limit41'in d){
+ if('goal41'in d)which=+d.goal41
+ if('limit41'in d)limit=+d.limit41
+ chosen=-1;reveal=false;show41('s41rank')
+ }
+ if('pick41'in d){chosen=+d.pick41;reveal=false;show41('s41detail')}
+ if('reveal41'in d){reveal=!reveal;show41('s41list')}
+ if('stock41'in d&&!offline)jump(d.stock41,s.seq[at].date)
+ return
+ }
+
  if('ticker' in d){jump(d.ticker,s.last);return}
  if('kind'in d){kind=+d.kind;pick=-1;render('m40compare')}
  else if('goal'in d||'period'in d){if('goal'in d)goal=+d.goal;else period=+d.period;pick=-1;render('m40compare')}
@@ -2613,7 +2757,7 @@ async function visit40(){
  if(config.mode!=='pack'){dest.innerHTML='<p class="mstatus">長期比較需要完整歷史。請在原本已解鎖的瀏覽器選擇完整歷史資料。</p><button class="mwide" data-page="help">查看資料設定</button>';return}
  pending40=true
  const start=config
- dest.innerHTML='<p class="mstatus" role="status">正在這台裝置上整理歷史行情。第一次需要一些時間，完成後就能切換六種走勢。</p>'
+ dest.innerHTML='<p class="mstatus" role="status">正在這台裝置上整理歷史行情。第一次需要一些時間，完成後就能比對走勢。</p>'
  try{
  const data=await api('market40',{})
  if(start!==config){setTimeout(visit40,200);return}

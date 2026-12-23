@@ -1617,6 +1617,54 @@ async function api(route,p){
  }
  throw Error('操作不支援')
 }
+function similar41(){
+ const extra=['均線轉強','靠近前高','跌時抗跌','穩步上行']
+ const goals=['最常賺','跌得最少','累積賺最多']
+ function features(I,t,m){
+ const curve=Array.from({length:61},(_,i)=>100*(I[t-60+i]/I[t-60]-1))
+ let variance=0,peak=0,dd=0
+ for(let j=t-19;j<=t;j++)variance+=(100*(I[j]/I[j-1]-1))**2
+ for(let j=t-59;j<=t;j++){peak=Math.max(peak,I[j]);dd=Math.max(dd,100*(1-I[j]/peak))}
+ const gap=100*(I[t]/m.ma60-1),vol=Math.sqrt(variance/20),rise=curve[60]
+ const phase=m.change<=0?(gap>0?'高位整理':'走勢偏弱'):gap<=0?'低位反彈':m.prev<=m.old?'重新站穩':m.change>=8?'短線急漲':m.wide<50?'少數撐盤':dd>=6?'震盪走高':'平穩走高'
+ return {date:m.date,kind:m.kind,wide:m.wide,change:m.change,curve,gap,vol,rise,dd,phase}
+ }
+ function dist(a,b){
+ let shape=0
+ for(let j=5;j<=60;j+=5)shape+=((a.curve[j]-b.curve[j])/6)**2/12
+ return Math.sqrt(.4*shape+.2*((a.wide-b.wide)/20)**2+.2*((a.gap-b.gap)/5)**2+.2*((a.vol-b.vol)/.7)**2)
+ }
+ function nearest(data,at,n){
+ const ref=data[at]
+ return data.slice(0,at).filter(b=>b.end&&b.end<=ref.date).map(b=>({b,d:dist(ref,b)})).sort((x,y)=>x.d-y.d||y.b.date-x.b.date).slice(0,n)
+ }
+ const compound=rs=>100*(rs.reduce((a,r)=>a*(1+r/100),1)-1)
+ function summary(paths){
+ let high=1,nav=1,dd=0,n=0,w=0,paid=0,hit=0,good=0,ex=1
+ const byId=new Map(),runs=[],idx=[],stress=[]
+ for(const [p,b] of paths){
+ for(const v of p.values){high=Math.max(high,nav*v);dd=Math.max(dd,100*(1-nav*v/high))}
+ nav*=1+p.ret/100;hit+=+(p.ret>b.idx);good+=+(p.ret>0);runs.push(p.ret);idx.push(b.idx);stress.push(p.stress)
+ let invested=0
+ for(const r of p.rows){n++;w+=+(r.net>0);invested+=r.paid;byId.set(r.id,(byId.get(r.id)||0)+r.net)}
+ paid+=invested;ex*=1+b.idx/100*invested/1e6
+ }
+ const top=[...byId].filter(t=>t[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(t=>t[0])
+ const noTop=compound(paths.map(([p])=>p.rows.filter(r=>!top.includes(r.id)).reduce((a,r)=>a+r.net,0)/1e4))
+ const rest=runs.map((r,i)=>[r,idx[i]]).sort((a,b)=>b[0]-a[0]).slice(3)
+ return {months:runs.length,n,w,win:n?100*w/n:null,used:runs.length?paid/1e4/runs.length:0,dd,ret:100*(nav-1),idx:compound(idx),stress:compound(stress),hit,good,ex:100*(ex-1),top,noTop,less:rest.length?compound(rest.map(t=>t[0])):null,lessIdx:rest.length?compound(rest.map(t=>t[1])):null}
+ }
+ function rank(hits,rules,goal){
+ const ordered=hits.map(x=>x.b).sort((a,b)=>a.date-b.date)
+ const key=['win','dd','ret'][goal]
+ return rules.map((name,k)=>{
+ const s=summary(ordered.map(b=>[b.paths[k],b]))
+ return {...s,k,name,ok:s.months>=6&&s.n>=30&&s.used>=25}
+ }).sort((a,b)=>+b.ok-+a.ok||(goal===1?a.dd-b.dd:b[key]-a[key])||a.k-b.k)
+ }
+ return {extra,goals,features,dist,nearest,summary,rank,compound}
+}
+
 function regimeLab40(D,I,db,labelAt){
  const types=['剛轉強','一起漲','少數領漲','漲後休息','跌後反彈','偏弱'],rules=['成交最熱','漲得穩','強股回檔','突破新高','量縮守穩','跌深反彈','中期強勢','量增價漲']
  const sum=a=>a.reduce((v,w)=>v+w,0),pct=(a,b)=>100*(a/b-1),month=d=>Math.floor(d/100)
@@ -1645,7 +1693,10 @@ function regimeLab40(D,I,db,labelAt){
  high=Math.max(high,a.h[j-1])
  }
  if(!valid)continue
- amount.push({id,turn,vol:4*last/vol,v1:v[t]*19/(vol-v[t]),risk:100*Math.sqrt(sq/60),r5:pct(c[t],c[t-5]),r20:pct(c[t],c[t-20]),r55:pct(c[t-5],c[t-60]),newHi:pct(c[t],high),trend:c[t]>=avg,px:c[t]*a.f[t]})
+ let down=0,upDays=0
+ for(let j=t-19;j<=t;j++){if(I[j]<I[j-1])down+=pct(c[j],c[j-1])-pct(I[j],I[j-1]);if(c[j]>c[j-1])upDays++}
+ const short=mean(c,t,5),cross=short>avg&&mean(c,t-5,5)<=mean(c,t-5,20)
+ amount.push({down,upDays,cross,id,turn,vol:4*last/vol,v1:v[t]*19/(vol-v[t]),risk:100*Math.sqrt(sq/60),r5:pct(c[t],c[t-5]),r20:pct(c[t],c[t-20]),r55:pct(c[t-5],c[t-60]),newHi:pct(c[t],high),trend:c[t]>=avg,px:c[t]*a.f[t]})
  }
  if(!count)throw Error('這段資料缺少可用的股票。')
  const wide=100*above/count,change=pct(I[t],I[t-20]),up=I[t]>ma60
@@ -1655,7 +1706,7 @@ function regimeLab40(D,I,db,labelAt){
  if(!full)return meta
  const pool=amount.sort((x,y)=>y.turn-x.turn||x.id.localeCompare(y.id)).slice(0,400)
  const top=(f,g)=>pool.filter(f).sort((x,y)=>g(y)-g(x)||y.turn-x.turn||x.id.localeCompare(y.id)).slice(0,10)
- const sets=[pool.slice(0,10),top(x=>x.r20>0,x=>-x.risk),top(x=>x.r55>0&&x.r5<0&&x.trend,x=>x.r55),top(x=>x.newHi>0,x=>x.turn),top(x=>x.r20>0&&x.trend&&x.vol<1,x=>-x.vol),top(x=>x.r5<0,x=>-x.r5),top(x=>x.r55>0,x=>x.r55),top(x=>x.r5>0&&x.v1>=1.5,x=>x.turn)]
+ const sets=[pool.slice(0,10),top(x=>x.r20>0,x=>-x.risk),top(x=>x.r55>0&&x.r5<0&&x.trend,x=>x.r55),top(x=>x.newHi>0,x=>x.turn),top(x=>x.r20>0&&x.trend&&x.vol<1,x=>-x.vol),top(x=>x.r5<0,x=>-x.r5),top(x=>x.r55>0,x=>x.r55),top(x=>x.r5>0&&x.v1>=1.5,x=>x.turn),top(x=>x.cross&&x.trend,x=>x.turn),top(x=>x.newHi<=0&&x.newHi>=-5&&x.vol<1,x=>x.newHi),top(x=>x.r20>0&&x.down>0,x=>x.down),top(x=>x.r20>0&&x.upDays>=12,x=>x.upDays)]
  return {meta,sets}
  }
  const fees=(v,n,sell=false,k=1)=>{
@@ -1684,7 +1735,7 @@ function regimeLab40(D,I,db,labelAt){
  function block(t,e){
  if(blocks.has(t))return blocks.get(t)
  const {meta,sets}=state(t,true)
- const b={...meta,end:D[e],start:D[t+1],idx:pct(I[e],I[t]),paths:sets.map(s=>({...trial(t,e,s,1),stress:trial(t,e,s,2).ret}))}
+ const b={...meta,lists:sets.map(a=>a.map(t=>t.id)),end:D[e],start:D[t+1],idx:pct(I[e],I[t]),paths:sets.map(s=>({...trial(t,e,s,1),stress:trial(t,e,s,2).ret}))}
  blocks.set(t,b);return b
  }
  function stats(arr,k){
@@ -1705,21 +1756,26 @@ function regimeLab40(D,I,db,labelAt){
  return {k,name:rules[k],months:arr.length,n,w,win:n?100*w/n:null,hit,good:returns.filter(x=>x>0).length,dd,ret:pct(nav,1),stress:pct(stress,1),idx:pct(idx,1),exposed:pct(exposed,1),used:arr.length?paid/1e4/arr.length:0,miss,uncertain,top:top.map(x=>x[0]),share:g?100*sum(top.map(x=>x[1]))/g:0,without:returns.length>3?pct(less,1):null,line}
  }
  const all=a=>rules.map((_,k)=>stats(a,k))
- function evaluate({asof,full=false}={}){
+ function evaluate({asof,full=false,closed=false}={}){
  const T=asof?D.findLastIndex(d=>d<=asof):D.length-1
  if(T<79)throw Error('至少需要 80 天的日線。請在「資料設定」選完整歷史。')
  const ends=[]
  for(let i=79;i<T;i++)if(month(D[i])!==month(D[i+1]))ends.push(i)
+ if(closed)ends.push(T)
  const list=ends.slice(1).map((e,i)=>block(ends[i],e)),{meta,sets}=state(T,true)
  const split=(arr)=>[arr,arr.filter(z=>z.end<20230101),arr.filter(z=>z.start>=20230101)].map(all)
  const groups=types.map((title,kind)=>{
  const a=list.filter(t=>t.kind===kind)
  return {title,kind,stats:split(a),days:a.map(z=>z.date),example:a.at(-1)?.date}
  })
- const watch=sets.map(set=>set.map(x=>({...x,name:labelAt(x.id,T)})))
+ const watch=sets.slice(0,8).map(set=>set.map(x=>({...x,name:labelAt(x.id,T)})))
  const spark=t=>I.slice(Math.max(0,t-59),t+1)
  for(const g of groups){const j=g.example?D.indexOf(g.example):-1;g.spark=j<0?[]:spark(j)}
- return {types,rules,first:D[0],last:D[T],begin:list[0]?.date,through:list.at(-1)?.end,total:list.length,meta,watch,groups,spark:spark(T),timeline:list.map(t=>[t.date,t.kind,t.idx]),...(full?{blocks:list}:{})}
+ const sim=similar41(),snap=(m,lists)=>({...sim.features(I,D.indexOf(m.date),m),lists})
+ const seq=list.map(b=>({...snap(b,b.lists),end:b.end,idx:b.idx,paths:b.paths.map(p=>({...p,rows:p.rows.map(({id,paid,net,flag})=>({id,paid,net,flag}))}))}))
+ if(ends.length&&!closed){const x=state(ends.at(-1),true);seq.push(snap(x.meta,x.sets.map(a=>a.map(t=>t.id))))}
+ seq.push(snap(meta,sets.map(a=>a.map(t=>t.id))))
+ return {seq,types,rules,first:D[0],last:D[T],begin:list[0]?.date,through:list.at(-1)?.end,total:list.length,meta,watch,groups,spark:spark(T),timeline:list.map(t=>[t.date,t.kind,t.idx]),...(full?{blocks:list}:{})}
  }
  return {evaluate,stats}
 }

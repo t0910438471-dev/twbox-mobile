@@ -1489,7 +1489,7 @@ function boxPortfolio(request){
 }
 
 info.factorDefs=factorDefs
-let lab40;return {market40:p=>(lab40??=regimeLab40(D,I,db,labelAt)).evaluate(),boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+let lab40,lab42;return {market40:p=>(lab40??=regimeLab40(D,I,db,labelAt)).evaluate(),shape42:p=>(lab42??=shapeLab42(D,I,db,labelAt)).query(p),boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
 }
 const liveHost='https://twbox-monitor.twlab-5d564d661ba2.workers.dev',ownerBox='n6a0Ysr5fO7qSBoLoOJJbWnn0i1IKHyHJEbRfqoGF-0Cc8uo0xepwYJcMngl4AVpSu8w93rTONXiYmTE99NwdfbITWy5dCU'
 const lockKey='watch779:pack'
@@ -1601,7 +1601,7 @@ async function api(route,p){
   return model.labRun(p,v)
  }
  if(route==='measure')return model.run(p).summary
- if(['market40','boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
+ if(['shape42','market40','boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
@@ -1778,6 +1778,209 @@ function regimeLab40(D,I,db,labelAt){
  return {seq,types,rules,first:D[0],last:D[T],begin:list[0]?.date,through:list.at(-1)?.end,total:list.length,meta,watch,groups,spark:spark(T),timeline:list.map(t=>[t.date,t.kind,t.idx]),...(full?{blocks:list}:{})}
  }
  return {evaluate,stats}
+}
+
+function shapeLab42(D,I,db,labelAt){
+ const names=['箱頂突破','突破回踩','沿線慢漲','放量起漲','底部翻揚','第二波漲','跌回再上']
+ const markets=['全部行情','重新站穩','平穩走高','震盪走高','短線急漲','少數撐盤','高位整理','低位反彈','走勢偏弱']
+ const options=[]
+ for(const r of ['成交大','起伏小'])for(const e of ['隔天買','再漲才買','回踩才買'])for(const z of ['持有 5 天','持有 20 天','跌破均線','移動停利'])options.push([r,e,z])
+ const N=D.length,split=D.findIndex(x=>x>=20230101)
+ const MA=(a,t,n)=>{let s=0;for(let i=t-n+1;i<=t;i++)s+=a[i];return s/n}
+ const phase=new Uint8Array(N),above=new Uint16Array(N),total=new Uint16Array(N),groups=names.map(()=>[]),count=names.map(()=>0)
+ const ratio=(x,y)=>(x/y-1)*100
+ let scanned=false
+ function scan(){
+ if(scanned)return
+ for(const [id,a] of db){
+ if(!/^[1-9]\d{3}$/.test(id))continue
+ const unpack=z=>{const raw=z.rawCents;if(!raw)return z;const r=new Float64Array(N);for(let i=0;i<N;i++)r[i]=raw[i]/(100*a.f[i]);return r}
+ const c=unpack(a.c),h=unpack(a.h),l=unpack(a.l)
+ const means=new Float64Array(N),{volume:v,f}=a,last=names.map(()=>-99)
+ let run=0,avg=0,amount=0,vol=0,level=0,br=-100,breakTop=0,lost=false
+ for(let t=0;t<N;t++){
+ if(!(c[t]>0&&v[t]>0&&f[t]>0&&h[t]>0&&l[t]>0)){run=0;avg=amount=vol=0;br=-100;continue}
+ run++;avg+=c[t];amount+=c[t]*v[t]*f[t];vol+=v[t]
+ if(run>20){avg-=c[t-20];amount-=c[t-20]*v[t-20]*f[t-20];vol-=v[t-20]}
+ if(run<20)continue
+ means[t]=avg/20
+ if(t>=79){total[t]++;if(c[t]>avg/20+1e-9)above[t]++}
+ if(run<61)continue
+ const x=c[t],pr=c[t-1],ma=avg/20
+ let high=0,low=Infinity
+ for(let j=t-20;j<t;j++){high=Math.max(high,h[j]);low=Math.min(low,l[j])}
+ const breach=x>high
+ const age=t-br,back=age>=2&&age<=10&&!lost&&l[t]<=level*1.02&&x>=level&&x>pr&&x<breakTop*1.02
+ const again=age>=2&&age<=10&&lost&&pr<level&&x>level&&x>pr
+ if(age<=10){if(x<level)lost=true;breakTop=Math.max(breakTop,x)}
+ if(breach){br=t;level=high;lost=false;breakTop=x}
+ if(t<79||x*f[t]<10||amount<4e8||x<ma||x<=pr)continue
+ const vr=19*v[t]/(vol-v[t]),r20=ratio(x,c[t-20]),r5=ratio(x,c[t-5])
+ const box=breach&&high/low<=1.18
+ const pop=vr>=2&&x/pr>=1.03&&pr/c[t-20]<=1.08
+ const base=c[t-10]/c[t-60]<=.85&&pr<=means[t-1]&&x>ma
+ const maybeWave=c[t-10]/c[t-40]>=1.15&&pr/c[t-10]<=.97
+ if(!box&&!pop&&!base&&!back&&!again&&!maybeWave&&r20<5)continue
+ let rises=0,on=0,sq=0,top5=0
+ for(let j=t-19;j<=t;j++){
+ sq+=(100*(c[j]/c[j-1]-1))**2;rises+=+(c[j]>c[j-1])
+ if(j>=t-9)on+=+(c[j]>=means[j])
+ if(j>=t-5)top5=Math.max(top5,h[j-1])
+ }
+ const risk=Math.sqrt(sq/20)
+ const drift=r20>=5&&rises>=12&&on>=9&&risk<=2.5&&ma>means[t-10]
+ const wave=c[t-10]/c[t-40]>=1.15&&pr/c[t-10]<=.97&&x>top5
+ const flags=[box,back,drift,pop,base,wave,again]
+ for(let k=0;k<7;k++)if(flags[k]){
+ count[k]++
+ if(t-last[k]<10)continue
+ last[k]=t
+ groups[k].push({id,t,amt:amount/20,risk,vr,r20,r5,gap:ratio(x,ma),width:ratio(high,low),pos:h[t]>l[t]?100*(x-l[t])/(h[t]-l[t]):50})
+ }
+ }
+ }
+ for(let t=79;t<N;t++){
+ const strong=I[t]>MA(I,t,60),chg=ratio(I[t],I[t-20])
+ let peak=0,dd=0
+ for(let i=t-59;i<=t;i++){peak=Math.max(peak,I[i]);dd=Math.max(dd,100*(1-I[i]/peak))}
+ phase[t]=!strong?(chg>0?7:8):chg<=0?6:I[t-20]<=MA(I,t-20,60)?1:chg>=8?4:2*above[t]<total[t]?5:dd>=6?3:2
+ }
+ for(const a of groups)a.sort((u,v)=>u.t-v.t||u.id.localeCompare(v.id))
+ scanned=true
+ }
+ function intro(){
+ scan()
+ return {names,markets,options,first:D[79],last:D[N-1],phase:phase[N-1],count,unique:groups.map(g=>g.length)}
+ }
+ const fee=(v,k)=>v>0?k*(Math.max(20,v*.001425*.6125)+v*.0005):0
+ const net=(v,k)=>v*.997-fee(v,k)
+ const openOK=(a,t)=>a.o[t]>0&&a.c[t-1]>0&&a.f[t]>0&&Math.abs(a.o[t]/a.c[t-1]-1)<(D[t]<20150601?.065:.095)
+ let cache=null
+ function context(k,m,era){
+ scan()
+ if(cache&&cache.key===[k,m,era].join())return cache
+ const start=era===2?split:79,end=era===1?split-1:N-1
+ const events=groups[k].filter(q=>q.t>=start&&q.t<=end&&(!m||phase[q.t]===m))
+ const orders=[[],[],[]],pending=[0,0,0]
+ for(const q of events){
+ const a=db.get(q.id),t=q.t
+ for(let e=0;e<3;e++){
+ let j=t
+ if(e===1){
+ if(j+1>end||!(a.c[j+1]>a.h[t]&&a.volume[j+1]>0))continue
+ j++
+ }
+ if(e===2){
+ j++
+ while(j<=Math.min(t+3,end)&&!(a.l[j]>0&&a.l[j]<=a.c[t]&&a.c[j]>=a.c[t]&&a.volume[j]>0))j++
+ if(j>Math.min(t+3,end))continue
+ }
+ if(j>=end){pending[e]++;continue}
+ orders[e].push({q,j})
+ }
+ }
+ const sorted=Array.from({length:6},(_,u)=>orders[u%3].slice().sort((x,y)=>x.j-y.j||(u>=3?x.q.risk-y.q.risk:0)||y.q.amt-x.q.amt||x.q.id.localeCompare(y.q.id)))
+ return cache={key:[k,m,era].join(),start,end,events,sorted,pending}
+ }
+ function simulate(ctx,rule,cost=1,omit=new Set(),detail=false){
+ const {start,end,sorted}=ctx,orders=sorted[Math.floor(rule/4)],z=rule%4
+ let cash=1e6,peak=cash,dd=0,used=0,skip=0,blocked=0,delay=0,ix=0,active=[],ex=1,prevUse=0,peakIdx=I[start],idxDD=0,minCash=cash,trace=[],maxHeld=0
+ const trades=[],months=new Set(),profit=new Map(),returns=new Map()
+ let year=0,month=0,prior=1e6,annual=[],yrStart=1e6,yrIdx=I[start],nav=1e6
+ for(let t=start+1;t<=end;t++){
+ const y=Math.floor(D[t]/10000),mo=Math.floor(D[t]/100)
+ if(year&&year!==y){annual.push([year,ratio(nav,yrStart),ratio(I[t-1],yrIdx)]);yrStart=nav;yrIdx=I[t-1]}
+ year=y
+ if(month&&month!==mo){returns.set(month,ratio(nav,prior));prior=nav}
+ month=mo
+ peakIdx=Math.max(peakIdx,I[t]);idxDD=Math.max(idxDD,100*(1-I[t]/peakIdx))
+ ex*=1+prevUse*(I[t]/I[t-1]-1)
+ let proceeds=0
+ const held=new Set(active.map(p=>p.id))
+ for(const p of active){
+ const a=db.get(p.id)
+ if(!p.reason)continue
+ if(!openOK(a,t)){delay++;continue}
+ p.exit=t;p.exitValue=a.o[t]*p.mult;p.net=net(p.exitValue,cost)-p.paid;p.ret=100*p.net/p.paid
+ proceeds+=p.net+p.paid;trades.push(p);months.add(Math.floor(D[p.buy]/100));profit.set(p.id,(profit.get(p.id)||0)+p.net)
+ }
+ active=active.filter(p=>!p.exit)
+ while(ix<orders.length&&orders[ix].j===t-1){
+ const {q,j}=orders[ix++],id=q.id,a=db.get(id)
+ if(omit.has(id))continue
+ if(held.has(id)||held.size>=5){blocked++;continue}
+ const qty=1000*Math.floor(2e5/(a.c[j]*a.f[j]*1.03)/1000),mult=a.f[t]*qty
+ const gross=mult*a.o[t],paid=gross+fee(gross,cost)
+ if(!qty||!openOK(a,t)||paid>2e5||paid>cash){skip++;continue}
+ cash-=paid;held.add(id)
+ active.push({id,q,j,buy:t,qty,mult,paid,gross,high:gross,mark:gross,missing:0,reason:'',exit:0})
+ }
+ cash+=proceeds
+ minCash=Math.min(minCash,cash);maxHeld=Math.max(maxHeld,active.length)
+ let value=0
+ for(const p of active){
+ const a=db.get(p.id)
+ if(a.c[t]>0&&a.volume[t]>0){p.mark=a.c[t]*p.mult;p.missing=0}else if(++p.missing>=20)p.mark=0
+ p.high=Math.max(p.high,p.mark);value+=net(p.mark,cost)
+ if(p.reason)continue
+ const heldDays=t-p.buy+1
+ if(heldDays>=(z===0?5:20))p.reason='到期'
+ else if(!p.missing&&z===2&&a.c[t]<MA(a.c,t,10))p.reason='跌破 10 日平均'
+ else if(!p.missing&&z===3){
+ if(p.mark<=p.gross*.95)p.reason='停損'
+ else if(p.high>=p.gross*1.10&&p.mark<=p.high*.95)p.reason='高點回落'
+ }
+ if(p.reason)p.trigger=t
+ }
+ nav=cash+value;peak=Math.max(peak,nav);dd=Math.max(dd,100*(1-nav/peak));prevUse=nav?value/nav:0;used+=prevUse
+ if(detail)trace.push([D[t],cash,nav,active.length,I[t]/I[start]*1e6])
+ }
+ if(year){annual.push([year,ratio(nav,yrStart),ratio(I[end],yrIdx)]);returns.set(month,ratio(nav,prior))}
+ const n=trades.length,w=trades.filter(x=>x.net>0).length
+ const plus=trades.reduce((s,p)=>s+Math.max(0,p.net),0),loss=trades.reduce((s,p)=>s+Math.max(0,-p.net),0)
+ const top=[...profit].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(a=>a[0])
+ const left=[...returns].sort((a,b)=>b[1]-a[1]).slice(3)
+ const result={rule,n,w,win:n?100*w/n:null,dd,ret:ratio(nav,1e6),pf:loss?plus/loss:null,open:active.length,used:100*used/(end-start||1),idx:ratio(I[end],I[start]),idxDD,ex:100*(ex-1),months:months.size,skip,blocked,delay,top,less:100*(left.reduce((v,r)=>v*(1+r[1]/100),1)-1),minCash,maxHeld}
+ return {result,trades,active,trace,annual}
+ }
+ function assess(k,m,era){
+ const ctx=context(k,m,era),rows=options.map((_,i)=>simulate(ctx,i).result)
+ const gate=Math.max(2,...rows.map(x=>x.used*.5))
+ for(const t of rows)t.ok=t.n>=40&&t.months>=12&&t.used>=gate
+ const leaders=['win','dd','ret'].map(f=>rows.filter(x=>x.ok).sort((a,b)=>(f==='dd'?a.dd-b.dd:b[f]-a[f])||b.ret-a.ret||a.rule-b.rule)[0]?.rule??-1)
+ return {k,m,era,gate,leaders,rows,signals:ctx.events.length,from:D[ctx.start],to:D[ctx.end]}
+ }
+ function card(p){
+ const a=db.get(p.id),b=p.q.t,i=b-40
+ const series=Array.from({length:p.exit-i+1},(_,j)=>a.c[i+j]>0?ratio(a.c[i+j],a.c[b]):null)
+ return {id:p.id,name:labelAt(p.id,b),signal:D[b],buy:D[p.buy],sell:D[p.exit],confirm:D[p.j],trigger:D[p.trigger],reason:p.reason,price:p.gross/p.qty,endPrice:p.exitValue/p.qty,qty:p.qty,net:p.net,ret:p.ret,market:phase[b],vr:p.q.vr,r20:p.q.r20,series,b:p.buy-i,s:p.exit-i,bo:ratio(a.o[p.buy],a.c[b]),so:ratio(a.o[p.exit],a.c[b])}
+ }
+ function explain(k,m,era,rule,raw=false){
+ const ctx=context(k,m,era),all=simulate(ctx,rule,1,new Set(),raw),t=all.result
+ const wins=all.trades.filter(p=>p.net>0),losses=all.trades.filter(p=>p.net<0)
+ const med=a=>a.length?a.slice().sort((a,b)=>a-b)[Math.floor(a.length/2)]:null
+ const stats=['vr','r20','risk','gap','pos','width'].map(f=>[wins,losses].map(g=>med(g.map(x=>x.q[f]))))
+ const samples=[wins,losses].map(a=>{
+ if(!a.length)return []
+ const mid=a.slice().sort((p,q)=>p.ret-q.ret)[Math.floor(a.length/2)]
+ return [mid,...a.filter(p=>p!==mid).slice(-3).reverse()].map(card)
+ })
+ const result={rule,stats,samples,losses:losses.length,stress:simulate(ctx,rule,2).result.ret,remove:simulate(ctx,rule,1,new Set(t.top)).result.ret}
+ return raw?{...result,...all}:result
+ }
+ function query({k=0,m=0,era=0,rule=-1}={}){
+ const head=intro()
+ if(rule>=0)return explain(k,m,era,rule)
+ const cell=assess(k,m,era),details={}
+ for(const r of new Set(cell.leaders))if(r>=0)details[r]=explain(k,m,era,r)
+ let prior=null
+ if(era===2){
+ prior=assess(k,m,1).leaders
+ for(const r of prior)if(r>=0&&!details[r])details[r]=explain(k,m,era,r)
+ }
+ return {head,cell,details,prior}
+ }
+ return {scan,phase,groups,options,intro,context,simulate,assess,explain,query}
 }
 
 onmessage=async e=>{

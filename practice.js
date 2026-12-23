@@ -70,14 +70,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','market40','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','shapes42','market40','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7141')
+ worker=new Worker('./worker.js?v=7142')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -132,7 +132,7 @@ async function load(o,refresh=false){
  if(!unlocked&&o.mode==='pack'&&!localStorage.getItem('twbox-selection'))throw Error('請先用你的專屬連結開通完整歷史。')
  const old=chosen&&JSON.stringify(o)===JSON.stringify(chosen)
  const v=await api('init',{...o,refresh})
- config=v;chosen=o;ready=true;if(current==='market40')setTimeout(visit40,100);$('research779').hidden=!v.unlocked
+ config=v;chosen=o;ready=true;if(current==='shapes42')setTimeout(visit42,150);if(current==='market40')setTimeout(visit40,100);$('research779').hidden=!v.unlocked
  try{localStorage.setItem('twbox-selection',JSON.stringify(o))}catch{}
  $('mode').value=o.mode;$('span').value=String(o.span||60);$('custom').value=o.codes?.join(',')||home.codes.join(',');mode()
  if(!old||!fields.length){build();$('err').textContent='';r=settings=null;$('result').hidden=true;draft={};$('sort').value='score';$('paperMsg').textContent='';$('ticket').open=false}
@@ -410,6 +410,9 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
+ if(k!=='stock')$('back42').hidden=true
+ if(k==='shapes42')visit42()
+
  if(k!=='stock')$('back40').hidden=true
  if(k==='market40')visit40()
 
@@ -2764,4 +2767,126 @@ async function visit40(){
  show40(data);last40=start
  }catch(e){dest.innerHTML='<p class="mstatus">這次未能整理行情。請先等資料載入完成，再試一次。</p><button class="mwide" data-page="market40">再試一次</button>'}
  finally{pending40=false}
+}
+
+function school42(root,fetchCell,jump){
+ const patterns=[
+ ['箱頂突破','橫著走，今天衝出去','前 20 天最高價不超過最低價的 1.18 倍，今天收盤超過前高。','在 90 到 100 元之間來回，今天收在 102 元。',[34,23,30,18,28,24,32,19,22,29,19,21,8]],
+ ['突破回踩','漲過前高，回來守住','突破前 20 天高點後第 2 至 10 天，收盤一直守住原高點。今天低點回到高點上方 2% 內或更低，收盤仍守住。','100 元突破後漲到 108 元，今天碰到 101 元，收回 104 元。',[34,25,29,23,28,24,15,7,10,16,21,15]],
+ ['沿線慢漲','小步往上，很少大跌','近 20 天漲至少 5%，至少 12 天上漲，每天起伏不超過 2.5%。近 10 天至少 9 天收在 20 天均價以上，均價也比 10 天前高。','100 元慢慢漲到 106 元，中間只偶爾小跌。',[38,33,34,29,26,28,22,18,20,14,15,7]],
+ ['放量起漲','買賣突然變熱，價格跳高','今天成交量至少是前 19 天平均的兩倍，收盤漲至少 3%。從 20 天前到昨天，漲幅不超過 8%。','平常一天 500 張，今天 1,200 張，股價由 50 漲到 52 元。',[32,29,33,31,26,30,26,30,32,28,29,6]],
+ ['底部翻揚','跌深後，站回平均價','從 60 天前到 10 天前跌至少 15%。昨天還沒站上 20 天均價，今天站回去了。','從 100 跌到 82 元，整理後從均價下方漲回 86 元。',[6,13,11,20,24,32,29,36,34,35,27,20]],
+ ['第二波漲','漲一段，休息後又衝','從 40 天前到 10 天前漲至少 15%，到昨天又回落至少 3%。今天收盤超過前 5 天最高價。','從 100 漲到 120，回到 114，再突破最近五天的高點。',[39,34,30,20,14,10,17,21,26,24,19,7]],
+ ['跌回再上','先跌回去，今天又站上','突破前 20 天高點後第 2 至 10 天，昨天收盤跌回原高點下方，今天又收上去。','突破 100 元後回落，昨天收 98 元，今天重新站上 102 元。',[34,24,29,21,30,22,10,7,17,29,28,13]]]
+ const pc=n=>n==null?'—':n.toFixed(2)+'%',fmt=n=>Math.round(n).toLocaleString('zh-TW'),dt=n=>String(n).replace(/^(....)(..)(..)$/,'$1/$2/$3')
+ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const goals=['最常賺','跌得少','累積多'],eras=['全部年份','到 2022','2023 起']
+ const environments=['八類都看，不限制當時的大盤。','近 20 天上漲，從 60 日均線下方或線上回到上方。','現在與 20 天前都在 60 日均線上，近 20 天漲不到 8%，至少一半股票站上各自 20 日均線，近 60 天最大跌幅不到 6%。','和「平穩走高」一樣往上走，但近 60 天曾從高點跌至少 6%。','現在和 20 天前都在 60 日均線上方，近 20 天漲至少 8%。','現在和 20 天前都在 60 日均線上，近 20 天漲不到 8%，不到一半股票站上 20 日均線。','仍在 60 日均線上方，但近 20 天沒有上漲。','還沒站上 60 日均線，但近 20 天有漲。','沒有站上 60 日均線，近 20 天也沒漲。']
+ const glyph=(p,j)=>{
+ const dots=p.map((v,i)=>[6+114*i/(p.length-1),v]),points=dots.map(t=>t.join(',')).join(' ')
+ const aux=j===3?dots.map(([x,y],i)=>'<rect x="'+(x-3)+'" y="'+(i===11?24:42-i%3*2)+'" width="6" height="'+(i===11?23:5+i%3*2)+'" fill="#f6c482"/>').join(''):'<path d="M5 '+[18,23,38,30,28,17,21][j]+'H120" stroke="#8faeb4" stroke-dasharray="3 3"/>'
+ return '<svg viewBox="0 0 126 48" aria-hidden="true">'+aux+'<polygon fill="#0b92751c" points="6,46 '+points+' 120,46"/><polyline fill="none" points="'+points+'" stroke="#067d71" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle fill="#e97d27" cx="120" cy="'+p.at(-1)+'" r="3.6"/></svg>'
+ }
+ let k=0,m=0,era=0,goal=0,r=-1,lock=false,prior=null,head,cell,details,choice=[0,0],seq=0
+ const tab=(a,index,attr)=>'<div class="sTabs">'+a.map((t,i)=>'<button aria-pressed="'+(i===index)+'" data-'+attr+'="'+i+'">'+t+'</button>').join('')+'</div>'
+ const box=(id,content)=>'<article class="sCard" id="'+id+'">'+content+'</article>'
+ const pick=(v,labels,id)=>'<select id="'+id+'">'+labels.map((l,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+l+'</option>').join('')+'</select>'
+ const action=j=>'<div class="sSteps">'+head.options[j].map((t,i)=>'<div><b>'+['挑','買','賣'][i]+'</b><strong>'+t+'</strong><span>'+[j<12?'先挑近 20 天平均成交金額大的。':'先挑近 20 天價格起伏小的。',['發現後，下一個交易日開盤買。','隔天收盤高過發現當天的最高價，再下一個交易日開盤買。','等最多 3 天，碰到發現日收盤價或更低，收盤又守住，隔天開盤買。'][Math.floor(j/4)%3],['買進日算第 1 天，第 6 天開盤賣。','買進日算第 1 天，第 21 天開盤賣。','收盤跌破 10 天平均價，隔天開盤賣，最晚第 21 天開盤賣。','收盤跌 5% 停損。收盤先漲 10%，之後從最高收盤回落 5% 就賣。都在隔天開盤執行，最晚第 21 天開盤賣。'][j%4]][i]+'</span></div>').join('')+'</div>'
+ const casePlot=p=>{
+ const v=p.series.slice(0,-1).concat(p.so),lo=Math.min(...v.filter(x=>x!=null),p.bo,0),hi=Math.max(...v,p.bo,0)
+ const X=i=>8+280*i/(v.length-1),Y=n=>106-76*(n-lo)/(hi-lo||1)
+ let line=''
+ v.forEach((n,i)=>{if(n!=null)line+=(i&&v[i-1]!=null?'L':'M')+X(i).toFixed(1)+' '+Y(n).toFixed(1)})
+ const dot=(i,y,c)=>'<circle cx="'+X(i)+'" cy="'+Y(y)+'" fill="'+c+'" stroke="white" stroke-width="1.5" r="4.3"/>'
+ return '<svg class="sChart" viewBox="0 0 296 128" role="img" aria-label="發現前四十天至賣出日的走勢"><rect x="'+X(p.b)+'" width="'+(X(p.s)-X(p.b))+'" y="20" height="92" fill="#e4f4ee"/><path d="M8 '+Y(0)+'H288 M'+X(40)+' 19V111" stroke="#90a5b1" stroke-dasharray="3 3"/><path d="'+line+'" stroke="#294967" stroke-width="2" fill="none"/>'+dot(40,0,'#667b91')+dot(p.b,p.bo,'#037a68')+dot(p.s,p.so,'#d96c12')+'<text x="8" y="13">發現前 40 天</text><text x="288" y="13" text-anchor="end">持有 '+(p.s-p.b)+' 個交易日</text><text x="8" y="124">● 發現</text><text x="99" y="124" fill="#036c5b">● 開盤買</text><text x="288" y="124" text-anchor="end" fill="#a84a05">● 開盤賣</text></svg>'
+ }
+ function cases(d){
+ return d.samples.map((a,i)=>{
+ if(!a.length)return '<p>這組沒有'+(i?'虧損':'獲利')+'案例。</p>'
+ const p=a[choice[i]]||a[0]
+ return '<div class="sStory" id="story42'+i+'"><div class="sRow"><h3>'+(i?'虧錢':'賺錢')+'案例</h3>'+(a.length>1?'<button data-next42="'+i+'">換一檔 ↻</button>':'')+'</div><div class="sRow"><b>'+esc(p.id)+' '+esc(p.name)+'</b><strong class="'+(i?'sLoss':'sGain')+'">'+(i?'':'+')+pc(p.ret)+'</strong></div>'+casePlot(p)+'<p>'+dt(p.signal)+' 發現，當時大盤「'+head.markets[p.market]+'」。當天成交量是先前平均的 '+p.vr.toFixed(2)+' 倍，近 20 天漲跌 '+pc(p.r20)+'。</p><p>'+dt(p.buy)+' 買 '+fmt(p.qty)+' 股，買價 '+p.price.toFixed(2)+' 元。'+dt(p.sell)+' 以 '+p.endPrice.toFixed(2)+' 元折算賣出，扣費後'+(i?'虧':'賺')+' '+fmt(Math.abs(p.net))+' 元。</p><p>賣出原因　'+p.reason+'，'+dt(p.trigger)+' 收盤決定。</p>'+(jump?'<button class="sWide" data-chart42="'+i+'">打開這檔的日線圖 ›</button>':'')+'</div>'
+ }).join('')
+ }
+ function inspect(d,t){
+ const short=tab(goals,goal,'goal42')
+ const pct=[' 倍','%','%','%','%','%'],keys=['量是平常幾倍','20 天漲幅','每天起伏','離均價多遠','收在當天哪裡','前 20 天高低差']
+ let st='<div class="sTable"><div><b>發現當天</b><b>賺錢的</b><b>虧錢的</b></div>'+d.stats.map((q,i)=>'<div><span>'+keys[i]+'</span>'+q.map(v=>'<b>'+(v==null?'—':v.toFixed(2)+pct[i])+'</b>').join('')+'</div>').join('')+'</div>'
+ const detail=box('s42factors','<h2>賺錢和虧錢，差在哪裡？</h2><p>把數字從小排到大，取中間那筆。賺錢 '+t.w+' 筆，虧錢 '+d.losses+' 筆。打平不列入這張表。</p>'+st+'<p>例如收在當天最高價是 100%，最低是 0%。平常成交量取前 19 天平均。差異只提供線索，還不能判定原因。</p>')
+ return box('s42cases','<h2>看看真正發生過的例子</h2><p>先看每邊報酬率排在中間的例子。換例子可看近期交易。綠底是持有期間，買賣價已換成買進時的股數基準。</p><div class="sPair">'+cases(d)+'</div>')+detail
+ }
+ function render(anchor){
+ const t=cell.rows[r],d=details[r],p=patterns[k],qual=(lock?prior:cell.leaders)[goal]>=0
+ let h=box('s42start','<div class="sRow"><h2>哪種走勢像你想找的？</h2><button class="sQuick" data-example42>跟著做 ↗</button></div><p>點一張小圖。橘點是發現機會的那天，線條是示意。</p><div class="sTiles">'+patterns.map(([name,desc,,,v],j)=>'<button data-shape42="'+j+'" aria-pressed="'+(k===j)+'">'+glyph(v,j)+'<b>'+name+'</b><small>'+desc+'</small></button>').join('')+'<button data-sample42 class="sTry"><b>跟著做一次 ↗</b><small>看突破後回來守住</small></button></div>')
+ h+=box('s42market','<div class="sRow"><h2>'+p[0]+'</h2><span>2 / 3</span></div><div class="sExample">'+glyph(p[4],k)+'<b>'+p[1]+'</b><p>'+p[3]+'</p></div><details><summary>電腦怎麼認這張圖？</summary><p>'+p[2]+(k===1?'今天收盤也須低於先前突破以來最高收盤的 102%。':'')+'所有類型都要求今天收高，至少站上 20 天均價。近 20 天平均每天成交金額至少 2,000 萬，股價至少 10 元，近 61 天有交易。同一檔同一類至少隔 10 個交易日再算。</p></details><label for="market42">當時大盤怎麼走？</label>'+pick(m,head.markets,'market42')+'<p>'+environments[m]+'</p>'+tab(eras,era,'era42')+'<small>'+dt(cell.from)+' 至 '+dt(cell.to)+'　共 '+fmt(cell.signals)+' 次訊號</small>')
+ let body='<div class="sRow"><h2>你想先比什麼？</h2><span>3 / 3</span></div>'+tab(goals,goal,'goal42')+'<p>'+['每買 100 筆，有幾筆賣掉後賺錢？','從帳戶最高點到後來低點，最多少了多少？','100 萬元到最後變成多少？包含還沒賣出的估值。'][goal]+'</p>'
+ if(era===2)body+='<button class="sLock" data-lock42 aria-pressed="'+lock+'">'+(lock?'✓ 已固定 2022 年底選法':'只用 2022 年底選出的條件')+'</button><p>'+(lock?'買賣條件只用 2022 年底以前的資料選出。下面顯示 2023 年起的結果。點一下可回到事後排名。':'現在是看完 2023 年以後的結果才排名，可能高估表現。')+'</p>'
+ if(!qual)body+='<p class="sCaution">樣本或投入資金不足，不排名。請換個大盤條件或選全部年份。下方只列試算數字。</p>'
+ if(t){
+ body+='<div class="sSpot"><small>'+esc(head.names[k])+' × '+esc(head.markets[m])+'　'+(lock?'前期選法':r===cell.leaders[goal]?'合格組中'+goals[goal]:'自選條件')+'</small><h3>'+head.options[r].join(' → ')+'</h3><div class="sFigures">'+[t.win,t.dd,t.ret].map((n,i)=>'<div class="'+(goal===i?'focus':'')+'"><small>'+['勝率','最大跌幅','累積報酬'][i]+'</small><b>'+pc(n)+'</b></div>').join('')+'</div><p>'+t.n+' 筆賺了 '+t.w+' 筆，期末約 '+fmt(100+t.ret)+' 萬元。'+(t.open?'仍持有 '+t.open+' 檔。':'')+'</p></div>'
+ body+='<p class="sNote">平均投入 '+pc(t.used)+'。大盤用相近比例累積 '+pc(t.ex)+'，全額持有 '+pc(t.idx)+'。</p>'+action(r)
+ if(d)body+='<div class="sCompare">'+d.samples.map((group,i)=>group.length?'<button data-case42="'+i+'">'+(i?'看虧錢的例子':'看賺錢的例子')+' ↓</button>':'').join('')+'</div>'
+ if(d)body+='<details><summary>少了大贏家，還賺錢嗎？</summary><p>拿掉最賺的三個月，累積剩 '+pc(t.less)+'。排除獲利貢獻最高的股票（'+(t.top.join('、')||'無')+'）重跑，累積 '+pc(d.remove)+'。手續費與滑價加倍時，累積 '+pc(d.stress)+'。</p></details>'
+ }
+ const keys=['win','dd','ret'],rows=cell.rows.slice().sort((a,b)=>+b.ok-+a.ok||(goal===1?a.dd-b.dd:b[keys[goal]]-a[keys[goal]])||b.ret-a.ret)
+ body+='<details id="s42all"><summary>比較全部 24 種買賣方式</summary><p>至少賣出 40 筆，買進分布在 12 個月以上，平均投入至少 '+pc(cell.gate)+'。未達門檻排在後面。'+(jump?'點一列可重看案例。':'本機報告優先提供入選組案例。')+'</p>'+rows.map(v=>'<button class="sRule" data-rule42="'+v.rule+'" aria-pressed="'+(r===v.rule)+'" '+(!jump&&!details[v.rule]?'disabled':'')+'><b>'+head.options[v.rule].join(' · ')+'</b><small>'+(!v.ok?'未達門檻　':'')+v.n+' 筆　勝率 '+pc(v.win)+'　跌幅 '+pc(v.dd)+'　累積 '+pc(v.ret)+'</small></button>').join('')+'</details>'
+ h+=box('s42rank',body)
+ if(d&&t)h+=inspect(d,t)
+ h+=box('s42method','<h2>看懂結果</h2><p>這些都是歷史模擬。每次改條件會從 100 萬元重新開始。過去排名第一，不保證下次也會贏。</p><details><summary>費用、成交與比較限制</summary><p>每次最多 20 萬、買整張、最多五檔。用前收加 3% 估股數，太貴買不到一張就跳過。賣出款到下個交易日才可用。開盤沒價格或接近漲跌停，買進跳過、賣出延後。每日收盤計算跌幅，盤中可能跌更多。停損也可能隔天才賣在更低價。</p><p>手續費 0.1425% 打 6.125 折，最低 20 元，兩邊各估 0.05% 滑價，賣出稅 0.3%。大盤用收盤指數，不扣費用。相近比例用前一天收盤持股比率估算。每組獨立計算，不能把不同型態的報酬相加。</p><p>合格投入門檻是同一頁 24 組中最高平均投入的一半，至少 2%。勝率只算完成交易。暫停交易先沿用前價，連缺 20 天暫估零。下市、調整股價與實際成交仍可能有誤差。2026 年等後段資料已看過，沒有完全獨立的驗證。不同型態可能選到同一檔。</p></details><button class="sWide" data-top42>回到走勢圖 ↑</button>')
+ root.innerHTML=h
+ if(anchor)root.querySelector('#'+anchor)?.scrollIntoView({block:'start'})
+ }
+ function showBusy(x){
+ root.setAttribute('aria-busy',String(x))
+ root.querySelectorAll('button:not([disabled]),select').forEach(b=>{if(x)b.disabled=true})
+ }
+ async function load(anchor='',force=-1){
+ const id=++seq
+ choice=[0,0]
+ if(!root.innerHTML)root.innerHTML='<div class="sCard">正在這台裝置上尋找相似走勢，第一次需要一些時間。</div>'
+ showBusy(true)
+ try{
+ if(force<0){
+ const u=await fetchCell({k,m,era})
+ if(id!==seq)return
+ head=u.head;cell=u.cell;details=u.details;prior=u.prior;lock=lock&&era===2;r=(lock?prior:cell.leaders)[goal]
+ }else{
+ if(!details[force])details[force]=await fetchCell({k,m,era,rule:force})
+ if(id!==seq)return
+ r=force
+ }
+ render(anchor)
+ }catch(e){if(id===seq){root.innerHTML='<div class="sCard">資料還沒備妥。請使用已解鎖完整歷史的瀏覽器，等資料讀好再試。<button class="sWide" data-retry42>再試一次</button></div>'}}
+ finally{if(id===seq)showBusy(false)}
+ }
+ root.addEventListener('change',e=>{if(e.target.id==='market42'){m=+e.target.value;load('s42market')}})
+ root.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return
+ const a=b.dataset
+ if('retry42'in a)return load()
+ if('top42'in a)return root.scrollIntoView({block:'start'})
+ if('shape42'in a){k=+a.shape42;return load('s42market')}
+ if('example42'in a||'sample42'in a){k=1;m=6;era=2;goal=0;lock=true;return load('s42market')}
+ if('era42'in a){era=+a.era42;return load('s42market')}
+ if('case42'in a)return root.querySelector('#story42'+a.case42).scrollIntoView({block:'start'})
+ if('lock42'in a){lock=!lock;r=(lock?prior:cell.leaders)[goal];choice=[0,0];return render('s42rank')}
+ if('goal42'in a){goal=+a.goal42;r=(lock?prior:cell.leaders)[goal];choice=[0,0];return render('s42rank')}
+ if('rule42'in a){lock=false;return load('s42rank',+a.rule42)}
+ if('next42'in a){const i=+a.next42;choice[i]=(choice[i]+1)%details[r].samples[i].length;const y=b.getBoundingClientRect().top;render();window.scrollBy(0,root.querySelector('[data-next42="'+i+'"]').getBoundingClientRect().top-y)}
+ if('chart42'in a){const i=+a.chart42;jump(details[r].samples[i][choice[i]])}
+ })
+ return load
+}
+
+let source42=null,backPos42=null
+const panel42=school42($('s42result'),p=>api('shape42',p),q=>{
+ backPos42=window.scrollY
+ jumpChart(q.id,q.sell,{buy:q.buy,sell:q.sell})
+ $('back42').hidden=false
+})
+function visit42(){
+ const y=$('s42result')
+ if(!ready||busy||!config){y.innerHTML='<div class="sCard">正在讀取股票資料，完成後自動整理。</div>';source42=null;setTimeout(()=>{if(current==='shapes42')visit42()},700);return}
+ if(config.mode!=='pack'){source42=null;y.innerHTML='<div class="sCard">看歷史案例需要完整資料。請回到原本已解鎖的瀏覽器，選擇完整歷史。<button class="sWide" data-page="help">查看資料設定</button></div>';return}
+ if(source42!==config){source42=config;y.innerHTML='';backPos42=null;panel42()}
+ else if(backPos42!=null){const top=backPos42;backPos42=null;setTimeout(()=>scrollTo(0,top),1)}
 }

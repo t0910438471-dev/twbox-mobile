@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7141"><script defer src="./practice.js?v=7141"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7142"><script defer src="./practice.js?v=7142"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
 #m40link{display:flex;align-items:center;width:100%;gap:13px;padding:14px 16px;margin:12px 0;border:1px solid #c8e4e6;background:linear-gradient(116deg,#fbffff,#e2f6f2);box-shadow:inset 0 1px white,0 5px 14px #0a494713;border-radius:19px;color:#10474e;font:700 17px/1.45 inherit;text-align:left}
 #m40link span{flex:1;font-size:17px}#m40link small{display:block;color:#396368;font-size:13px;font-weight:500}#m40link svg{width:62px;flex:none}
 #market40 *{box-sizing:border-box;min-width:0}
@@ -84,6 +84,74 @@
 #market40 .s41grid [aria-pressed=true]{background:#e8f8f2;border-color:#0c8271;color:#08685f}
 #market40 #m40result>.mtabs{background:#e1eef4}
 #market40 .s41legend b{color:#006d64}
+</style><style>#shapes42,#s42result{font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;color:#102c46;font-variant-numeric:tabular-nums;scroll-margin-top:70px}
+#s42result *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#s42result{padding-bottom:75px}
+#s42result[aria-busy=true]{opacity:.64;cursor:progress}
+#s42result[aria-busy=true]:before{position:fixed;left:50%;top:42%;transform:translateX(-50%);padding:12px 20px;border-radius:20px;content:"正在比對…";background:#0a4152;color:white;z-index:90}
+#shapes42 .sRow,#s42result .sRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#s42result .sRow>span{color:#30766f;font-weight:650;font-size:13px}
+#s42result .sCard{scroll-margin-top:70px;background:white;box-shadow:0 6px 22px #1b536310;border-radius:21px;border:1px solid #dae6ec;padding:16px;margin:13px 0}
+#shapes42 h1,#s42result h2,#s42result h3{color:#0c3049;font-weight:750;line-height:1.4;margin:0}
+#shapes42 h1{font-size:22px}#s42result h2{font-size:18px}#s42result h3{font-size:16px}
+#s42result p,#s42result small,#s42result summary{font-size:13px;line-height:1.6;color:#49637a;margin:6px 0}
+#s42result button,#shapes42 .sBack,#back42{font:inherit;line-height:1.35;text-align:left;border:0;box-shadow:none;background:none;border-radius:10px;min-height:42px;color:#086962;cursor:pointer;padding:6px;font-weight:650;white-space:normal}
+#shapes42 .sBack,#back42{background:#fff;font-size:14px;padding-inline:12px;border:1px solid #cce0e7}
+#s42result button:focus-visible{outline:3px solid #e8a13a}
+#s42result .sTiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+#s42result .sTiles button{background:linear-gradient(155deg,#fbfdfe,#f2f7fa);padding:10px 9px;border-radius:14px;border:1px solid #d9e5eb;color:#122f4c;text-align:center}
+#s42result .sTiles button[aria-pressed=true]{background:#e6f8f2;border-color:#138477;color:#05675e}
+#s42result .sTiles svg{width:100%;height:46px;display:block;margin-bottom:4px}
+#s42result .sTiles small{display:block;margin:2px auto;font-size:12px;font-weight:500}
+#s42result .sTiles .sTry{background:linear-gradient(130deg,#143656,#096c70);color:white}
+#s42result .sTry small{color:#cdf8ec}
+#s42result .sExample{margin:10px 0;padding:13px;background:#eef8f6;border-radius:14px;display:flow-root}
+#s42result .sExample svg{float:right;width:37%;height:55px;margin-left:10px}
+#s42result .sExample p{margin-bottom:0}
+#s42result details{background:transparent;border:0;margin:6px 0;padding:0;box-shadow:none}
+#s42result summary{color:#046d67;font-weight:700;cursor:pointer;padding:8px 0}
+#s42result label{display:block;font-size:16px;font-weight:700;margin:14px 0 6px;color:#123652}
+#s42result select{width:100%;font-size:16px;font-weight:650;color:#103851;background:#f5f9fc;border:1px solid #bfd6e2;border-radius:12px;padding:10px;min-height:46px;appearance:auto}
+#s42result .sTabs{display:flex;gap:4px;background:#edf3f7;padding:4px;border-radius:13px;margin:12px 0 8px}
+#s42result .sTabs button{flex:1;text-align:center;font-size:14px;padding:3px;color:#425c73}
+#s42result .sTabs [aria-pressed=true]{color:#00635b;background:#fff;box-shadow:0 2px 6px #16394413}
+#s42result .sSpot{border-radius:15px;padding:14px;background:linear-gradient(125deg,#0e2c48,#0e5f61);color:white;margin:10px 0}
+#s42result .sSpot small,#s42result .sSpot p{color:#d0e8ed;font-size:12px}
+#s42result .sSpot h3{color:#fff;margin:6px 0 10px}
+#s42result .sSpot p{margin-bottom:0}
+#s42result .sFigures{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#s42result .sFigures b{display:block;font-size:clamp(14px,4.2vw,20px)}
+#s42result .focus b{color:#a6f8d6}
+#s42result .sSteps>div{display:grid;grid-template-columns:28px 1fr;column-gap:8px;margin:12px 0}
+#s42result .sSteps b{display:grid;place-items:center;background:#e5f4ee;color:#00675f;border-radius:9px;height:28px;font-size:13px}
+#s42result .sSteps span{grid-column:2;font-size:13px;color:#48647a}
+#s42result .sRule{display:block;width:100%;border-bottom:1px solid #dde9ee;font-size:14px;color:#13334c;padding:10px 6px}
+#s42result .sRule[aria-pressed=true]{background:#e7f7f1}
+#s42result .sRule small{display:block;margin-bottom:0;font-size:12px;font-weight:500}
+#s42result .sRule:disabled{opacity:1;cursor:default}
+#s42result .sStory{border-top:1px solid #dae6ed;padding:10px 0}
+#s42result .sLoss{color:#a34026}#s42result .sGain{color:#087668}
+#s42result .sChart{width:100%;background:#f6fafc;border-radius:14px;margin:8px 0 0;padding:5px;max-height:215px}
+#s42result .sChart text{font-size:11px}
+#s42result .sWide{width:100%;text-align:center;background:#08736c;color:white;border-radius:13px;margin-top:8px}
+#s42result .sTable>div{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:4px;padding:9px 0;font-size:13px;border-bottom:1px solid #e3edf1;text-align:right}
+#s42result .sTable>div>:first-child{text-align:left}
+#s42result .sCaution{color:#854014;background:#fff5df;border-radius:12px;padding:12px}
+@media(min-width:730px){#s42result .sTiles{grid-template-columns:repeat(4,1fr)}#s42result .sPair{display:grid;grid-template-columns:1fr 1fr;gap:20px}}
+@media(max-width:365px){#s42result .sCard{padding:12px}#s42result .sSpot{padding:10px}#s42result .sTiles button{padding:7px 4px}#s42result .sSpot h3{font-size:14px}}
+#link42{display:flex;gap:14px;align-items:center;width:100%;text-align:left;margin:12px 0;padding:15px 16px;border-radius:20px;background:linear-gradient(110deg,#0f3458,#0b6968);border:1px solid #256673;box-shadow:0 6px 15px #19466720;color:white;font-size:17px;font-weight:700}
+#link42 svg{width:56px;flex:none}#link42 span{flex:1}#link42 small{display:block;color:#d1f1ef;font-size:13px;font-weight:500;margin-top:4px}
+#s42result .sSpot .sFigures b{color:#f6fcff}
+#s42result .sSpot .sFigures .focus b{color:#93ffdb}
+#s42result .sCompare{display:flex;gap:6px}
+#s42result .sCompare button,#s42result .sLock,#s42result .sQuick{flex:1;text-align:center;color:#076d63;background:#e7f7f2;font-size:13px;border-radius:10px}
+#s42result .sLock{width:100%;padding:9px;margin-top:5px}
+#s42result .sLock[aria-pressed=true]{background:#10695e;color:white}
+#s42result .sQuick{flex:none;min-height:35px;padding:5px 9px}
+#s42result .sCompare button:nth-child(2){color:#974323;background:#fff2e8}
+#s42result .sStory{scroll-margin-top:70px}
+#s42result .sStory .sRow b{color:#122e49}
+#s42result .sTabs button[aria-pressed=true]{color:#00635b}
 </style></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>
@@ -204,7 +272,7 @@
 <div class="nextBtns"><button id="edit781" class="primary">調整選股條件</button><button id="toggle781"></button></div>
 <small id="editing786">更換策略會保留現金和持股。已買的股票仍照買進時的賣出規則處理。</small></article>
 <button id="up784" class="wide">回到策略比較</button></div><button class="wide" data-page="home">回首頁</button></section>
-<section id="market40" hidden><div class="mrow"><h1>看行情，挑選股法</h1><button data-page="home" class="mreturn">回首頁</button></div><div id="m40result"></div></section><section id="home">
+<section id="market40" hidden><div class="mrow"><h1>看行情，挑選股法</h1><button data-page="home" class="mreturn">回首頁</button></div><div id="m40result"></div></section><section id="shapes42" hidden><div class="sRow"><h1>看圖找股票</h1><button class="sBack" data-page="home">回首頁</button></div><div id="s42result"></div></section><section id="home">
 <div class="splash" data-page="account" role="button" tabindex="0" aria-label="前往模擬帳戶"><div><h2>我的模擬資產</h2><b id="myValue">NT$ —</b><p>練習金，沒有真的買股票</p><span id="stamp"></span></div>
 <svg class="art" viewBox="0 0 200 216" aria-hidden="true">
 <defs>
@@ -228,7 +296,7 @@
 <g font-family="Arial" font-size="43" font-weight="bold" text-anchor="middle"><text y="16" x="1" fill="#d67203">$</text><text y="14" fill="#fff5bc">$</text></g></g>
 <use href="#loop" filter="url(#glow)" stroke="#ffb856" stroke-width="6"/><use href="#loop"/>
 <path d="M0 188 Q65 214 199 175" fill="none" stroke="#9ce6ff" opacity=".42"/></svg></div>
-<button id="m40link" data-page="market40"><svg viewBox="0 0 74 54" aria-hidden="true"><path d="M3 44L20 26L32 34L48 13L60 21L71 6V51H3Z" fill="#bee9de"/><path d="M3 44L20 26L32 34L48 13L60 21L71 6" stroke="#06726a" stroke-width="4" stroke-linejoin="round" fill="none"/><circle cx="48" cy="13" r="5" fill="#f5ae39"/></svg><span>看行情，挑選股法<small>選一天，比走勢，看看當時能選到誰</small></span>›</button><button class="liveLink" id="cloudLink781" data-page="cloud781"><svg aria-hidden="true" viewBox="0 0 48 48"><defs><linearGradient id="blue781" x2=".8" y2="1"><stop stop-color="#72caff"/><stop offset="1" stop-color="#175ddc"/></linearGradient></defs><path d="M13 38a11 11 0 0 1-1-22 14 14 0 0 1 27 4 9 9 0 0 1-1 18Z" fill="url(#blue781)"/><path stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m15 30 7-6 5 3 7-9m-7 0h7v7"/></svg><span>雲端每日選股<small id="preview781">自動開盤買進、盤中停損停利</small></span><b>›</b></button><button class="liveLink" data-page="live"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1465ef"/><path d="M8 25h8l5-11 6 20 5-11h8" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="6" fill="#22deb6" stroke="white" stroke-width="2"/></svg><span>盤中盯盤<small>手動持股的到價賣出與手機通知</small></span><b>›</b></button><button class="liveLink bxLaunch" id="bxLaunch" data-page="boxRoom"><svg viewBox="0 0 40 40" fill="none"><rect x="5" y="14" width="25" height="18" rx="3" fill="#a8d6ff" stroke="#2472dd" stroke-width="2"/><path d="m7 25 5-6 6 8L33 8m-8 1 9-2-1 9" stroke="#0957c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>箱型研究<small>選技術指標、比賺賠、套用策略</small></span><b>›</b></button><article class="card" id="boxDailyCard" hidden><h2>本機每日選股</h2><p id="dailyTip"></p><small id="dailyDesc"></small><div class="nextBtns"><button class="primary" id="dailyOpen">看名單與模擬持股</button><button id="dailyStop">停止追蹤</button></div></article><div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>選幾檔，試試盤中停損和收盤賣</small></span><i class="chev"></i></button>
+<button id="link42" data-page="shapes42"><svg viewBox="0 0 64 55" aria-hidden="true"><rect x="4" y="18" width="41" height="24" rx="4" fill="#aeede2" fill-opacity=".18" stroke="#94f0d8" stroke-dasharray="3 2"/><path d="M4 36L13 23L22 35L29 27L35 34L48 13L54 18L61 6" stroke="#89f1d1" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle r="3.5" fill="#ffbc60" cx="61" cy="6"/></svg><span>看圖找股票<small>點走勢，對照賺錢和虧錢的例子</small></span>›</button><button id="m40link" data-page="market40"><svg viewBox="0 0 74 54" aria-hidden="true"><path d="M3 44L20 26L32 34L48 13L60 21L71 6V51H3Z" fill="#bee9de"/><path d="M3 44L20 26L32 34L48 13L60 21L71 6" stroke="#06726a" stroke-width="4" stroke-linejoin="round" fill="none"/><circle cx="48" cy="13" r="5" fill="#f5ae39"/></svg><span>看行情，挑選股法<small>選一天，比走勢，看看當時能選到誰</small></span>›</button><button class="liveLink" id="cloudLink781" data-page="cloud781"><svg aria-hidden="true" viewBox="0 0 48 48"><defs><linearGradient id="blue781" x2=".8" y2="1"><stop stop-color="#72caff"/><stop offset="1" stop-color="#175ddc"/></linearGradient></defs><path d="M13 38a11 11 0 0 1-1-22 14 14 0 0 1 27 4 9 9 0 0 1-1 18Z" fill="url(#blue781)"/><path stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m15 30 7-6 5 3 7-9m-7 0h7v7"/></svg><span>雲端每日選股<small id="preview781">自動開盤買進、盤中停損停利</small></span><b>›</b></button><button class="liveLink" data-page="live"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#1465ef"/><path d="M8 25h8l5-11 6 20 5-11h8" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="6" fill="#22deb6" stroke="white" stroke-width="2"/></svg><span>盤中盯盤<small>手動持股的到價賣出與手機通知</small></span><b>›</b></button><button class="liveLink bxLaunch" id="bxLaunch" data-page="boxRoom"><svg viewBox="0 0 40 40" fill="none"><rect x="5" y="14" width="25" height="18" rx="3" fill="#a8d6ff" stroke="#2472dd" stroke-width="2"/><path d="m7 25 5-6 6 8L33 8m-8 1 9-2-1 9" stroke="#0957c6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>箱型研究<small>選技術指標、比賺賠、套用策略</small></span><b>›</b></button><article class="card" id="boxDailyCard" hidden><h2>本機每日選股</h2><p id="dailyTip"></p><small id="dailyDesc"></small><div class="nextBtns"><button class="primary" id="dailyOpen">看名單與模擬持股</button><button id="dailyStop">停止追蹤</button></div></article><div class="actions"><button class="card action" id="launchLab" data-page="lab"><i><svg viewBox="0 0 64 64" fill="none"><path d="M18 15h32v40H15V15" fill="#a0dcff" stroke="#1453C1" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="39" height="45" rx="7" fill="#fff" stroke="#4596ff" stroke-width="3"/><path d="M15 18h15M15 26h9M15 34h8" stroke="#1566e7" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="37" r="13" fill="#d3fff6" stroke="#087cee" stroke-width="4"/><path d="M35 38l5-4 3 3 6-6" stroke="#019678" stroke-width="3"/><path d="M52 47l8 9" stroke="#0646d9" stroke-width="7" stroke-linecap="round"/></svg></i><span>驗證選股法<small>選幾檔，試試盤中停損和收盤賣</small></span><i class="chev"></i></button>
 <button class="card action" data-page="scan"><i class="doc"><i></i></i><span>找股票<small>依條件找，或回到過去找</small></span><i class="chev"></i></button>
 <button class="card action" data-page="deal"><i class="swapArt"><svg viewBox="0 0 64 64"><path d="M8 20H54L42 8M56 44H10L22 56"/></svg></i><span>模擬買賣<small>挑一天買進，看看賺或賠</small></span><i class="chev"></i></button>
 <button class="card action" data-page="stock"><i class="bars"><i></i><i></i><i></i><svg viewBox="0 0 70 45"><path d="M4 39 Q38 34 60 9 M46 9 L61 6 58 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"/></svg></i><span>個股分析<small>看走勢，讀懂價格和成交量</small></span><i class="chev"></i></button>
@@ -474,7 +542,7 @@
 <article id="tradeReport" class="card" hidden><h2>模擬結果</h2><div id="tradeTotal"></div><div id="tradeDetails"></div><p id="tradeStory"></p><div class="pair"><button id="drawTrade">看買賣位置</button><button data-page="account">我的帳戶</button></div><button id="record" class="primary wide" hidden>確認用練習金買進</button><p id="recordResult" role="status"></p></article>
 <button data-page="trial" class="wide">試算同時買多檔股票</button></section>
 
-<section id="stock" class="studio" hidden><button id="back40" hidden data-page="market40">‹ 回到行情選股</button><button hidden id="dailyReturn">‹ 回每日名單</button><button id="bxReturn" hidden>‹ 回到箱型案例</button><button id="labReturn" hidden></button><h1><span class="symbol" data-icon="stock"></span>個股分析</h1><p>看走勢、看成交量，了解這檔股票最近的變化。</p>
+<section id="stock" class="studio" hidden><button hidden id="back42" data-page="shapes42">‹ 回到走勢案例</button><button id="back40" hidden data-page="market40">‹ 回到行情選股</button><button hidden id="dailyReturn">‹ 回每日名單</button><button id="bxReturn" hidden>‹ 回到箱型案例</button><button id="labReturn" hidden></button><h1><span class="symbol" data-icon="stock"></span>個股分析</h1><p>看走勢、看成交量，了解這檔股票最近的變化。</p>
 <form id="tickerForm"><div class="lookup"><input id="ticker" required type="search" list="stockNames" placeholder="輸入股票代號或名稱" autocomplete="off" aria-label="查詢股票"><button class="primary">看圖</button></div><details><summary id="asAt">查看過去的圖</summary><label>只看到這一天<input type="date" required id="graphEnd"></label><button type="button" id="currentDay">回最新收盤日</button></details></form>
 <p id="chartError" role="alert"></p><div id="graphArea" hidden>
 <article class="card graphCard"><h2 id="company"></h2><div class="row quote"><b id="lastClose"></b><strong id="delta"></strong></div><small id="quoteDate"></small>

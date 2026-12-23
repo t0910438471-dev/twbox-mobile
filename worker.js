@@ -2053,7 +2053,7 @@ function decorate43(data,D,db){
  const t=D.indexOf(p.day),a=db.get(p.id),v=a.volume
  let mean=0
  for(let j=t-19;j<t;j++)mean+=v[j]/19
- p.vol=Array.from({length:41},(_,i)=>v[t-20+i]/mean)
+ points44(p,D,a,t);p.vol=Array.from({length:41},(_,i)=>v[t-20+i]/mean)
  const fee=v=>Math.max(20,v*.001425*.6125)+v*.0005
  const buyEstimate=(j,px)=>{
  const prev=a.c[j-1]*a.f[j-1],qty=Math.floor(200/(prev*1.03))*1000
@@ -2068,6 +2068,18 @@ function decorate43(data,D,db){
  p.next=D[t+1];p.open=(a.o[t+1]/a.c[t]-1)*100
  }
  return data
+}
+
+function points44(p,D,a,t){
+ const base=a.c[t],u=t+1,f=a.f[u]
+ function point(d,adj){
+ const j=t+d
+ if(!Number.isFinite(adj)||adj<=0||!a.volume[j]||!(a.f[j]>0&&a.c[j-1]>0))return null
+ return {date:D[j],v:adj*f,px:adj*a.f[j],valid:Math.abs(adj/a.c[j-1]-1)<(D[j]<20150601?.065:.095)}
+ }
+ const three=[point(1,a.o[u]),...[6,7].map(k=>p.factors[k]==null?null:point(1,base*(1+p.factors[k]/100)))]
+ const sales=Array.from({length:20},(_,i)=>point(i+2,a.o[t+2+i]))
+ p.plot={three,sales,base:base*f}
 }
 
 onmessage=async e=>{

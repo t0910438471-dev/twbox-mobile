@@ -63,7 +63,7 @@ function plot(){
 }
 
 let recipe783=/^#trail=(10|[0-9])-(3|5|8)-(5|10|15)-(0|3|5|8)(?:-([0-2]))?$/.exec(location.hash)?.slice(1).map(Number)
-const want43=new URLSearchParams(location.search).get('compare')==='1';let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
+const want44=new URLSearchParams(location.search).get('points')==='1';const want43=new URLSearchParams(location.search).get('compare')==='1';let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
 if(location.hash)history.replaceState(null,'',location.pathname)
 let current='home',worker,seq=0,ready=false,busy=false,plan,chosen,unlocked=false,refreshAt=Date.now(),draft={},dirty=false
 const now=()=>new Date(Date.now()+8*3600000).toISOString()
@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7143')
+ worker=new Worker('./worker.js?v=7144')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -2895,6 +2895,24 @@ function visit42(){
 }
 
 function twin43(root,request,jump){
+ const starting=want44
+ let want=starting,state44={stock:0,buy:0,sell:20},current44
+ function update44(keep=false){
+ const card=root.querySelector('#lab44')
+ if(!card||!current44)return
+ const range=card.querySelector('input')
+  if(keep){
+ const temp=document.createElement('div');temp.innerHTML=timing44(current44,state44)
+ for(const sel of ['.pay44','.dTabs'])card.querySelectorAll(sel).forEach((el,i)=>{el.innerHTML=temp.querySelectorAll(sel)[i].innerHTML})
+ return
+ }
+ const open=card.querySelector('details')?.open
+ card.innerHTML=timing44(current44,state44)
+
+ if(open)card.querySelector('details').open=true
+ }
+ root.addEventListener('input',e=>{if(e.target.matches('.sell44')){state44.sell=+e.target.value;update44(true)}})
+ function reset44(){state44={stock:0,buy:0,sell:20}}
  let k=0,m=0,era=1,at=0,shown=0,focus=-1,entry=0,mode=0,s=null,nonce=0
  const pc=v=>v==null?'—':(v>0?'+':'')+v.toFixed(2)+'%',dt=d=>String(d).replace(/^(....)(..)(..)$/,'$1/$2/$3'),fmt=x=>x.toLocaleString('zh-TW')
  const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -2940,8 +2958,10 @@ function twin43(root,request,jump){
  const c=s.counts,n=s.complete
  let html=card('d43start','<h2>先挑一種走勢</h2><div class="dTypes">'+names.map((name,j)=>'<button data-k43="'+j+'" aria-pressed="'+(j===k)+'">'+svg(j)+'<b>'+name+'</b><small>'+labels[j]+'</small></button>').join('')+'</div><p class="dEx">'+help[k]+'</p><div class="dLine"><label for="dEnv">當時大盤</label><select id="dEnv">'+s.markets.map((v,i)=>'<option value="'+i+'" '+(m===i?'selected':'')+'>'+v+'</option>').join('')+'</select></div><p>'+markets[m]+'</p>'+bar('era43',['長期日線','分 K 期間','2025 起'],era)+'<small>'+dt(s.from)+' 至 '+dt(s.last)+' · '+fmt(n)+' 次完整觀察</small>')
  if(pair){
- html+=card('d43pair','<div class="dLine"><h2>兩檔後來怎麼走？</h2>'+(pairs.length>1?'<button data-more43>換一對 ↻</button>':'')+'</div><p>同樣是「'+s.markets[pair[0].g]+'」。先看發現前的線，再揭曉後來的變化。</p><div class="dLegend">'+pair.map((p,i)=>'<button data-focus43="'+i+'" aria-pressed="'+(focus===i)+'" style="--hue:'+tone[i]+'"><b>'+(i?'┅':'━')+' '+p.id+' '+esc(p.name)+'</b><small>'+dt(p.day)+'</small></button>').join('')+'</div>'+bar('mode43',valid?['日線','成交量','當天分 K','隔天分 K']:era?['日線','成交量','隔天早盤']:['日線','成交量'],mode)+graph(pair)+(mode<2?bar('show43',['發現日','隔天','5 天後','20 天後'],shown):'')+(shown===0?'<button class="dAction" data-show43="3">揭曉 20 天結果　→</button>':'')+
- '<div class="dPair">'+pair.map((p,i)=>'<div><b>'+p.id+' '+(shown===3?(p.type?'先失守':'先大漲'):mode<2?pc(p.curve[20+[0,1,5,20][shown]]):'')+'</b><p>關鍵價 '+p.support.toFixed(2)+' 元<br>收盤 '+p.price.toFixed(2)+' 元</p>'+(shown===3?'<p>第 '+p.when+' 天'+(p.type?'跌破關鍵價':'漲到 20%')+'<br>第 20 天 '+pc(p.ret)+'</p>':'')+(jump?'<button data-open43="'+i+'">看個股圖 ›</button>':'')+'</div>').join('')+'</div><p>點走勢線或股票名稱能單獨看一條線，再點恢復。配對刻意各挑一個大漲和失守例子，不能用這兩檔推算勝率。</p>')
+ html+=card('d43pair','<div class="dLine"><h2>兩檔後來怎麼走？</h2>'+(pairs.length>1?'<button data-more43>換一對 ↻</button>':'')+'</div><p>同樣是「'+s.markets[pair[0].g]+'」。先看發現前的線，再揭曉後來的變化。</p><div class="dLegend">'+pair.map((p,i)=>'<button data-focus43="'+i+'" aria-pressed="'+(focus===i)+'" style="--hue:'+tone[i]+'"><b>'+(i?'┅':'━')+' '+p.id+' '+esc(p.name)+'</b><small>'+dt(p.day)+'</small></button>').join('')+'</div>'+bar('mode43',valid?['日線','成交量','當天分 K','隔天分 K']:era?['日線','成交量','隔天早盤']:['日線','成交量'],mode)+graph(pair)+(mode<2?bar('show43',['發現日','隔天','5 天後','20 天後'],shown):'')+(shown===0?'<button class="dAction" data-show43="3">揭曉 20 天結果　→</button><button class="dAction" data-go44>在圖上試買賣　↗</button>':'')+
+ '<button data-go44 '+(shown!==3?'hidden':'')+'>在圖上試買賣 ↓</button><div class="dPair">'+pair.map((p,i)=>'<div><b>'+p.id+' '+(shown===3?(p.type?'先失守':'先大漲'):mode<2?pc(p.curve[20+[0,1,5,20][shown]]):'')+'</b><p>關鍵價 '+p.support.toFixed(2)+' 元<br>收盤 '+p.price.toFixed(2)+' 元</p>'+(shown===3?'<p>第 '+p.when+' 天'+(p.type?'跌破關鍵價':'漲到 20%')+'<br>第 20 天 '+pc(p.ret)+'</p>':'')+(jump?'<button data-open43="'+i+'">看個股圖 ›</button>':'')+'</div>').join('')+'</div><p>點走勢線或股票名稱能單獨看一條線，再點恢復。配對刻意各挑一個大漲和失守例子，不能用這兩檔推算勝率。</p>')
+ current44=pair
+ if(shown===3)html+=card('lab44',timing44(pair,state44))
  if(shown===3)html+=card('d43buy','<h2>如果換個時間買呢？</h2>'+bar('entry43',['次日開盤','約 09:15','等回踩'],entry)+'<p>'+['發現後下一個交易日開盤試買。','取隔天 09:15 至 09:25 第一筆可用開盤價。','等最多 3 天，股價回到發現日收盤價或以下，收盤守住才在下一個開盤買。'][entry]+'</p><div class="dPair">'+pair.map(p=>{const z=p.practice[entry];return '<div><b>'+p.id+'</b>'+(z?'<small>'+dt(z.date)+'<br>'+z.price.toFixed(2)+' 元 × '+fmt(z.qty)+' 股</small><b>'+(z.net>=0?'+':'')+fmt(Math.round(z.net))+' 元</b>':'<p>無法試買</p>')+'</div>'}).join('')+'</div><p>每檔最多 20 萬，買整張。一起用發現後第 20 天收盤估算損益，含手續費、稅及滑價。太貴、缺資料、接近漲跌停或沒有回踩就不買。這是單筆試算，不是帳戶績效。</p>')
  }else html+=card('d43pair','<h2>這組找不到完整配對</h2><p>試試全部行情或較長期間。統計仍包含符合條件的事件。</p>')
  const q=100/(n||1)
@@ -2959,15 +2979,27 @@ function twin43(root,request,jump){
  try{let result
  for(let a=0;a<4;a++)try{result=await request({k,m,era});break}catch(e){if(a===3||!String(e.message).includes('處理中'))throw e;await new Promise(r=>setTimeout(r,700))}
  if(id!==nonce)return
- s=result;render(anchor)
+ s=result;reset44();const rank44=pair=>pair.reduce((a,z)=>a+Number(z.plot.three.every(t=>t?.valid)&&z.plot.sales[18]?.valid),0);s.pairs.sort((a,b)=>rank44(b)-rank44(a));if(want){want=false;shown=3;render('lab44')}else render(anchor)
  }catch(e){if(id===nonce)root.innerHTML='<article class="dCard">這次未能整理行情，請等資料讀完再試。<button class="dAction" data-retry43>再試一次</button></article>'}
  finally{if(id===nonce)root.setAttribute('aria-busy','false')}
  }
  root.addEventListener('change',e=>{if(e.target.id==='dEnv'){m=+e.target.value;load('d43start')}})
  root.addEventListener('click',e=>{
+ const pt=e.target.closest('[data-point44]')
+ if(pt){const i=+pt.dataset.point44;if(i<3)state44.buy=i;else state44.sell=i-1;return update44()}
  const line=e.target.closest('[data-line43]');if(line){focus=focus===+line.dataset.line43?-1:+line.dataset.line43;return render('d43pair')}
  const button=e.target.closest('button');if(!button||root.getAttribute('aria-busy')==='true')return
  const d=button.dataset
+ if('next44'in d){reset44();reset44();at=(at+1)%s.pairs.length;mode=0;focus=-1;return render('lab44')}
+ if('top43'in d)return root.scrollIntoView({block:'start'})
+ if(button.closest('#lab44')){
+ if('stock44'in d)state44.stock=+d.stock44
+ if('buy44'in d)state44.buy=+d.buy44
+ if('sell44'in d)state44.sell=+d.sell44
+ if('reset44'in d)reset44()
+ return update44()
+ }
+ if('go44'in d){shown=3;mode=0;state44.stock=Math.max(0,focus);return render('lab44')}
  if('retry43'in d)return load()
  if('top43'in d)return root.scrollIntoView({block:'start'})
  if('k43'in d){k=+d.k43;return load('d43pair')}
@@ -2983,6 +3015,46 @@ function twin43(root,request,jump){
  })
  return load
 }
+
+function timing44(pair,state){
+ const {stock,buy,sell}=state,q=pair[stock],{three,sales,base}=q.plot,points=[...three,...sales],x=three[buy],y=sales[sell-2]
+ const labels=['開盤','約 09:05','約 09:15']
+ const cash=n=>n==null?'—':(Math.round(n)>0?'+':'')+Math.round(n).toLocaleString('zh-TW')
+ const day=d=>String(d).slice(4,6)+'/'+String(d).slice(6,8)
+ const fee=n=>Math.max(20,n*.001425*.6125)+n*.0005
+ const gain=(a,b)=>a?.valid&&b?.valid?b.v*997-fee(b.v*1000)-a.v*1000-fee(a.v*1000):null
+ const net=gain(x,y),orig=gain(three[0],sales[18])
+ const X=i=>i<3?17+34*i:116+(i-3)*179/19
+ const nums=[base,...points.filter(Boolean).map(z=>z.v)],lo=Math.min(...nums),hi=Math.max(...nums)
+ const Y=z=>124-90*(z-lo)/(hi-lo||1)
+ const line=points.map((z,i)=>!z?'':(points[i-1]?'L':'M')+X(i)+' '+Y(z.v)).join('')
+ let graph='<svg viewBox="0 0 312 166" role="group" aria-label="點左邊換買點，點右邊換賣點"><rect x="1" y="19" width="99" height="119" fill="#5defc6" opacity=".07" rx="8"/><path d="M2 '+Y(base)+'H309" stroke="#93aebd" stroke-dasharray="3 5"/><path d="M106 17V138" stroke="#547182"/><path d="'+line+'" fill="none" stroke="#bcd6e0" stroke-width="1.7" stroke-linejoin="round"/>'
+ const label=(xx,yy,v,col,align='middle')=>'<text text-anchor="'+align+'" x="'+xx+'" y="'+yy+'" fill="'+col+'" style="font:600 11px sans-serif;fill:'+col+'">'+v+'</text>'
+ for(const [i,s,col] of [[buy,'買','#88f2d2'],[sell+1,'賣','#ffc783']]){
+ const z=points[i];if(!z)continue
+ graph+='<path d="M'+X(i)+' 17V'+Y(z.v)+'" stroke="'+col+'" stroke-width="1.2"/>'+label(Math.min(281,Math.max(i<3?31:151,X(i))),12,s+' '+z.px.toFixed(2),col)
+ }
+ for(const [i,z] of points.entries()){
+ const color=i<3?'#88f2d2':'#ffc783',active=i===buy||i===sell+1
+ if(z)graph+='<circle cx="'+X(i)+'" cy="'+Y(z.v)+'" r="'+(active?5:i<3?3.5:2.2)+'" fill="'+(z.valid?color:'#79909e')+'" stroke="'+(active?'white':'none')+'" stroke-width="1.6"/>'
+ }
+ for(const [i,a] of [[0,'開'],[1,':05'],[2,':15'],[6,'5 天'],[11,'10 天'],[21,'20 天']])graph+=label(X(i),154,a,'#cfe3ee')
+ for(let i=0;i<points.length;i++){
+ const l=i?(X(i-1)+X(i))/2:0,r=i===points.length-1?312:(X(i)+X(i+1))/2
+ graph+='<rect data-point44="'+i+'" x="'+l+'" width="'+(r-l)+'" y="0" height="162" fill="transparent"/>'
+ }
+ graph+='</svg>'
+ const tab=(name,i,b,selected,amount)=>'<button data-'+name+'="'+i+'" aria-pressed="'+selected+'">'+b+(amount===undefined?'':'<small>'+cash(amount)+'</small>')+'</button>'
+ const info=(z,s)=>'<span>'+s+'<strong>'+(z?day(z.date)+' · '+z.px.toFixed(2):'缺資料')+'</strong></span>'
+ return '<div class="dLine"><h2>換個買賣點，差多少？</h2><button data-reset44>重設</button></div><div class="dTabs">'+pair.map((z,i)=>tab('stock44',i,z.id+' · '+(z.type?'先失守':'先大漲'),i===stock)).join('')+'</div>'+
+ '<div class="pay44"><small>'+q.id+'　'+String(q.next).slice(0,4)+' 年 · 1 張扣費後</small><b aria-live="polite">'+(net==null?'這一筆無法估算':cash(net)+' 元')+'</b><span class="vs44">'+(net!=null&&orig!=null?'相較開盤買、第 20 天賣　'+cash(net-orig)+' 元':'缺價或接近漲跌停，無法比較')+'</span>'+graph+
+ '<div class="legend44">'+info(x,'買 · '+labels[buy])+info(y,'賣 · 第 '+sell+' 天開盤')+'</div></div>'+
+ '<p class="hint44">點左邊三個點換買價，點右邊換賣日。下方是各選法扣費後的損益。</p>'+
+ '<b>哪時候買？</b><div class="dTabs">'+three.map((z,i)=>tab('buy44',i,labels[i],i===buy,gain(z,y))).join('')+'</div><b>哪一天賣？</b><div class="dTabs">'+[5,10,20,21].map(i=>tab('sell44',i,i+' 天',i===sell,gain(x,sales[i-2]))).join('')+'</div>'+
+ '<input class="sell44" aria-label="賣出日" type="range" min="2" max="21" value="'+sell+'">'+
+ '<div class="dLine"><button data-next44>換一對案例 ↻</button><button data-top43>換走勢 ↑</button></div><details><summary>為什麼股票漲了，還是會賠？</summary><p>例如昨天收 100 元，早盤追到 106 元，後來賣 105 元。比昨天漲 5%，但你每股少拿 1 元，買一張先虧 1,000 元，還要扣交易費用。</p><p>左側放大隔天早盤，取開盤及 09:05、09:15 起各 10 分鐘內第一筆可用開盤價。右側取第 2 至 21 個交易日開盤。第 1 天買、滿 20 天後賣，對應第 21 天開盤。虛線是發現日收盤，連線只表示取樣點。圖和損益按買進日換算除權息，標價為當天價格。</p><p>單獨比較 1,000 股，不受帳戶 20 萬限制。已扣雙邊手續費、滑價及賣出稅。灰點或缺價不能估算。這是事後練習，不能回頭挑最好的價當回測。</p></details>'
+}
+
 
 let source43=null,backPos43=null,wait43
 const duo43=twin43($('duel43'),p=>api('duel43',p),(id,d)=>{

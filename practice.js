@@ -70,14 +70,14 @@ const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','market40','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7139')
+ worker=new Worker('./worker.js?v=7140')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -132,7 +132,7 @@ async function load(o,refresh=false){
  if(!unlocked&&o.mode==='pack'&&!localStorage.getItem('twbox-selection'))throw Error('請先用你的專屬連結開通完整歷史。')
  const old=chosen&&JSON.stringify(o)===JSON.stringify(chosen)
  const v=await api('init',{...o,refresh})
- config=v;chosen=o;ready=true;$('research779').hidden=!v.unlocked
+ config=v;chosen=o;ready=true;if(current==='market40')setTimeout(visit40,100);$('research779').hidden=!v.unlocked
  try{localStorage.setItem('twbox-selection',JSON.stringify(o))}catch{}
  $('mode').value=o.mode;$('span').value=String(o.span||60);$('custom').value=o.codes?.join(',')||home.codes.join(',');mode()
  if(!old||!fields.length){build();$('err').textContent='';r=settings=null;$('result').hidden=true;draft={};$('sort').value='score';$('paperMsg').textContent='';$('ticket').open=false}
@@ -410,6 +410,9 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
+ if(k!=='stock')$('back40').hidden=true
+ if(k==='market40')visit40()
+
  if(k==='cloud781'&&ready)sync781()
  if(k==='live')visitLive()
  if(k!=='stock')$('dailyReturn').hidden=$('labReturn').hidden=$('bxReturn').hidden=true
@@ -2523,3 +2526,98 @@ $('hits781').onclick=e=>{if(e.target.dataset.eod&&!busy)jumpChart(e.target.datas
 
 
 boot()
+
+function setupMarket40(root,jump,offline=false){
+ const money=x=>Math.round(x).toLocaleString('zh-TW'),pc=x=>x==null?'—':x.toFixed(2)+'%',date=x=>String(x).replace(/^(....)(..)(..)$/,'$1/$2/$3')
+ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const examples=[
+ ['先挑最近 20 天成交金額最大的十檔。','股價 50 元、成交兩萬股，成交金額就是 100 萬元。'],
+ ['近 20 天有漲，再挑近 60 天每天起伏小的。','甲每天約漲跌 1%，乙常漲跌 4%，這次先看甲。'],
+ ['先前上漲，最近五天回落，仍在 20 天平均價上方。先挑先前漲幅大的。','從 80 元漲到 100 元，再回到 96 元。只要還高過 20 天均價 93 元就入選比較。'],
+ ['今天收盤高過先前 60 天最高價，成交金額大的優先。','過去最高 100 元，今天收在 101 元，就算突破。'],
+ ['近 20 天上漲且站上平均價，最近五天成交量變小，縮得最多的優先。','平常一天交易 1 萬股，最近五天平均只剩 6 千股，股價還站在均價上方。'],
+ ['選最近五天跌幅最大的股票，觀察之後會不會反彈。','從 100 元跌到 90 元，跌幅 10%。跌深仍可能繼續跌。'],
+ ['從 60 天前算到五天前，挑漲幅最大的股票，略過最近五天。','甲從 50 元漲到 60 元，乙從 100 元漲到 110 元。甲漲 20%，排在漲 10% 的乙前面。'],
+ ['最近五天有漲，今天成交量至少是前 19 天平均的 1.5 倍，成交金額大的優先。','平常成交 1 萬股，今天至少成交 1.5 萬股。']]
+ const why=['大盤近 20 天上漲。20 天前還沒站上當時的 60 天平均，現在站上了。','大盤持續站上 60 天平均，近 20 天上漲。至少一半股票也在各自的 20 天平均以上。','大盤延續漲勢，但不到一半股票高過自己的 20 天平均。','大盤還在 60 天平均以上，最近 20 天沒有續漲。','大盤近 20 天反彈，但還沒站上 60 天平均。','大盤沒有站上 60 天平均，最近 20 天也沒有漲。']
+ const numeric=['20 天前指數 98，當時均價 100。現在指數 105，均價 101。','大盤上漲，100 檔有 65 檔高過自己的平均價。','大盤上漲，100 檔只有 35 檔高過自己的平均價。','指數從 110 退到 105，仍高過 100 的均價。','指數從 90 回到 96，仍低於 100 的均價。','指數從 98 跌到 94，均價在 100。']
+ const spark=(v,tone='#137c79',height=42)=>{
+ if(!v.length)return ''
+ const lo=Math.min(...v),hi=Math.max(...v),path=v.map((n,i)=>(i?'L':'M')+(2+116*i/(v.length-1||1)).toFixed(1)+' '+(height-3-(height-7)*(n-lo)/(hi-lo||1)).toFixed(2)).join('')
+ return '<svg viewBox="0 0 120 '+height+'" aria-hidden="true" preserveAspectRatio="none"><path d="'+path+' L118 '+height+' H2 Z" fill="'+tone+'" opacity=".1"/><path d="'+path+'" stroke="'+tone+'" fill="none" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
+ }
+ let s,kind,goal=0,period=0,pick=-1,show=false
+ const opt=(labels,attr,i)=>'<div class="mtabs">'+labels.map((v,j)=>'<button data-'+attr+'="'+j+'" aria-pressed="'+(i===j)+'">'+v+'</button>').join('')+'</div>'
+ const facts=items=>'<div class="mfacts">'+items.map(([k,v])=>'<span><small>'+k+'</small><b>'+v+'</b></span>').join('')+'</div>'
+ const history40=()=>{
+ const years=new Map()
+ for(const [d,i] of s.timeline){
+ const year=String(d).slice(0,4)
+ if(!years.has(year))years.set(year,Array(12).fill(null))
+ years.get(year)[Math.floor(d/100)%100-1]=i
+ }
+ const dots=a=>a.map((k,j)=>'<i title="'+(j+1)+' 月 '+(s.types[k]||'未列入')+'" style="background:'+(k===kind?'#128575':k===null?'transparent':'#e2eaf0')+'"></i>').join('')
+ return '<details id="history40"><summary>哪些月份像這樣？</summary><p>綠色是「'+s.types[kind]+'」的判斷月，從左到右為 1 到 12 月。下個月才計算表現。</p><div class="mcal"><b>年份</b>'+Array.from({length:12},(_,i)=>'<b>'+(i+1)+'</b>').join('')+[...years].map(([yr,a])=>'<b>'+yr+'</b>'+dots(a)).join('')+'</div></details>'
+ }
+ const metric=['win','dd','ret']
+ function render(anchor){
+ const y=root.querySelector('#m40result'),p=s.meta,g=s.groups[kind],pool=g.stats[period]
+ const key=metric[goal],rows=pool.slice().sort((a,b)=>Number(b.n>=30&&b.used>=25)-Number(a.n>=30&&a.used>=25)||(goal===1?a.dd-b.dd:b[key]-a[key])||a.k-b.k)
+ const months=rows[0].months,ok=months>=6&&rows.some(x=>x.n>=30&&x.used>=25)
+ const x=pick<0?rows[0]:pool[pick],max=Math.max(.1,...rows.map(t=>Math.abs(t[key])))
+ const list=s.watch[x.k],same=kind===p.kind
+ let html='<article class="mp mhero"><div class="mrow"><div><small>'+date(s.last)+' 盤後</small><b class="mtitle">'+s.types[p.kind]+'</b><p>近 20 天 '+(p.change>=0?'+':'')+pc(p.change)+'</p></div>'+spark(s.spark,'#89ebce',60)+'</div><div class="mwhy"><p>'+why[p.kind]+'</p><span class="meter"><em style="width:'+p.wide+'%"></em></span><small>'+money(p.count)+' 檔中有 '+money(p.above)+' 檔高於 20 天平均（'+Math.round(p.wide)+'%）</small></div><details><summary>這張圖怎麼看？</summary><p>線條是大盤最近 60 天的收盤。最後一天 '+money(p.price)+' 點，60 天平均 '+money(p.ma60)+' 點。20 天前是 '+money(p.prev)+' 點，當天的 60 天平均是 '+money(p.old)+' 點。今天的判斷是預覽，研究只在月底分類。</p></details></article>'
+ html+='<article class="mp"><div class="mrow"><h2>看哪種行情？</h2><button data-kind="'+p.kind+'">回到最新</button></div><div class="mtiles">'+s.groups.map(t=>'<button aria-pressed="'+(t.kind===kind)+'" data-kind="'+t.kind+'">'+spark(t.spark)+'<span>'+t.title+'</span><small>'+t.days.length+' 個月</small></button>').join('')+'</div><p class="mexample">'+why[kind]+'<br>例子　'+numeric[kind]+'</p><small>每張小圖是同類行情最近一次月底前的 60 天，不含後來的走勢。</small>'+history40()+'</article>'
+ html+='<article class="mp" id="m40compare"><h2>'+g.title+'時，哪種選法更合適？</h2>'+opt(['全部年份','至 2022','2023 起'],'period',period)+opt(['最常賺','跌得最少','累積賺最多'],'goal',goal)
+ html+='<p>'+months+' 個月可比。'+['看扣掉費用後賺錢的股票筆數比例。','看資產從最高點到後面低點跌多少，短條較好。','只計下個月的報酬，其他月份留現金。'][goal]+'</p>'
+ if(!ok)html+='<p class="mtip">樣本太少，先看數字，不選冠軍。至少需要 6 個月、30 筆和平均投入四分之一。</p>'
+ if(months){
+ if(ok){
+ const w=rows[0],lead=goal===0?'每 100 筆約有 '+Math.round(w.win)+' 筆賺錢。':goal===1?'高點若有 100 萬，最多跌掉約 '+money(w.dd*10000)+' 元。':'100 萬元累計變成約 '+money(100+w.ret)+' 萬元。'
+ html+='<p class="mexample"><b>'+w.name+'　'+pc(w[key])+'</b><br>'+lead+'<br>這組累積 '+pc(w.ret)+'，大盤 '+pc(w.idx)+'。</p>'
+ }
+ html+='<div class="mranks">'+rows.map(t=>'<button data-pick="'+t.k+'" aria-pressed="'+(x.k===t.k)+'"><span>'+t.name+'</span><i><em style="width:'+Math.abs(t[key]||0)*100/max+'%;background:'+(goal===1?'#bf7821':t[key]<0?'#b54f49':'#188980')+'"></em></i><b>'+pc(t[key])+'</b></button>').join('')+'</div><p>點一列看做法。少於 30 筆或投入不滿四分之一的排在最後。</p>'
+ }
+ html+='</article><article class="mp" id="m40detail"><div class="mrow"><h2>'+x.name+'</h2><small>'+(ok&&x===rows[0]?['勝率最高','回撤最小','累積報酬最高'][goal]:'選法示例')+'</small></div><p>'+examples[x.k][0]+'</p><p class="mexample">'+examples[x.k][1]+'</p>'
+ if(months){
+ html+=facts([['賺錢比例',pc(x.win)],['最大跌幅',pc(x.dd)],['累積報酬',pc(x.ret)]])+'<p>'+x.n+' 筆中賺錢 '+x.w+' 筆。'+months+' 個月有 '+x.hit+' 個月贏過大盤。大盤同期累積 '+pc(x.idx)+'。</p>'
+ html+='<p class="mtip">'+(x.ret>x.idx?'這段期間贏過大盤。':'這段期間沒贏過大盤。')+(months<12?'案例不到一年，個別月份影響很大。':'過去的結果無法保證下次表現。')+'</p>'
+ html+='<details><summary>看每月輸贏與風險</summary><p>平均投入 '+pc(x.used)+'。大盤投入相近金額時累積 '+pc(x.exposed)+'。手續費和滑價加倍後策略剩 '+pc(x.stress)+'。'+(months>3?'抽掉最賺三個月剩 '+pc(x.without)+'。':'')+'有 '+x.uncertain+' 筆月底價格可能無法成交。</p><div class="mrow"><small>持有月份</small><small>選股法　／　大盤</small></div>'+x.line.slice().reverse().map(t=>'<div class="mrow"><small>'+date(t.end).slice(0,7)+'</small><span>'+pc(t.ret)+'　'+pc(t.idx)+'</span></div>').join('')+'</details>'
+ }
+ html+='</article><article class="mp"><h2>用「'+x.name+'」看最新股票</h2><p>'+date(s.last)+' 的'+(same?'行情符合所選類型。':'行情是「'+s.types[p.kind]+'」，與你選的不同。')+'這是觀察名單，沒有下單。</p>'
+ html+=list.map(t=>'<'+(offline?'div':'button')+' class="mstock" data-ticker="'+esc(t.id)+'"><b>'+esc(t.id)+' '+esc(t.name)+'</b><small>'+['成交額優先','日波動 '+pc(t.risk),'五天 '+pc(t.r5),'超過前高 '+pc(t.newHi),'成交量剩 '+pc(t.vol*100),'五天 '+pc(t.r5),'前段 '+pc(t.r55),'量為 '+t.v1.toFixed(1)+' 倍'][x.k]+(offline?'':'　›')+'</small></'+(offline?'div':'button')+'>').join('')||'<p>目前沒有符合條件的股票。</p>'
+ html+='</article><article class="mp"><h2>這次怎麼比較？</h2><p>資料從 '+date(s.first)+' 開始，完整月從 '+date(s.begin)+' 訊號到 '+date(s.through)+'，合計 '+s.total+' 個月。先看月底的行情，再看下個月表現。最新未完整的月份不計入。</p><details><summary>看條件、成本與限制</summary><p>先取收盤價至少 10 元、近 61 天有交易、四位數且非 0 開頭的股票，再取 20 天成交金額前 400 名。每種方法最多十檔。大盤漲跌先看最近 20 天和 60 天平均，再看多少股票站上 20 天平均。剛轉強優先判斷。</p><p>每月用 100 萬元試算，每檔最多 10 萬元。以前收加 3% 預留，按 100 股向下取整。次日開盤接近漲跌停或超過預算就跳過。月末按收盤扣預估賣出成本估值。按月報酬連乘，不是實際逐筆複利成交。手續費 0.1425% 打 6.125 折，每筆最低 20 元。整張與零股分計。賣出稅 0.3%，每邊滑價 0.05%，零股再加 0.1%。</p><p>最大跌幅按每日收盤淨值計算。月底估值不代表一定能賣出。停牌、下市、零股價格與還原價可能有誤差。歷史已重複使用，樣本少時排名容易變動。</p></details></article>'
+ y.innerHTML=html
+ if(anchor)root.querySelector('#'+anchor).scrollIntoView({block:'start'})
+ }
+ function receive(data){s=data;kind=s.meta.kind;goal=0;pick=-1;period=0;render()}
+ root.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!s||!b)return
+ const d=b.dataset
+ if('ticker' in d){jump(d.ticker,s.last);return}
+ if('kind'in d){kind=+d.kind;pick=-1;render('m40compare')}
+ else if('goal'in d||'period'in d){if('goal'in d)goal=+d.goal;else period=+d.period;pick=-1;render('m40compare')}
+ else if('pick'in d){pick=+d.pick;render('m40detail')}
+ })
+ return receive
+}
+
+let pending40=false,last40=null,scroll40=0
+const show40=setupMarket40($('market40'),(id,d)=>{scroll40=window.scrollY;jumpChart(id,d);$('back40').hidden=false})
+async function visit40(){
+ const dest=$('m40result')
+ if(!ready||!config){dest.innerHTML='<p class="mstatus">正在讀取資料，完成後會自動整理行情。</p>';return}
+ if(last40===config){if(scroll40){let y=scroll40;scroll40=0;setTimeout(()=>scrollTo(0,y),1)}return}
+ if(pending40)return
+ if(busy){dest.innerHTML='<p class="mstatus">正在核對行情，請稍候…</p>';setTimeout(()=>{if(current==='market40')visit40()},500);return}
+ if(config.mode!=='pack'){dest.innerHTML='<p class="mstatus">長期比較需要完整歷史。請在原本已解鎖的瀏覽器選擇完整歷史資料。</p><button class="mwide" data-page="help">查看資料設定</button>';return}
+ pending40=true
+ const start=config
+ dest.innerHTML='<p class="mstatus" role="status">正在這台裝置上整理歷史行情。第一次需要一些時間，完成後就能切換六種走勢。</p>'
+ try{
+ const data=await api('market40',{})
+ if(start!==config){setTimeout(visit40,200);return}
+ show40(data);last40=start
+ }catch(e){dest.innerHTML='<p class="mstatus">這次未能整理行情。請先等資料載入完成，再試一次。</p><button class="mwide" data-page="market40">再試一次</button>'}
+ finally{pending40=false}
+}

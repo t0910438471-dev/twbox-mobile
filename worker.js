@@ -1489,7 +1489,7 @@ function boxPortfolio(request){
 }
 
 info.factorDefs=factorDefs
-return {boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+let lab40;return {market40:p=>(lab40??=regimeLab40(D,I,db,labelAt)).evaluate(),boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
 }
 const liveHost='https://twbox-monitor.twlab-5d564d661ba2.workers.dev',ownerBox='n6a0Ysr5fO7qSBoLoOJJbWnn0i1IKHyHJEbRfqoGF-0Cc8uo0xepwYJcMngl4AVpSu8w93rTONXiYmTE99NwdfbITWy5dCU'
 const lockKey='watch779:pack'
@@ -1601,7 +1601,7 @@ async function api(route,p){
   return model.labRun(p,v)
  }
  if(route==='measure')return model.run(p).summary
- if(['boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
+ if(['market40','boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
@@ -1617,6 +1617,113 @@ async function api(route,p){
  }
  throw Error('操作不支援')
 }
+function regimeLab40(D,I,db,labelAt){
+ const types=['剛轉強','一起漲','少數領漲','漲後休息','跌後反彈','偏弱'],rules=['成交最熱','漲得穩','強股回檔','突破新高','量縮守穩','跌深反彈','中期強勢','量增價漲']
+ const sum=a=>a.reduce((v,w)=>v+w,0),pct=(a,b)=>100*(a/b-1),month=d=>Math.floor(d/100)
+ const mean=(a,t,n)=>{let v=0;for(let i=t-n+1;i<=t;i++)v+=a[i];return v/n}
+ const memo=new Map(),blocks=new Map()
+ function state(t,full=false){
+ if(memo.has(t)&&!full)return memo.get(t)
+ const amount=[],ma20=mean(I,t,20),ma60=mean(I,t,60),old=mean(I,t-20,60)
+ let above=0,count=0
+ for(const [id,a] of db){
+ if(!/^[1-9]\d{3}$/.test(id))continue
+ const c=a.c,v=a.volume
+ if(!(c[t]>0&&v[t]>0&&a.f[t]>0))continue
+ let avg=0,turn=0,sq=0,vol=0,last=0,high=0,valid=true
+ for(let j=t;j>t-20;j--){
+ if(!(c[j]>0&&v[j]>0&&a.f[j]>0)){valid=false;break}
+ avg+=c[j]/20;turn+=v[j]*c[j]*a.f[j];vol+=v[j]
+ if(j>t-5)last+=v[j]
+ }
+ if(!valid)continue
+ count++;if(c[t]>avg)above++
+ if(!full||c[t]*a.f[t]<10)continue
+ for(let j=t;j>t-60;j--){
+ if(!(v[j]>0&&v[j-1]>0&&c[j-1]>0)){valid=false;break}
+ sq+=(c[j]/c[j-1]-1)**2
+ high=Math.max(high,a.h[j-1])
+ }
+ if(!valid)continue
+ amount.push({id,turn,vol:4*last/vol,v1:v[t]*19/(vol-v[t]),risk:100*Math.sqrt(sq/60),r5:pct(c[t],c[t-5]),r20:pct(c[t],c[t-20]),r55:pct(c[t-5],c[t-60]),newHi:pct(c[t],high),trend:c[t]>=avg,px:c[t]*a.f[t]})
+ }
+ if(!count)throw Error('這段資料缺少可用的股票。')
+ const wide=100*above/count,change=pct(I[t],I[t-20]),up=I[t]>ma60
+ const kind=up?(change<=0?3:I[t-20]<=old?0:wide>=50?1:2):change>0?4:5
+ const meta={date:D[t],kind,wide,count,above,change,price:I[t],ma20,ma60,old,prev:I[t-20]}
+ memo.set(t,meta)
+ if(!full)return meta
+ const pool=amount.sort((x,y)=>y.turn-x.turn||x.id.localeCompare(y.id)).slice(0,400)
+ const top=(f,g)=>pool.filter(f).sort((x,y)=>g(y)-g(x)||y.turn-x.turn||x.id.localeCompare(y.id)).slice(0,10)
+ const sets=[pool.slice(0,10),top(x=>x.r20>0,x=>-x.risk),top(x=>x.r55>0&&x.r5<0&&x.trend,x=>x.r55),top(x=>x.newHi>0,x=>x.turn),top(x=>x.r20>0&&x.trend&&x.vol<1,x=>-x.vol),top(x=>x.r5<0,x=>-x.r5),top(x=>x.r55>0,x=>x.r55),top(x=>x.r5>0&&x.v1>=1.5,x=>x.turn)]
+ return {meta,sets}
+ }
+ const fees=(v,n,sell=false,k=1)=>{
+ const odd=v*(n%1000)/n,part=x=>x>0?Math.max(20,x*.001425*.6125):0
+ return k*(part(odd)+part(v-odd)+.0005*v+.001*odd)+(sell?.003*v:0)
+ }
+ function trial(t,e,list,k){
+ const rows=[],values=Array(e-t).fill(1e6),start=D[t+1]
+ let skipped=0,uncertain=0
+ for(const x of list){
+ const a=db.get(x.id),j=t+1
+ const qty=100*Math.floor(1e5/(x.px*1.03)/100)
+ const f=a.f[j],p=a.o[j]*f,gross=p*qty,paid=gross+fees(gross,qty,false,k)
+ if(!qty||!(p>0&&paid<=1e5&&Math.abs(a.o[j]/a.c[t]-1)<(start<20150601?.065:.095))){skipped++;continue}
+ let v=gross,miss=0,mark=0
+ for(let i=j;i<=e;i++){
+ if(a.c[i]>0&&a.volume[i]>0){v=qty*f*a.c[i];miss=0}else if(++miss>=20)v=0
+ mark=v-fees(v,qty,true,k)-paid;values[i-j]+=mark
+ }
+ const flag=miss>0||!(a.c[e-1]>0)||Math.abs(a.c[e]/a.c[e-1]-1)>=(D[e]<20150601?.065:.095)
+ if(flag)uncertain++
+ rows.push({id:x.id,qty,paid,net:mark,flag,signal:D[t],buy:start,date:D[e]})
+ }
+ return {rows,values:values.map(v=>v/1e6),ret:pct(values.at(-1),1e6),skipped,uncertain}
+ }
+ function block(t,e){
+ if(blocks.has(t))return blocks.get(t)
+ const {meta,sets}=state(t,true)
+ const b={...meta,end:D[e],start:D[t+1],idx:pct(I[e],I[t]),paths:sets.map(s=>({...trial(t,e,s,1),stress:trial(t,e,s,2).ret}))}
+ blocks.set(t,b);return b
+ }
+ function stats(arr,k){
+ let nav=1,peak=1,dd=0,stress=1,idx=1,n=0,w=0,hit=0,miss=0,uncertain=0,paid=0,exposed=1
+ const net=new Map(),returns=[],line=[]
+ for(const b of arr){
+ const z=b.paths[k],cash=nav
+ for(const r of z.values){const v=cash*r;peak=Math.max(peak,v);dd=Math.max(dd,100*(1-v/peak))}
+ nav*=1+z.ret/100;stress*=1+z.stress/100;idx*=1+b.idx/100
+ if(z.ret>b.idx)hit++;miss+=z.skipped;uncertain+=z.uncertain
+ let cost=0
+ for(const x of z.rows){n++;w+=+(x.net>0);cost+=x.paid;net.set(x.id,(net.get(x.id)||0)+x.net)}
+ paid+=cost;exposed*=1+cost/1e6*b.idx/100
+ returns.push(z.ret);line.push({date:b.date,end:b.end,ret:z.ret,idx:b.idx,n:z.rows.length,nav:pct(nav,1)})
+ }
+ const ranked=[...net].filter(t=>t[1]>0).sort((a,b)=>b[1]-a[1]),top=ranked.slice(0,3),g=sum(ranked.map(x=>x[1]))
+ const less=returns.slice().sort((a,b)=>b-a).slice(3).reduce((v,r)=>v*(1+r/100),1)
+ return {k,name:rules[k],months:arr.length,n,w,win:n?100*w/n:null,hit,good:returns.filter(x=>x>0).length,dd,ret:pct(nav,1),stress:pct(stress,1),idx:pct(idx,1),exposed:pct(exposed,1),used:arr.length?paid/1e4/arr.length:0,miss,uncertain,top:top.map(x=>x[0]),share:g?100*sum(top.map(x=>x[1]))/g:0,without:returns.length>3?pct(less,1):null,line}
+ }
+ const all=a=>rules.map((_,k)=>stats(a,k))
+ function evaluate({asof,full=false}={}){
+ const T=asof?D.findLastIndex(d=>d<=asof):D.length-1
+ if(T<79)throw Error('至少需要 80 天的日線。請在「資料設定」選完整歷史。')
+ const ends=[]
+ for(let i=79;i<T;i++)if(month(D[i])!==month(D[i+1]))ends.push(i)
+ const list=ends.slice(1).map((e,i)=>block(ends[i],e)),{meta,sets}=state(T,true)
+ const split=(arr)=>[arr,arr.filter(z=>z.end<20230101),arr.filter(z=>z.start>=20230101)].map(all)
+ const groups=types.map((title,kind)=>{
+ const a=list.filter(t=>t.kind===kind)
+ return {title,kind,stats:split(a),days:a.map(z=>z.date),example:a.at(-1)?.date}
+ })
+ const watch=sets.map(set=>set.map(x=>({...x,name:labelAt(x.id,T)})))
+ const spark=t=>I.slice(Math.max(0,t-59),t+1)
+ for(const g of groups){const j=g.example?D.indexOf(g.example):-1;g.spark=j<0?[]:spark(j)}
+ return {types,rules,first:D[0],last:D[T],begin:list[0]?.date,through:list.at(-1)?.end,total:list.length,meta,watch,groups,spark:spark(T),timeline:list.map(t=>[t.date,t.kind,t.idx]),...(full?{blocks:list}:{})}
+ }
+ return {evaluate,stats}
+}
+
 onmessage=async e=>{
  const {id,route,p}=e.data
  if(busy)return postMessage({id,error:'處理中，請稍後再試'})

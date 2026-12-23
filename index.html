@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7146"><script defer src="./practice.js?v=7146.2"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7147"><script defer src="./practice.js?v=7147"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
 #m40link{display:flex;align-items:center;width:100%;gap:13px;padding:14px 16px;margin:12px 0;border:1px solid #c8e4e6;background:linear-gradient(116deg,#fbffff,#e2f6f2);box-shadow:inset 0 1px white,0 5px 14px #0a494713;border-radius:19px;color:#10474e;font:700 17px/1.45 inherit;text-align:left}
 #m40link span{flex:1;font-size:17px}#m40link small{display:block;color:#396368;font-size:13px;font-weight:500}#m40link svg{width:62px;flex:none}
 #market40 *{box-sizing:border-box;min-width:0}
@@ -269,6 +269,22 @@
 #months46 .nav46 select{width:calc(100% - 100px)}
 #months46 .cells46{grid-template-columns:repeat(6,minmax(0,1fr))}
 #months46 .cells46 button{width:100%;min-width:0}
+</style><style>
+#months46 .lag47{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:4px;margin:12px 0}
+#months46 .lag47 button{font-size:13px;line-height:1.35;padding:5px 1px}
+#months46 .lag47 button[aria-pressed=true]{background:#115d66;color:#fff;box-shadow:0 3px 6px #18345624}
+#months46 .shiftbox47{border-radius:13px;padding:13px;background:#f4f8fa}
+#months46 .shiftdate47,#months46 .s47index{text-align:center;font-size:14px;font-weight:600}
+#months46 .s47index{color:#41596c;padding-bottom:7px}
+#months46 .s47line{display:grid;grid-template-columns:48px auto 78px;align-items:center;gap:6px;font-size:14px}
+#months46 .s47line strong{text-align:right}
+#months46 .s47track{position:relative;height:12px;background:#dee8eb;border-radius:5px}
+#months46 .s47track i{position:absolute;top:0;height:100%;border-radius:4px}
+#months46 .s47track:after{content:"";position:absolute;left:50%;top:-4px;height:20px;width:1px;background:#143948}
+#months46 .shiftbox47 .s47hint{font-size:13px;margin:2px 0 12px;text-align:right}
+#months46 #shift47 details{margin-top:10px}
+#months46 .quick47{display:flex;gap:6px;margin:10px 0}
+#months46 .quick47 button{flex:1;color:#236476;background:#f3f7f9;border:1px solid #dae6e8;font-size:14px}
 </style></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>

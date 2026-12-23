@@ -1,6 +1,6 @@
 'use strict'
-const key='twbox-mobile-v7146-2',root=self.registration.scope
-const entries=['','room.css?v=7146','practice.js?v=7146.2','worker.js?v=7146','view.html','app.webmanifest','icon-192.png'].map(f=>root+f)
+const key='twbox-mobile-v7147-1',root=self.registration.scope
+const entries=['','room.css?v=7147','practice.js?v=7147','worker.js?v=7147','view.html','app.webmanifest','icon-192.png'].map(f=>root+f)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(key);await c.addAll(entries.map(u=>new Request(u,{cache:'reload'})));await self.skipWaiting()
 })()))

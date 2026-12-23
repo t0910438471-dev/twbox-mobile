@@ -63,21 +63,21 @@ function plot(){
 }
 
 let recipe783=/^#trail=(10|[0-9])-(3|5|8)-(5|10|15)-(0|3|5|8)(?:-([0-2]))?$/.exec(location.hash)?.slice(1).map(Number)
-let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
+const want43=new URLSearchParams(location.search).get('compare')==='1';let invite=location.hash.startsWith('#open=')?location.hash.slice(6):''
 if(location.hash)history.replaceState(null,'',location.pathname)
 let current='home',worker,seq=0,ready=false,busy=false,plan,chosen,unlocked=false,refreshAt=Date.now(),draft={},dirty=false
 const now=()=>new Date(Date.now()+8*3600000).toISOString()
 const icons={scan:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l7 7',deal:'M3 7h18l-5-5M21 17H3l5 5',stock:'M4 21V12h2v9zM11 21V6h2v15zM18 21V2h2v19z',home:'M3 10 12 2l9 8v10h-6v-7H9v7H3Z',watch:'M2 14l4-9h3l2 10m11-1-4-9h-3l-2 10m-3-3h4M6 20a4.5 4.5 0 1 1 .1 0m12 0a4.5 4.5 0 1 1 .1 0',trial:'M3 21v-8h3v8zM11 21V8h3v13zM19 21V3h3v18z',account:'M12 12a4.6 4.6 0 1 1 .01 0M3 21v-2c0-6 18-6 18 0v2Z'}
 for(const e of document.querySelectorAll('nav button,.symbol'))e.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 25 25"><path d="'+icons[e.dataset.page||e.dataset.icon]+'"/></svg>')
 const message=(k,v)=>$(k).textContent=v
-const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','shapes42','market40','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
+const form=$('calc'),el=k=>form.elements.namedItem(k),list=['home','compare43','shapes42','market40','cloud781','bxPortfolio','boxRoom','live','lab','scan','stock','deal','trial','watch','account','help']
 const fmt=(x)=>money(Math.abs(x))+' 元',metric=(label,v)=>'<div class="metric"><small>'+label+'</small><b>'+v+'</b></div>'
 const helpText={all:'公開上市櫃日線',custom:'自選清單',pack:'完整研究資料'}
 const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7142')
+ worker=new Worker('./worker.js?v=7143')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -132,7 +132,7 @@ async function load(o,refresh=false){
  if(!unlocked&&o.mode==='pack'&&!localStorage.getItem('twbox-selection'))throw Error('請先用你的專屬連結開通完整歷史。')
  const old=chosen&&JSON.stringify(o)===JSON.stringify(chosen)
  const v=await api('init',{...o,refresh})
- config=v;chosen=o;ready=true;if(current==='shapes42')setTimeout(visit42,150);if(current==='market40')setTimeout(visit40,100);$('research779').hidden=!v.unlocked
+ config=v;chosen=o;ready=true;if(current==='compare43')setTimeout(visit43,100);if(current==='shapes42')setTimeout(visit42,150);if(current==='market40')setTimeout(visit40,100);$('research779').hidden=!v.unlocked
  try{localStorage.setItem('twbox-selection',JSON.stringify(o))}catch{}
  $('mode').value=o.mode;$('span').value=String(o.span||60);$('custom').value=o.codes?.join(',')||home.codes.join(',');mode()
  if(!old||!fields.length){build();$('err').textContent='';r=settings=null;$('result').hidden=true;draft={};$('sort').value='score';$('paperMsg').textContent='';$('ticket').open=false}
@@ -356,7 +356,7 @@ $('restore').onchange=async e=>{
 $('export').onclick=()=>{if(r)download(JSON.stringify({format:'twbox-1',universe:chosen,...r}),'TWBox-'+r.date+'.json')}
 function boot(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
- create();navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='daily')page('cloud781');if(e.data==='monitor')page('live')});page(recipe783||location.search.includes('cloud=1')?'cloud781':location.search.includes('push=1')?'live':'home');let prev=null
+ create();navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='daily')page('cloud781');if(e.data==='monitor')page('live')});page(recipe783||location.search.includes('cloud=1')?'cloud781':location.search.includes('push=1')?'live':want43?'compare43':'home');let prev=null
  try{prev=JSON.parse(localStorage.getItem('twbox-selection'))}catch{}
  load(prev)
  const check=()=>{if(ready&&!busy&&!document.hidden&&['home','scan','account'].includes(current)&&Date.now()-refreshAt>900000)load(chosen,true)}
@@ -410,6 +410,9 @@ for(const [i,b] of [...$('presetList').children].entries())b.onclick=()=>chooseS
 $('otherSet').onchange=()=>chooseSet(+$('otherSet').value)
 $('tune').oninput=e=>{if(e.target.id!=='otherSet'){panel('presetList',-1);message('presetTitle','我的條件');message('presetWhy','依照下面的數字找股票。沒有填的欄位不另外限制。')}}
 function onPage(k){
+ if(k!=='stock')$('back43').hidden=true
+ if(k==='compare43')setTimeout(visit43,0)
+
  if(k!=='stock')$('back42').hidden=true
  if(k==='shapes42')visit42()
 
@@ -2889,4 +2892,110 @@ function visit42(){
  if(config.mode!=='pack'){source42=null;y.innerHTML='<div class="sCard">看歷史案例需要完整資料。請回到原本已解鎖的瀏覽器，選擇完整歷史。<button class="sWide" data-page="help">查看資料設定</button></div>';return}
  if(source42!==config){source42=config;y.innerHTML='';backPos42=null;panel42()}
  else if(backPos42!=null){const top=backPos42;backPos42=null;setTimeout(()=>scrollTo(0,top),1)}
+}
+
+function twin43(root,request,jump){
+ let k=0,m=0,era=1,at=0,shown=0,focus=-1,entry=0,mode=0,s=null,nonce=0
+ const pc=v=>v==null?'—':(v>0?'+':'')+v.toFixed(2)+'%',dt=d=>String(d).replace(/^(....)(..)(..)$/,'$1/$2/$3'),fmt=x=>x.toLocaleString('zh-TW')
+ const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const names=['突破回踩','放量起漲','跌回再上'],labels=['突破後守住','量增價也漲','跌回後再突破'],tone=['#007469','#b8541d']
+ const shapes=[[28,15,25,16,22,9,4,9,15,11],[27,24,28,23,25,21,24,22,20,4],[29,16,22,17,24,8,13,25,23,9]]
+ const help=['原本漲過 100 元，回到 101 元附近，收盤仍守在 100 元上方。','平常 500 張，今天至少 1,000 張，股價一天漲了 3% 以上。','原本漲過 100 元，昨天掉到 98 元，今天收在 102 元。']
+ const markets=['不限環境，配對的兩檔仍須屬於相同的大盤走勢。','剛從 60 天均價附近回到上方。','漲勢平穩，超過或剛好一半股票高過均價。','大盤往上，但近 60 天曾從高點跌至少 6%。','這 20 天大盤已經漲了至少 8%。','大盤上漲，站上均價的股票卻不到一半。','大盤還在 60 天均價上方，近 20 天沒漲。','近 20 天有漲，卻還沒站上 60 天均價。','大盤在 60 天均價或以下，近 20 天也沒漲。']
+ const bar=(attr,a,i)=>'<div class="dTabs">'+a.map((v,j)=>'<button data-'+attr+'="'+j+'" aria-pressed="'+(i===j)+'">'+v+'</button>').join('')+'</div>'
+ const rule=(q,v)=>v==null?'—':v.toFixed(2)+([0,12].includes(q)?' 倍':'%')
+ const card=(id,html)=>'<article class="dCard" id="'+id+'">'+html+'</article>'
+ const svg=j=>'<svg viewBox="0 0 94 37" aria-hidden="true"><path d="M3 16H91" stroke="#89b0b0" stroke-dasharray="3 3"/>'+(j===1?shapes[j].map((v,i)=>'<rect x="'+(i*9.4+3)+'" y="'+(i===9?15:29+i%2*2)+'" width="5" height="'+(i===9?20:6-i%2*2)+'" fill="#f1b669"/>').join(''):'')+'<polyline fill="none" stroke="#077769" stroke-width="2.6" stroke-linejoin="round" points="'+shapes[j].map((v,i)=>(4+i*9.4)+','+v).join(' ')+'"/><circle cx="88.6" cy="'+shapes[j].at(-1)+'" r="3.5" fill="#ed8e32"/></svg>'
+ function graph(pair){
+ const day=[0,1,5,20][shown],intraday=mode>1,minute=!!pair[0].tapes&&!!pair[1].tapes
+ const title=mode===0?'兩檔都從發現日收盤 0% 開始比。':mode===1?'1 倍是發現日前 19 天的平均量。':minute?'線是每分鐘收盤相對發現日收盤的漲跌，底下是每 15 分鐘的成交量。':'三點依序為隔日開盤、約 09:05 和約 09:15，虛線只連接取樣價。'
+ const until=intraday?270:20+day
+ const seq=pair.map(p=>mode===0?p.curve.slice(0,until+1).map((y,i)=>[i,y]):mode===1?p.vol.slice(0,until+1).map((y,i)=>[i,y]):minute?p.tapes[mode-2].line:[[0,p.open],[90,p.factors[6]],[270,p.factors[7]]])
+ const values=seq.flat().map(z=>z[1]).filter(Number.isFinite),lo=Math.min(0,...values),hi=Math.max(mode===1?1:.1,...values),X=i=>39+265*i/until,Y=v=>121-100*(v-lo)/(hi-lo||1)
+ const axis=intraday?(minute?['09:00','11:15','13:30']:['開盤','約 09:05','約 09:15']):['前 20 天',day?'發現':'前 10 天',day?'第 '+day+' 天':'發現日']
+ const last=intraday&&minute?180:121
+ let path='<svg viewBox="0 0 312 '+(last+25)+'" class="dGraph" role="img" aria-label="'+title+'">'
+ for(const a of [hi,(hi+lo)/2,lo])path+='<text x="35" y="'+(Y(a)+3)+'" text-anchor="end">'+a.toFixed(1)+(mode===1?'倍':'%')+'</text><path d="M39 '+Y(a)+'H304" stroke="#dbe8ed"/>'
+ path+='<path d="M39 '+Y(mode===1?1:0)+'H304" stroke="#6e93a1" stroke-dasharray="3 3"/>'
+ if(day&&!intraday)path+='<path d="M'+X(20)+' 16V126" stroke="#87a0ab" stroke-dasharray="3 3"/>'
+ for(const [i,xy] of seq.entries()){
+ let dots='',line=''
+ const alpha=focus<0||focus===i?1:.13
+ for(const [u,v] of xy){
+ if(!Number.isFinite(v))continue
+ line+=(line?'L':'M')+X(u).toFixed(1)+' '+Y(v).toFixed(1)
+ if(!minute&&intraday||u===until)dots+='<circle cx="'+X(u)+'" cy="'+Y(v)+'" r="3" fill="'+tone[i]+'"/>'
+ }
+ path+='<g opacity="'+alpha+'"><path data-line43="'+i+'" d="'+line+'" stroke="transparent" stroke-width="12" fill="none"/><path data-line43="'+i+'" d="'+line+'" stroke="'+tone[i]+'" fill="none" stroke-width="'+(intraday&&minute?1.6:2.4)+'" stroke-linejoin="round" '+(i||intraday&&!minute?'stroke-dasharray="5 3"':'')+'/>'+dots
+ if(intraday&&minute){
+ const v=pair[i].tapes[mode-2].bars,max=Math.max(1,...pair.flatMap(p=>p.tapes[mode-2].bars))
+ path+=v.map((n,j)=>'<rect x="'+(40+j*14.6+i*6)+'" y="'+(177-n/max*43)+'" height="'+(n/max*43)+'" width="5.5" fill="'+tone[i]+'"/>').join('')
+ }
+ path+='</g>'
+ }
+ return path+axis.map((v,i)=>'<text x="'+[39,(!intraday&&day?Math.min(220,X(20)):intraday&&!minute?X(90):171),304][i]+'" y="'+(last+18)+'" text-anchor="'+['start','middle','end'][i]+'">'+v+'</text>').join('')+'</svg><p>'+title+'</p>'
+ }
+ function render(anchor){
+ const pairs=s.pairs,sample=pairs[at],valid=sample?.every(q=>q.tapes),pair=at%2?[sample?.[1],sample?.[0]]:sample
+ const c=s.counts,n=s.complete
+ let html=card('d43start','<h2>先挑一種走勢</h2><div class="dTypes">'+names.map((name,j)=>'<button data-k43="'+j+'" aria-pressed="'+(j===k)+'">'+svg(j)+'<b>'+name+'</b><small>'+labels[j]+'</small></button>').join('')+'</div><p class="dEx">'+help[k]+'</p><div class="dLine"><label for="dEnv">當時大盤</label><select id="dEnv">'+s.markets.map((v,i)=>'<option value="'+i+'" '+(m===i?'selected':'')+'>'+v+'</option>').join('')+'</select></div><p>'+markets[m]+'</p>'+bar('era43',['長期日線','分 K 期間','2025 起'],era)+'<small>'+dt(s.from)+' 至 '+dt(s.last)+' · '+fmt(n)+' 次完整觀察</small>')
+ if(pair){
+ html+=card('d43pair','<div class="dLine"><h2>兩檔後來怎麼走？</h2>'+(pairs.length>1?'<button data-more43>換一對 ↻</button>':'')+'</div><p>同樣是「'+s.markets[pair[0].g]+'」。先看發現前的線，再揭曉後來的變化。</p><div class="dLegend">'+pair.map((p,i)=>'<button data-focus43="'+i+'" aria-pressed="'+(focus===i)+'" style="--hue:'+tone[i]+'"><b>'+(i?'┅':'━')+' '+p.id+' '+esc(p.name)+'</b><small>'+dt(p.day)+'</small></button>').join('')+'</div>'+bar('mode43',valid?['日線','成交量','當天分 K','隔天分 K']:era?['日線','成交量','隔天早盤']:['日線','成交量'],mode)+graph(pair)+(mode<2?bar('show43',['發現日','隔天','5 天後','20 天後'],shown):'')+(shown===0?'<button class="dAction" data-show43="3">揭曉 20 天結果　→</button>':'')+
+ '<div class="dPair">'+pair.map((p,i)=>'<div><b>'+p.id+' '+(shown===3?(p.type?'先失守':'先大漲'):mode<2?pc(p.curve[20+[0,1,5,20][shown]]):'')+'</b><p>關鍵價 '+p.support.toFixed(2)+' 元<br>收盤 '+p.price.toFixed(2)+' 元</p>'+(shown===3?'<p>第 '+p.when+' 天'+(p.type?'跌破關鍵價':'漲到 20%')+'<br>第 20 天 '+pc(p.ret)+'</p>':'')+(jump?'<button data-open43="'+i+'">看個股圖 ›</button>':'')+'</div>').join('')+'</div><p>點走勢線或股票名稱能單獨看一條線，再點恢復。配對刻意各挑一個大漲和失守例子，不能用這兩檔推算勝率。</p>')
+ if(shown===3)html+=card('d43buy','<h2>如果換個時間買呢？</h2>'+bar('entry43',['次日開盤','約 09:15','等回踩'],entry)+'<p>'+['發現後下一個交易日開盤試買。','取隔天 09:15 至 09:25 第一筆可用開盤價。','等最多 3 天，股價回到發現日收盤價或以下，收盤守住才在下一個開盤買。'][entry]+'</p><div class="dPair">'+pair.map(p=>{const z=p.practice[entry];return '<div><b>'+p.id+'</b>'+(z?'<small>'+dt(z.date)+'<br>'+z.price.toFixed(2)+' 元 × '+fmt(z.qty)+' 股</small><b>'+(z.net>=0?'+':'')+fmt(Math.round(z.net))+' 元</b>':'<p>無法試買</p>')+'</div>'}).join('')+'</div><p>每檔最多 20 萬，買整張。一起用發現後第 20 天收盤估算損益，含手續費、稅及滑價。太貴、缺資料、接近漲跌停或沒有回踩就不買。這是單筆試算，不是帳戶績效。</p>')
+ }else html+=card('d43pair','<h2>這組找不到完整配對</h2><p>試試全部行情或較長期間。統計仍包含符合條件的事件。</p>')
+ const q=100/(n||1)
+ html+=card('d43odds','<h2>同樣走勢，後來有幾次大漲？</h2><p>只計有完整 20 天日線的 '+fmt(n)+' 次訊號。每次都從發現那天的收盤價開始算。</p><div class="dStrip">'+c.slice(0,3).map((v,i)=>'<i style="width:'+v*q+'%"></i>').join('')+'</div>'+['先漲到 20%','先跌破關鍵價','其他走法'].map((lbl,i)=>'<div class="dLine dCount"><span>'+lbl+'</span><span>'+fmt(c[i])+' 次</span><b>'+(n?(c[i]*q).toFixed(1)+'%':'—')+'</b></div>').join('')+'<details><summary>怎麼分？哪些沒算？</summary><p>先看發現後 5 天，有沒有收盤跌破關鍵價。如果比漲到 20% 更早發生，就算失守。否則只要 20 天內有一天收盤漲到 20%，就算大漲。兩邊都沒碰到的歸其他。這是走勢發生比例，沒有扣交易費用，也不是買進勝率。</p><p>關鍵價是突破前 20 天的最高價。放量起漲若當天沒創新高，改用當天低點，失守代表起漲失敗。還不滿 20 天有 '+c[3]+' 次，日線不完整有 '+c[4]+' 次，未放入分母。</p></details>')
+ const stat=(i)=>{const v=s.stats[i];return '<div><span>'+s.fields[i]+'</span>'+v.map(([n,count])=>'<b>'+rule(i,n)+'<small>'+fmt(count)+' 筆</small></b>').join('')+'</div>'}
+ const timed=!!s.stats[8][0][1]||!!s.stats[8][1][1]
+ html+=card('d43common','<h2>大漲和失守，差在哪裡？</h2><p>把兩邊的數字從小排到大，看最中間的位置。例子裡的 2 倍，表示成交量是平常的兩倍。</p><div class="dFacts"><div><span>發現當天</span><b>先大漲</b><b>先失守</b></div>'+[0,1,2,3,4,5].map(stat).join('')+'<div><span>隔天才知道</span><b>先大漲</b><b>先失守</b></div>'+[6,7].map(stat).join('')+(timed?'<div><span>分 K 拆解</span><b>先大漲</b><b>先失守</b></div>'+[8,9,10,11,12].map(stat).join(''):'')+'</div><p>收在當天最高點是 100%，最低是 0%。成交量和前 19 天平均比。隔天價格以發現日收盤為基準，分 K 從 2023/05/23 才有，只有能核對的資料才列入。</p>'+(timed?'<p>早盤量與前十個交易日同時段平均相比，至少七天可用。均價以每分鐘收盤按成交量加權估計。</p>':'<p>手機使用已解鎖的開盤後兩段價格摘要，各取該時間起 10 分鐘內第一筆可用開盤價。逐分鐘走勢和盤中成交量只在電腦研究報告顯示。</p>')+'<button class="dAction" data-top43>回去換一種走勢 ↑</button>')
+ root.innerHTML=html
+ if(anchor)root.querySelector('#'+anchor)?.scrollIntoView({block:'start'})
+ }
+ async function load(anchor){
+ const id=++nonce;at=shown=mode=0;focus=-1
+ if(!s)root.innerHTML='<article class="dCard">正在比對歷史走勢，第一次需要一些時間。</article>'
+ root.setAttribute('aria-busy','true')
+ try{let result
+ for(let a=0;a<4;a++)try{result=await request({k,m,era});break}catch(e){if(a===3||!String(e.message).includes('處理中'))throw e;await new Promise(r=>setTimeout(r,700))}
+ if(id!==nonce)return
+ s=result;render(anchor)
+ }catch(e){if(id===nonce)root.innerHTML='<article class="dCard">這次未能整理行情，請等資料讀完再試。<button class="dAction" data-retry43>再試一次</button></article>'}
+ finally{if(id===nonce)root.setAttribute('aria-busy','false')}
+ }
+ root.addEventListener('change',e=>{if(e.target.id==='dEnv'){m=+e.target.value;load('d43start')}})
+ root.addEventListener('click',e=>{
+ const line=e.target.closest('[data-line43]');if(line){focus=focus===+line.dataset.line43?-1:+line.dataset.line43;return render('d43pair')}
+ const button=e.target.closest('button');if(!button||root.getAttribute('aria-busy')==='true')return
+ const d=button.dataset
+ if('retry43'in d)return load()
+ if('top43'in d)return root.scrollIntoView({block:'start'})
+ if('k43'in d){k=+d.k43;return load('d43pair')}
+ if('era43'in d){era=+d.era43;return load('d43start')}
+ if('entry43'in d){entry=+d.entry43;return render('d43buy')}
+ if('show43'in d){shown=+d.show43;mode=0}
+ else if('more43'in d){at=(at+1)%s.pairs.length;shown=mode=0;focus=-1}
+ else if('focus43'in d){focus=focus===+d.focus43?-1:+d.focus43}
+ else if('mode43'in d)mode=+d.mode43
+ else if('open43'in d){const p=s.pairs[at][at%2?1-(+d.open43):+d.open43];return jump(p.id,shown===3?p.to:p.day)}
+ else return
+ render('d43pair')
+ })
+ return load
+}
+
+let source43=null,backPos43=null,wait43
+const duo43=twin43($('duel43'),p=>api('duel43',p),(id,d)=>{
+ backPos43=window.scrollY
+ jumpChart(id,d)
+ $('back43').hidden=false
+})
+function visit43(){
+ clearTimeout(wait43)
+ if(current!=='compare43')return
+ const y=$('duel43')
+ if(!ready||busy||!config){y.innerHTML='<div class="dCard">正在讀取歷史資料，完成後自動比對。</div>';source43=null;wait43=setTimeout(visit43,600);return}
+ if(config.mode!=='pack'){source43=null;y.innerHTML='<div class="dCard">請用原本已解鎖的瀏覽器，選擇完整歷史資料。<button class="dAction" data-page="help">查看資料設定</button></div>';return}
+ if(source43!==config){source43=config;y.innerHTML='';backPos43=null;duo43()}
+ else if(backPos43!=null){const y=backPos43;backPos43=null;setTimeout(()=>scrollTo(0,y),5)}
 }

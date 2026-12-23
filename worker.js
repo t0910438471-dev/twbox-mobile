@@ -1489,7 +1489,7 @@ function boxPortfolio(request){
 }
 
 info.factorDefs=factorDefs
-let lab40,lab42;return {market40:p=>(lab40??=regimeLab40(D,I,db,labelAt)).evaluate(),shape42:p=>(lab42??=shapeLab42(D,I,db,labelAt)).query(p),boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
+let lab40,lab42,lab43;return {market40:p=>(lab40??=regimeLab40(D,I,db,labelAt)).evaluate(),duel43:p=>decorate43((lab43??=cases43(D,db,lab42??=shapeLab42(D,I,db,labelAt),minute(),labelAt)).get(p),D,db),shape42:p=>(lab42??=shapeLab42(D,I,db,labelAt)).query(p),boxPortfolio,bxExport,boxStudy,boxCases,info,run,paper,observe,findStocks,profile,experiment,labSearch,labRun,labQuote}
 }
 const liveHost='https://twbox-monitor.twlab-5d564d661ba2.workers.dev',ownerBox='n6a0Ysr5fO7qSBoLoOJJbWnn0i1IKHyHJEbRfqoGF-0Cc8uo0xepwYJcMngl4AVpSu8w93rTONXiYmTE99NwdfbITWy5dCU'
 const lockKey='watch779:pack'
@@ -1601,7 +1601,7 @@ async function api(route,p){
   return model.labRun(p,v)
  }
  if(route==='measure')return model.run(p).summary
- if(['shape42','market40','boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
+ if(['duel43','shape42','market40','boxPortfolio','bxExport','boxStudy','boxCases','findStocks','profile','experiment','labSearch','labRun','labQuote'].includes(route))return model[route](p)
  if(route==='config')return model.info
  if(route==='observe')return model.observe(p)
  if(route==='simulate')return model.run(p)
@@ -1809,7 +1809,7 @@ function shapeLab42(D,I,db,labelAt){
  const x=c[t],pr=c[t-1],ma=avg/20
  let high=0,low=Infinity
  for(let j=t-20;j<t;j++){high=Math.max(high,h[j]);low=Math.min(low,l[j])}
- const breach=x>high
+ const oldWall=level,breach=x>high
  const age=t-br,back=age>=2&&age<=10&&!lost&&l[t]<=level*1.02&&x>=level&&x>pr&&x<breakTop*1.02
  const again=age>=2&&age<=10&&lost&&pr<level&&x>level&&x>pr
  if(age<=10){if(x<level)lost=true;breakTop=Math.max(breakTop,x)}
@@ -1835,7 +1835,7 @@ function shapeLab42(D,I,db,labelAt){
  count[k]++
  if(t-last[k]<10)continue
  last[k]=t
- groups[k].push({id,t,amt:amount/20,risk,vr,r20,r5,gap:ratio(x,ma),width:ratio(high,low),pos:h[t]>l[t]?100*(x-l[t])/(h[t]-l[t]):50})
+ groups[k].push({id,t,wall:k===3?(breach?high:l[t]):oldWall,breakout:k!==3||breach,amt:amount/20,risk,vr,r20,r5,gap:ratio(x,ma),width:ratio(high,low),pos:h[t]>l[t]?100*(x-l[t])/(h[t]-l[t]):50})
  }
  }
  }
@@ -1981,6 +1981,93 @@ function shapeLab42(D,I,db,labelAt){
  return {head,cell,details,prior}
  }
  return {scan,phase,groups,options,intro,context,simulate,assess,explain,query}
+}
+
+function cases43(D,db,lab,mini,labelAt,raw=null){
+ const head=lab.intro(),shapeKeys=[1,3,6],fields=['成交量是平常幾倍','前 20 天漲跌','每天起伏','收在當天哪裡','離 20 天均價','前 5 天漲跌','隔天約 9:05','隔天約 9:15','尾盤 30 分鐘漲跌','尾盤占全天成交量','收盤比量加權均價高','隔天前 15 分鐘漲跌','早盤量是平常幾倍']
+ const keys=['vr','r20','risk','pos','gap','r5','p5','p15','late','lateVol','closeAvg','am','early']
+ const pct=(x,y)=>100*(x/y-1)
+ const median=a=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);return b.length?(b[(b.length-1)>>1]+b[b.length>>1])/2:null}
+ const all=[]
+ function rows(k){
+ if(all[k])return all[k]
+ return all[k]=lab.groups[shapeKeys[k]].map(q=>{
+ const {id,t}=q,a=db.get(id),c=a.c,at=c[t],g=lab.phase[t]
+ const x={...q,g,day:D[t],type:3,when:null,max:null,ret:null,wallPct:pct(q.wall,at)}
+ if(t+20>=D.length)return x
+ let max=-Infinity,when=0,hit=0,fail=0
+ for(let i=1;i<=20;i++){
+ if(!(c[t+i]>0&&a.volume[t+i]>0)){x.type=4;return x}
+ const r=pct(c[t+i],at)
+ if(r>=20-1e-8&&!hit)hit=i
+ if(i<=5&&c[t+i]<q.wall&&!fail)fail=i
+ if(r>max){max=r;when=i}
+ }
+ x.type=fail&&(!hit||fail<hit)?1:hit?0:2
+ x.when=x.type===0?hit:x.type===1?fail:when;x.ret=pct(c[t+20],at);x.max=max
+ const v=D[t]>=20230523?mini.get(+id*10000+t+1):null
+ x.p5=v?.[0]>0?pct(v[0]/a.f[t+1],at):null
+ x.p15=v?.[1]>0?pct(v[1]/a.f[t+1],at):null
+ for(const key of keys.slice(8))x[key]=q.micro?.[key]??null
+ return x
+ })
+ }
+ function curve(q){const v=db.get(q.id).c;return Array.from({length:41},(_,i)=>pct(v[q.t-20+i],v[q.t]))}
+ function card(q){
+ const a=db.get(q.id),f=a.f[q.t],t=q.t
+ const s={id:q.id,name:labelAt(q.id,t),day:q.day,to:D[t+20],type:q.type,hit:D[t+q.when],when:q.when,price:f*a.c[t],support:q.wall*f,wallPct:q.wallPct,breakout:q.breakout,ret:q.ret,max:q.max,curve:curve(q),factors:keys.map(k=>q[k]??null),g:q.g}
+ if(raw&&q.micro){
+ s.tapes=[t,t+1].map(j=>{const x=raw.info(q.id,j,true);return {date:D[j],bars:x.bars,line:x.line.map(([m,p])=>[m,pct(p/a.f[j],a.c[t])])}})
+ }
+ return s
+ }
+ function get({k=0,m=0,era=1}={}){
+ const from=[0,20230523,20250101][era],set=rows(k).filter(q=>(!m||m===q.g)&&q.day>=from)
+ const counts=Array.from({length:5},(_,i)=>set.filter(q=>q.type===i).length),complete=counts[0]+counts[1]+counts[2]
+ const side=[0,1].map(i=>set.filter(q=>q.type===i))
+ const stats=keys.map(key=>side.map(b=>{const a=b.map(q=>q[key]).filter(Number.isFinite);return [median(a),a.length]}))
+ const recent=side.map(a=>a.slice().reverse())
+ const pairs=[],chosen=new Set()
+ // Pick recent positive anchors, then nearest failed pre-signal path under the same market class.
+ for(const q of recent[0]){
+ if(chosen.has(q.id)||era&&(!Number.isFinite(q.p5)||!Number.isFinite(q.p15)))continue
+ const v=curve(q)
+ let other,minimum=Infinity
+ for(const z of recent[1]){
+ if(z.g!==q.g||q.id===z.id||chosen.has(z.id)||era&&(!Number.isFinite(z.p5)||!Number.isFinite(z.p15)))continue
+ let dist=0,c=db.get(z.id).c
+ for(let i=0;i<20;i++)dist+=(pct(c[z.t-20+i],c[z.t])-v[i])**2
+ if(dist<minimum){minimum=dist;other=z}
+ }
+ if(!other)continue
+ pairs.push([card(q),card(other)]);chosen.add(q.id);chosen.add(other.id)
+ if(pairs.length>=4)break
+ }
+ return {k,m,era,from:Math.max(from,D[79]),last:D.at(-1),names:shapeKeys.map(i=>head.names[i]),markets:head.markets,fields,counts,complete,stats,pairs}
+ }
+ return {get,rows,fields,keys,median}
+}
+
+function decorate43(data,D,db){
+ for(const pair of data.pairs)for(const p of pair){
+ const t=D.indexOf(p.day),a=db.get(p.id),v=a.volume
+ let mean=0
+ for(let j=t-19;j<t;j++)mean+=v[j]/19
+ p.vol=Array.from({length:41},(_,i)=>v[t-20+i]/mean)
+ const fee=v=>Math.max(20,v*.001425*.6125)+v*.0005
+ const buyEstimate=(j,px)=>{
+ const prev=a.c[j-1]*a.f[j-1],qty=Math.floor(200/(prev*1.03))*1000
+ if(!(px>0&&qty&&Math.abs(px/a.c[j-1]-1)<(D[j]<20150601?.065:.095)))return null
+ const mult=qty*a.f[j],paid=px*mult+fee(px*mult),gross=a.c[t+20]*mult
+ if(paid>2e5)return null
+ return {net:gross*.997-fee(gross)-paid,qty,date:D[j],price:px*a.f[j]}
+ }
+ let j=t+1
+ while(j<=t+3&&!(a.l[j]>0&&a.l[j]<=a.c[t]&&a.c[j]>=a.c[t]))j++
+ p.practice=[buyEstimate(t+1,a.o[t+1]),p.factors[7]!=null?buyEstimate(t+1,a.c[t]*(1+p.factors[7]/100)):null,j<=t+3?buyEstimate(j+1,a.o[j+1]):null]
+ p.next=D[t+1];p.open=(a.o[t+1]/a.c[t]-1)*100
+ }
+ return data
 }
 
 onmessage=async e=>{

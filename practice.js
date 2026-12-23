@@ -2897,7 +2897,7 @@ const panel42=school42($('s42result'),p=>api('shape42',p),q=>{
 })
 function visit42(){
  const y=$('s42result')
- if(!ready||busy||!config){if(show46&&!loaded46)$('months46').textContent='讀取歷史資料中…';y.innerHTML='<div class="sCard">正在讀取股票資料，完成後自動整理。</div>';source42=null;setTimeout(()=>{if(current==='shapes42')visit42()},700);return}
+ if(!ready||busy||!config){if(current==='compare43'&&show46&&!loaded46&&!opening46)$('months46').textContent='讀取歷史資料中…';y.innerHTML='<div class="sCard">正在讀取股票資料，完成後自動整理。</div>';source42=null;setTimeout(()=>{if(current==='shapes42')visit42()},700);return}
  if(config.mode!=='pack'){source42=null;y.innerHTML='<div class="sCard">看歷史案例需要完整資料。請回到原本已解鎖的瀏覽器，選擇完整歷史。<button class="sWide" data-page="help">查看資料設定</button></div>';return}
  if(source42!==config){source42=config;y.innerHTML='';backPos42=null;panel42()}
  else if(backPos42!=null){const top=backPos42;backPos42=null;setTimeout(()=>scrollTo(0,top),1)}
@@ -3160,7 +3160,7 @@ function visit43(){
  if(current!=='compare43')return
  toggle46(show46)
  const y=$('duel43')
- if(!ready||busy||!config){y.innerHTML='<div class="dCard">正在讀取歷史資料，完成後自動比對。</div>';source43=null;wait43=setTimeout(visit43,600);return}
+ if(!ready||busy||!config){if(current==='compare43'&&show46&&!loaded46&&!opening46)$('months46').textContent='讀取歷史資料中…';y.innerHTML='<div class="dCard">正在讀取歷史資料，完成後自動比對。</div>';source43=null;wait43=setTimeout(visit43,600);return}
  if(config.mode!=='pack'){toggle46(false);source43=null;y.innerHTML='<div class="dCard">請用原本已解鎖的瀏覽器，選擇完整歷史資料。<button class="dAction" data-page="help">查看資料設定</button></div>';return}
  if(show46){open46();return}
  if(source43!==config){source43=config;y.innerHTML='';backPos43=null;duo43()}
@@ -3260,7 +3260,18 @@ async function open46(){
  opening46=true
  el.innerHTML='<article class="m46card">正在整理每月起跑的成績…</article>'
  try{
- const data=await api('monthly46',{})
+ let data
+ const cfg=config,expires=Date.now()+45000
+ while(!data){
+ if(config!==cfg)return
+ if(Date.now()>expires)throw Error('timeout')
+ if(!busy&&!pending.size){
+ try{data=await api('monthly46',{});break}
+ catch(e){if(!e.message.includes('處理中'))throw e}
+ }
+ await new Promise(resolve=>setTimeout(resolve,160))
+ }
+ if(config!==cfg)return
  if(!data?.rows?.CC||data.dates.length!==31)throw Error()
  const target=document.createElement('div');el.replaceChildren(target)
  months46(target,data);loaded46=config

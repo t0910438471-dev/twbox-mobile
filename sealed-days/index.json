@@ -1,5 +1,5 @@
 {
-  "asOf": "20261222",
+  "asOf": "20261223",
   "days": [
     {
       "day": "20261221",
@@ -13,8 +13,15 @@
       "sha": "ad01a54e70e9eaef91a66c62423a50cc77b190e4fb6bdd244444bab459532bef",
       "count": 1942,
       "source": "TWSE+TPEx"
+    },
+    {
+      "day": "20261223",
+      "eod": "DZck_By25pYbiS3A8wVliz_BFQoRQkxk1zBj9VZLkxHrll3qCe46yBuP9A9MbsBmpvYZEJXzKrkD9SmTAJr1GAZtWhxt0mlmZrUNZ5VpP1CD-PO7WIkvftThm65x83j4msk2jelAv98IBPPp_1mkgwarcg6uDxUI0sQTT1AEFlkXKoOauXMH7ycRel8eq1Zb-q97ZszxKJhx4t76yz5L89hrxaj-2-x0jf6gXR9dvBAf1jX8-3fqavtZP6gylMFYUP5P071Z7IC4StTEJEZxWRq-ky4SDQ8_KWzFi92DIW4DF2sHBi3aNsV6OtYixbHxncGhyy-UfgmdFs_6Kr2mKa2B2nuodMHtvdULq-tOjMw8UF03n1bES0A0xvNg3xrq_5jOg3mc_h6ZLW9-Oxo8ifCRI08uZMKNghUIff3MbTV-RzivmLboTrjAisV2yZabOWnXm9WWZK_70T4blj875xJK9rnBV9ETKQ8_g35Cpt9sU2wyfrk91OGN1sZd58Ef",
+      "sha": "7486b5ebb615ee43c7b58fe501016134042cc4290e52077d8452707bafaaf52e",
+      "count": 1942,
+      "source": "TWSE+TPEx"
     }
   ],
-  "checked": "20261222",
+  "checked": "20261223",
   "waiting": false
 }

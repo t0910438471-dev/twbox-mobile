@@ -180,10 +180,32 @@ const manifest={"version":1,"base":20261221,"parts":[{"name":"history-00.bin","s
 const te=new TextEncoder(),td=new TextDecoder(),sub=crypto.subtle
 const hex=ab=>Array.from(new Uint8Array(ab),b=>b.toString(16).padStart(2,'0')).join('')
 const un64=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='),x=>x.charCodeAt(0))
+async function historyPart(url,attempt){
+ const controller=new AbortController()
+ let timer
+ function reset(){clearTimeout(timer);timer=setTimeout(()=>controller.abort(),120000)}
+ reset()
+ try{
+ const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,cache:attempt?'reload':'default'})
+ ok(r.ok,'下載中斷')
+ if(!r.body?.getReader)return await r.arrayBuffer()
+ const reader=r.body.getReader(),chunks=[]
+ for(;;){const {value,done}=await reader.read();if(done)break;reset();chunks.push(value)}
+ return await new Blob(chunks).arrayBuffer()
+ }finally{clearTimeout(timer)}
+}
 async function bin(url,local,sha){
  const key='774:file:'+local
  let a=await cache(key)
  for(let i=0;i<2;i++){
+ if(!a&&url.startsWith('./history-')){
+ try{a=await historyPart(url,i)}
+ catch{
+ if(i)throw Error('完整歷史暫時下載不完。已保留核對過的部分，按重試即可繼續。')
+ notify('下載較慢，正在重試這一部分，已完成的資料會保留。')
+ await new Promise(resolve=>setTimeout(resolve,1500));continue
+ }
+ }
  if(!a){
  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(60000)})
  ok(r.ok,'下載中斷，請再按一次更新')

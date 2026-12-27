@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7175')
+ worker=new Worker('./worker.js?v=7176')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -2584,10 +2584,10 @@ const homeReady72=(()=>{
  h+=line('盤後選股通知',z.enabled?'已開啟':'已關閉')+button('switch73',z.enabled?'關閉盤後提醒，保留買賣通知':'開啟盤後提醒','','quiet72')
  h+='<h3>我的模擬單</h3>'
  if(!z.pending.length&&!z.items.length)h+=note('還沒有等待買進或監控中的股票。從下方名單點一檔，就能設定買賣條件。')
- for(let r of z.pending)h+='<article class="rec72"><b>'+name73(r)+'</b>'+line(r.style75?'不當沖 · '+(r.wait75?'等 09:15 確認':'等開盤'):'等下次開盤',r.lots+' 張')+note('買價跌 '+r.r[0]+'% 停損、漲 '+r.r[1]+'% 停利。最多 '+r.r[2]+' 個交易日。')+button('cancel73','取消預約',r.ref,'ghost72')+'</article>'
+ for(let r of z.pending)h+='<article class="rec72"><b>'+name73(r)+'</b>'+line(r.style76?'零股 · 等 09:'+(r.options76?.cut||(r.style76==='6111'?30:15))+' 確認':r.style75?'不當沖 · '+(r.wait75?'等 09:15 確認':'等開盤'):'等下次開盤',r.style76?'依預算算股數':r.lots+' 張')+note('買價跌 '+r.r[0]+'% 停損、漲 '+r.r[1]+'% 停利。最多 '+r.r[2]+' 個交易日。')+button('cancel73','取消預約',r.ref,'ghost72')+'</article>'
  for(let r of z.items){
- const v=(r.price||r.basis)*r.shares,net=v*.9965-Math.max(20,v*.001425*.6125)-r.cost
- h+='<article class="rec72"><b>'+name73(r)+'</b>'+line(r.lots+' 張 · 買進 '+f(r.basis)+' 元',r.paused?'已暫停':r.style75&&r.mark===+new Date(z.now+28800000).toISOString().slice(0,10).replaceAll('-','')?(r.hit?'已碰線 · 隔日待賣':'首日只監控'):r.hit?'等可成交價':z.active?(r.lastQuote&&z.now-r.lastQuote<120000?'雲端監控中':'等待新行情'):'等下次開盤')+limits73(r)+line('最近 '+f(r.price)+' 元 · 試算',cash(net))+note('成交資料 '+at73(r.last)+'，已過 '+(r.held||0)+' / '+r.r[2]+' 個交易日。'+(r.paused?esc(r.paused):r.blocked?'接近跌停，還未模擬成交。':r.hit?(r.style75?'已記下出場條件，最快買進隔天才能試賣。':'碰線後等下一筆可成交價。'):r.style75?'隔日方案，買進當天不賣。':''))
+ const v=(r.price||r.basis)*r.shares,net=r.style76?v-H76.fees(r.shares,r.price||r.basis,true)-r.cost:v*.9965-Math.max(20,v*.001425*.6125)-r.cost
+ h+='<article class="rec72"><b>'+name73(r)+'</b>'+line((r.style76?r.shares+' 股':r.lots+' 張')+' · 買進 '+f(r.basis)+' 元',r.paused?'已暫停':r.style75&&r.mark===+new Date(z.now+28800000).toISOString().slice(0,10).replaceAll('-','')?(r.hit?'已碰線 · 隔日待賣':'首日只監控'):r.hit?'等可成交價':z.active?(r.lastQuote&&z.now-r.lastQuote<120000?'雲端監控中':'等待新行情'):'等下次開盤')+limits73(r)+line('最近 '+f(r.price)+' 元 · 試算',cash(net))+note('成交資料 '+at73(r.last)+'，已過 '+(r.held||0)+' / '+r.r[2]+' 個交易日。'+(r.paused?esc(r.paused):r.blocked?'接近跌停，還未模擬成交。':r.hit?(r.style75?'已記下出場條件，最快買進隔天才能試賣。':'碰線後等下一筆可成交價。'):r.style75?'隔日方案，買進當天不賣。':''))
  if(r.paused)h+=button('archive73','結束這筆追蹤，不算損益',r.ref,'ghost72')
  h+='</article>'
  }
@@ -2600,7 +2600,7 @@ const homeReady72=(()=>{
  if(!currentDay)h+=note('手機與雲端的行情日期不同，請先更新。')+button('refresh','更新行情','','primary72')
  else{
  for(let r of valid){let k=data.lists.findIndex((a,i)=>(r.valid&(1<<i))&&a.some(x=>x.id===r.id));if(k>=0)h+=button('pick',name73(r)+' · '+names[k]+' ›',k+'-'+r.id,'ghost72')}
- h+=launch75()+button('back','看全部走勢與觀察股 ›','','primary72')
+ h+=launch76()+launch75()+button('back','看全部走勢與觀察股 ›','','primary72')
  }
  return h+note('分 K 統計到 2026/12/18。一般練習獨立試算，隔日方案共用 100 萬元。合計最多 3 檔，保留 80 筆賣出。')+help74()
  }
@@ -2754,7 +2754,7 @@ function rules75(){
   h+='<h3>這檔以前用同樣條件</h3>'+(!a?note('沒有可核對的完整案例。'):note('不重複持有，共 '+a[0]+' 筆，賺 '+a[1]+' 筆。'+(a[0]<15||a[4]?'樣本少或有缺價，先觀察。':'歷史勝率 '+p(100*a[1]/a[0])+'。'))+line('平均每筆 / 最差一筆',gain(a[2])+' / '+gain(a[3])))
   return h+note('2023/05 至 2026/12 的歷史分 K 樣本，無法預測下一筆。')
  }
- h+='<h2>回檔轉強 · 不當沖</h2>'+note('先看收盤有沒有轉強，再決定隔天要不要試買。全部方案都禁止買進當天賣出。')
+ h+=button('mix76','試試零股搭配練習 ›','','ghost72')+'<h2>回檔轉強 · 不當沖</h2>'+note('先看收盤有沒有轉強，再決定隔天要不要試買。全部方案都禁止買進當天賣出。')
  h+=select('change75','選一個方案看名單',z.items.map(u=>[u.id,u.name+'　'+ranked75(u).length+' 檔']),m.id)
  if(!list.length){
    let options=z.items.filter(q=>q.id!==m.id&&ranked75(q).length).slice(0,2)
@@ -2790,11 +2790,108 @@ function rules75(){
  }
 
 
+function hybrid76(){
+ const mix=['只選緩漲','只選強股','兩種都收','雙重符合優先','看大盤輪替','只選雙重符合','緩漲優先']
+ const size=['一張','最多一張可縮小','三等分','隨行情調整']
+ function select(a,m){
+ const s=!!(a.filter75&32),r=!!(a.filter75&8)
+ return [s,r,s||r,s||r,a.index75==='上升'?s||r:s,s&&r,s||r][m]
+ }
+ function priority(a,m){
+ const s=!!(a.filter75&32),r=!!(a.filter75&8)
+ return +(m===3?s&&r:m===4?r:m===6?s:false)
+ }
+ const sort=(a,b,m)=>priority(b,m)-priority(a,m)||b.amount75-a.amount75||a.id.localeCompare(b.id)
+ function policy(a,id){
+ const [m,j,e,l]=Array.from(id,Number)
+ const s=m!==1&&!!(a.filter75&32),both=(a.filter75&40)===40
+ const ratio=l===3?(a.index75==='上升'?(both?.32:s?.28:.22):a.index75==='回穩'?(s?.22:.14):.10):l===0?1:1/3
+ const k=e?2:s?1:0
+ return {ratio,k,cut:j?30:15,l,r:[[4,8,15],[6,12,20],[5,8,8]][k]}
+ }
+ function fees(n,p,sell,stress=1){
+ const odd=n%1000,board=n-odd,tax=sell?.003:0
+ const leg=(n,slip)=>n?Math.max(20,n*p*.001425*.6125)+n*p*(tax+slip*stress):0
+ return leg(board,.0005)+leg(odd,.002)
+ }
+ function sizeFor(o,cash,capital,p,stress=1){
+ const budget=Math.max(0,Math.min(cash,capital*o.ratio))
+ let n=Math.min(o.l<2?1000:1e6,Math.floor(budget/p))
+ while(n>0&&n*p+fees(n,p,false,stress)>budget)n--
+ if(!o.l&&n<1000||n*p<10000&&o.l)n=0
+ return {n,cost:n*p+fees(n,p,false,stress),budget}
+ }
+ return {mix,size,select,sort,policy,fees,sizeFor}
+}
+const H76=hybrid76(),titles76={'6003':'看行情分配','6002':'平均分三份','6111':'小額短持','0002':'只選緩漲 · 事後對照'}
+let mixID='6003',focus76='',more76=5,check76=false,via76=location.search.includes('mix=1')
+const research76=()=>report74()?.ext75?.study76
+function launch76(){
+ return button('mix76','<span class="glyph76" aria-hidden="true"><svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="13" fill="none" stroke="#7ed8c9" stroke-width="7"/><path d="M20 7A13 13 0 0 1 33 20" stroke="#ffcf88" stroke-width="7" fill="none"/></svg></span><span><b>零股搭配練習</b><small>兩種挑法一起看，算出能買幾股</small></span><em>›</em>','','launch75 mix76')
+}
+function rows76(id){
+ const map=new Map(data.lists[1].map(x=>[x.id,x])),m=+id[0]
+ return remote73.picks.filter(a=>map.has(a.id)&&H76.select(a,m)).sort((a,b)=>H76.sort(a,b,m)).map(a=>({a,x:map.get(a.id)}))
+}
+function view76(){
+ const z=research76(),g=remote73
+ let h=button(focus76?'list76':'back',focus76?'‹ 回零股名單':'‹ 回新手選股','','back72')
+ if(!z)return h+'<h2>零股搭配練習</h2>'+note(cfg.unlocked?'正在等手機與雲端行情同步，請更新後再試。':'先用原本的專屬連結開通，再看盤後名單。')+button('refresh','更新行情','','primary72')
+ const m=z.find(a=>a.id===mixID),t=m.t,list=rows76(m.id),focus=list.find(y=>y.x.id===focus76)
+ const cash76=Math.max(0,g.free76??1e6),capital=Math.max(0,g.capital76??1e6),slots=Math.max(0,3-g.items.length-g.pending.length)
+ const badge=a=>(a.filter75&40)===40?'兩種都符合':a.filter75&32?'多頭緩漲':'強股不追高'
+ const tag=txt=>'<span class="tag76">'+txt+'</span>'
+ const evidence='<details><summary>這個方法過去表現如何？</summary>'+note('2025/01/02 至 2026/12/18，100 萬元按排名試算，共 '+t.n+' 筆。'+(m.id==='0002'?'看過成績後才挑出的方案，容易高估。':'用 2023–24 年挑出，後段也已研究過。'))+points74(t.win,t.ret,t.dd)+line('同期間的大盤',gain(t.bench))+line('大盤只投相同比例',gain(t.match))+line('扣掉最賺的三筆',gain(t.no3))+line('滑價變兩倍',gain(m.stress))+line('換起跑月贏大盤',m.roll[2]+' / '+m.roll[0])+note('每月起跑各看 242 個交易日，有重疊。還沒證明能長期贏大盤。')+line('較長日線試算',gain(m.daily.ret))+line('同期大盤',gain(m.daily.bench))+note('2020/10 至 2026/12 改用收盤判斷，隔天開盤估價，無早盤確認。')+line('排到卻買不起 · 原本一張',m.board.block+' 次')+line('改用股數調整',t.block+' 次')+note('這裡有 '+t.extra+' 次當下付不起整張，仍買了部分股數。名額已滿或未過早盤檢查，還是會錯過。')+'</details>'
+ const timing=m.id==='6111'?30:15
+ const explain='<details><summary>怎麼選？明早怎麼決定？</summary>'+note('先找昨天還在五天均價下、今天收漲站回均價，二十天均價也往上的股票。')+note('緩漲股要大盤站上二十天均價，個股近二十天每天平均漲跌幅度不超過 2%，離均價最多 6%。強股要近二十天贏大盤至少 3 個百分點，離均價最多 10%。')+note('例如大盤漲 2%，個股至少要漲 5% 才通過強度檢查。'+(m.id==='0002'?'此方案只取緩漲股。':'兩種都收，緩漲股排前面。')+'同類先看成交活躍的。')+note('看開盤後的前 '+timing+' 分鐘的交易，至少 '+timing*2/3+' 根有量分 K。最後一價高過開盤、不低於按成交量加權的分鐘收盤均價，且較昨收漲幅不超過 4%。再等 09:'+timing+' 到 09:'+(timing+5)+' 的首根成交分 K 開盤價。未通過就跳過。')+note('原本 100 萬元，加已賣出的淨損益，再扣持股成本就是可用錢。與隔日練習共用三個位置，不借錢，同一天賣出的錢不再買。未成交預約也占位置，金額到試買才扣。')+'</details>'
+ if(focus){
+  const {a,x}=focus,o=H76.policy(a,m.id),[sl,tp,days]=o.r,b=H76.sizeFor(o,cash76,capital,x.price)
+  const active=[...g.items,...g.pending].some(y=>y.id===a.id)
+  const lo=x.price*(1-sl/100),hi=x.price*(1+tp/100)
+  const net=p=>p*b.n-H76.fees(b.n,p,true)-b.cost
+  h+='<div class="heading72"><h2>'+esc(x.name)+' '+x.id+'</h2>'+button('chart76','技術線圖 ›',x.id,'ghost72')+'</div>'+tag(badge(a))+' '+tag(titles76[m.id])+chart(x.close,300,78,'#067665')+note('近 20 天走勢 · 收盤 '+f(x.price)+' 元。'+(a.filter75&32?policy75.desc[5]:'')+(a.filter75&8?policy75.desc[3]:''))
+  h+='<section class="budget76"><small>以收盤價試算 · 含費用</small><strong>'+money(b.n)+' 股</strong>'+(b.n>=1000?'<small>'+Math.floor(b.n/1000)+' 張 ＋ '+(b.n%1000)+' 股</small>':'')+line('預估花費',money75(b.cost))+'<div class="track76"><i style="width:'+Math.min(100,100*b.cost/(cash76||1))+'%"></i></div>'+line('買完約剩',money75(cash76-b.cost))+'</section>'
+  h+=note('大盤'+a.index75+'，這筆上限約 '+p(100*o.ratio)+(o.l===1?'，最多一張':'')+'。以明早實際模擬買價、剩餘資金重算股數及出場價，低於一萬元跳過。')
+  if(b.n)h+='<div class="levels72"><div>跌 '+sl+'% 停損<b>'+f(lo)+' 元</b>約虧 '+money(-net(lo))+' 元</div><div>漲 '+tp+'% 停利<b>'+f(hi)+' 元</b>約賺 '+money(net(hi))+' 元</div></div>'
+  h+=note('09:'+timing+' 確認後試買。當天碰線先記下，最快下個交易日 09:10 起試賣，持滿 '+days+' 天安排出場。跳空可能多虧。零股以一般分 K 估價，實際未必能成交。')
+  if(active||!slots)h+=button('cloud73',active?'已在練習，查看狀態':'三個位置已滿，查看預約','','primary72')
+  else if(!b.n)h+=note('目前預算不足，先保留現金。')
+  else h+=check76?'<section class="bell73"><b>確認預約零股練習？</b>'+note(esc(x.name)+' · '+titles76[m.id]+'，股數按明早價格重算。只模擬，不連券商。'+(g.paired?'':'手機尚未登記通知。'))+'<div class="choices72">'+button('no76','再想一下')+button('yes76','確認模擬',x.id,'primary72')+'</div></section>':button('ask76','預約明早模擬買進',x.id,'primary72')
+  return h+explain+evidence
+ }
+ h+='<h2>零股搭配練習</h2>'+select('change76','選擇買法',z.map(v=>[v.id,titles76[v.id]+'　'+rows76(v.id).length+' 檔']),m.id)
+ h+='<section class="budget76">'+line('下次可用約 '+money75(cash76),'還能買 '+slots+' 檔')+'<small>'+({'6003':'大盤上升投 22% 至 32%，回穩投 14% 至 22%，偏弱只投 10%。','6002':'每檔最多用三分之一，價格太高就改買零股。','6111':'每檔最多一張或本金三分之一，持滿 8 天安排出場。','0002':'只選緩漲股，最多用三分之一。看過結果才挑出，請留意高估風險。'}[m.id])+'</small></section>'
+ h+=note('明早 09:'+timing+' 先確認走勢。買進當天不賣。零股以一般分 K 估算，另加交易成本。')+evidence+explain
+ h+='<div class="heading72"><b>盤後觀察 · '+list.length+' 檔</b><small>'+when(data.date)+'</small></div>'
+ if(!list.length)h+=note('今天沒有符合的股票，可先留現金。')+(mixID!=='6003'?button('change76','看混合名單','6003','ghost72'):'')
+ for(const {a,x} of list.slice(0,more76)){
+ const b=H76.sizeFor(H76.policy(a,m.id),cash76,capital,x.price)
+ h+=button('stock76','<span><b>'+esc(x.name)+' '+x.id+'</b><small>'+badge(a)+' · '+f(x.price)+' 元</small><small>'+(b.n?'約可買 '+money(b.n)+' 股':'預算不足')+'</small></span>'+chart(x.close,80,34,'#08736c')+'<b>›</b>',x.id,'stock75')
+ }
+ return h+(list.length>more76?button('more76','再看 5 檔','','ghost72'):'')+note('整張與零股分開計費。每檔各自估算。點選股票再確認才會預約。手動挑選與按排名回測會有差異。')
+}
+async function mixAction76(k,v){
+ if(k==='mix76'){screen='mix76';mixID='6003';focus76='';more76=5;if(cfg.unlocked)await send73()}
+ if(k==='change76'){mixID=v;more76=5;focus76=''}
+ if(k==='stock76'){focus76=v;check76=false}
+ if(k==='list76'){focus76='';check76=false}
+ if(k==='chart76')jumpChart(v,data.date)
+ if(k==='more76')more76+=5
+ if(k==='ask76'||k==='no76')check76=k==='ask76'
+ if(k==='yes76'&&check76&&focus76===v){
+ check76=false
+ const {a}=rows76(mixID).find(x=>x.x.id===v)
+ await send73('buy',{id:v,k:1,lots:1,style76:mixID,r:H76.policy(a,mixID).r,day:data.date})
+ screen='cloud73';focus76='';msg='已預約 '+v+'，等明早確認後再算股數。'
+ }
+}
+
+
  function homeView(){
  const r=report74(),strong=r&&remote73.picks.filter(x=>x.valid).length
  return '<div class="head72"><div><small>盤後選股　'+when(data.date)+'</small><h2>這次有哪些機會？</h2></div>'+button('book','本機練習 '+saved.length,'','pill72')+'</div>'+strip73()+
  (config.lag||config.delay?note('行情可能延遲，請核對日期。'):'')+
- launch75()+button('methods74','<span><strong>比較 10 種選股法</strong><small>看 7 種賣法的勝率、賺賠和風險</small></span><b>›</b>','','study74')+
+ launch76()+launch75()+button('methods74','<span><strong>比較 10 種選股法</strong><small>看 7 種賣法的勝率、賺賠和風險</small></span><b>›</b>','','study74')+
  (r?note(strong?'綜合過關 '+strong+' 檔，歷史結果只供練習。':'本期只供觀察。過去常賺的股票，下一筆仍可能賠錢。'):note(cfg.unlocked?'尚未取得同日分 K 統計。可進雲端練習重新整理。':'完整分 K 比較需要先用專屬連結開通。'))+
  select('filter','想看哪一種走勢？',[[-1,'全部方法 · 每檔顯示一次'],...names.map((s,i)=>[i,s+'　'+data.counts[i]+' 檔'])],filter)+
  (filter>=0?note(intro[filter])+button('learn74','圖解 '+names[filter]+' 的買賣結果 ›',filter,'ghost72'):'')+
@@ -2890,7 +2987,7 @@ function rules75(){
  }
  function render(top=false){
  host.classList.toggle('opened72',screen!=='list')
- host.innerHTML=(msg?'<div class="warn72">'+esc(msg)+'</div>':'')+(data?(screen==='hold75'?view75():screen==='compare74'?compareView74():screen==='method74'?methodView74():screen==='cloud73'?cloudView73():screen==='list'?homeView():screen==='book'?bookView():detailsView()):'<div class="wait72">正在整理最新收盤和歷史案例…</div>')+(recovery?button('retry','重試','','ghost72'):'')
+ host.innerHTML=(msg?'<div class="warn72">'+esc(msg)+'</div>':'')+(data?(screen==='mix76'?view76():screen==='hold75'?view75():screen==='compare74'?compareView74():screen==='method74'?methodView74():screen==='cloud73'?cloudView73():screen==='list'?homeView():screen==='book'?bookView():detailsView()):'<div class="wait72">正在整理最新收盤和歷史案例…</div>')+(recovery?button('retry','重試','','ghost72'):'')
  if(top&&current==='home')host.scrollIntoView({block:'start'})
  }
  async function call(args,route='begin72'){
@@ -2926,6 +3023,11 @@ function rules75(){
  if(k==='ticket'){if(!busy)ticket(detail.id,detail.lots,1);return}
  working=true;msg='';let top=false
  try{
+ if(k.endsWith('76')){
+ top=['mix76','stock76','list76','yes76'].includes(k)
+ if(k==='yes76')host.setAttribute('aria-busy','true')
+ await mixAction76(k,v);return
+ }
  if(k.endsWith('75')){
   top=['hold75','return75','stock75','send75'].includes(k)
   if(k==='send75')host.setAttribute('aria-busy','true')
@@ -2990,7 +3092,7 @@ function rules75(){
  if(which!==seq72||cfg!==config)return
  data=x;saved=read();screen='list';filter=-1;limit=5;query=''
  open73=''
- if(direct75){direct75=false;await act75('hold75')}else if(via73||cloudWas){via73=false;screen='cloud73';if(cfg.unlocked)await send73()}
+ if(via76){via76=false;await mixAction76('mix76')}else if(direct75){direct75=false;await act75('hold75')}else if(via73||cloudWas){via73=false;screen='cloud73';if(cfg.unlocked)await send73()}
  else if(was)await openBook()
  else if(cfg.unlocked){call({action:'state'},'guide73').then(z=>{
   if(which===seq72&&!working&&screen==='list'&&z.picks&&z.items){

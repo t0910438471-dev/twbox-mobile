@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7170')
+ worker=new Worker('./worker.js?v=7171')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -3941,7 +3941,7 @@ function months46(root,data){
  const line=x=>[0,...x.line],tone=['#72e9d1','#ffbf78','#c1d4e5']
  function draw(){
  const top='<div class="bar46 tabs49">'+['個股','逆風','分散','成交','零股','分錢','本金','抗跌','分工','四組','三組','混搭','同跌','搭配','配置','滿倉','起點','賣點','比較'].map((v,i)=>'<button data-tab49="'+[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i]+'" aria-pressed="'+(view===[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i])+'">'+v+'</button>').join('')+'</div>'
- if(view===18){root.innerHTML='<div id="air68"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount70(root.querySelector('#air68'),data.season70,oldPane=>mount69(oldPane,data.exit69,el=>mount68(el,{...data.layer68,name:data.air67.name},node=>mount67(node,data.air67))));return}
+ if(view===18){root.innerHTML='<div id="air68"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount71(root.querySelector('#air68'),data.batch71,oldPane=>mount70(oldPane,data.season70,oldPane=>mount69(oldPane,data.exit69,el=>mount68(el,{...data.layer68,name:data.air67.name},node=>mount67(node,data.air67)))));return}
  if(view===17){root.innerHTML=top+compare65(data,s65);return}
  if(view===16){root.innerHTML=top+compare64(data,s64);return}
  if(view===15){root.innerHTML=top+compare63(data,s63);return}
@@ -4088,6 +4088,74 @@ function months46(root,data){
  draw()
 }
 
+
+function mount71(host,g,legacy){
+ const {out,plans,samples,daily,liquidity,diag}=g
+ let mode=3,season=1,share=0,idx=diag.high,tab=0,focus=0,intra=1,cap=1,wait=1,loaded=false
+ const date=d=>String(d).replace(/^(....)(..)(..)$/,'$1/$2/$3'),time=u=>[9+Math.floor(u/60),u%60].map(x=>String(x).padStart(2,'0')).join(':'),p=x=>x==null?'—':(x>0?'+':'')+x.toFixed(2)+'%',pct=x=>x==null?'—':x.toFixed(2)+'%',money=x=>(x>.499?'+':'')+Math.round(x).toLocaleString('zh-TW')
+ const note=s=>'<div class="note68">'+s+'</div>',btn=(k,a,v)=>'<div class="line68">'+a.map((t,i)=>'<button type="button" data-f68="go71" data-k71="'+k+'" value="'+i+'" aria-pressed="'+(i===v)+'">'+t+'</button>').join('')+'</div>',sel=(k,l,a,v)=>'<label>'+l+'<select data-s68="new71" data-k71="'+k+'">'+a.map((t,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+ const grid=rows=>'<div class="table68">'+rows.map(([t,a,b])=>'<div><span>'+t+'</span><b>'+a+'</b><b>'+b+'</b></div>').join('')+'</div>'
+ host.innerHTML=(legacy?btn('main',['分批買進','歷次研究'],0):'')+'<div id="lab71"></div><div id="prev71" hidden></div>'
+ const el=host.querySelector('#lab71'),prev=host.querySelector('#prev71'),get=()=>out[(1-season)*27+(mode?mode+13*share:0)]
+ const graph=()=>{const s=samples[idx],x=get().fixed[idx],q=intra&&x.when===s.days[0],a=q?s.intraday:s.days.map((d,i)=>[d,s.line[i]]),b=a.findIndex(v=>v[0]===(q?x.time:x.when));return {s,x,q,a,b}}
+ function reset(){let {a,b}=graph();focus=b>=0?b:a.length-1}
+ function paint(){
+ let {s,x,q,a,b}=graph(),val=[0,...a.map(x=>x[1]),x.at||0,...(q?[]:[s.exit])],lo=Math.min(...val)-1,hi=Math.max(...val)+1,tag=q?time:date,X=i=>37+i*273/(a.length-1),Y=v=>10+(hi-v)*135/(hi-lo)
+ const dot=(i,v,c)=>'<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="5.5" fill="'+c+'" stroke="white" stroke-width="1.4"/>'
+ el.querySelector('svg').innerHTML=[Math.floor(hi),0,Math.ceil(lo)].map(v=>'<path stroke="#d1dfe8" d="M37 '+Y(v)+'H318"/><text x="33" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'%</text>').join('')+
+ '<path fill="none" stroke="#08786f" stroke-width="2.4" d="M'+a.map((r,i)=>X(i)+' '+Y(r[1])).join('L')+'"/><path stroke="#607787" stroke-dasharray="4 3" d="M'+X(focus)+' 8V149"/>'+dot(focus,a[focus][1],'#08786f')+dot(0,0,'#4656b4')+(b>=0?dot(b,x.at,'#cd5511'):'')+(q?'':dot(a.length-1,s.exit,'#802890'))+'<text x="37" y="169">'+tag(a[0][0])+'</text><text x="310" text-anchor="end" y="169">'+tag(a.at(-1)[0])+'</text>'
+ el.querySelector('[data-at71]').textContent=tag(a[focus][0])+'　比第一筆 '+p(a[focus][1]);el.querySelector('input').value=focus
+ }
+ function render(){
+ const y=get(),x=y.fixed[idx],s=samples[idx]
+ let h='<div class="banner68"><small>長榮航　2618　／　分批買進</small><strong>'+['第二筆買得划算嗎？','分兩次，整段賺多少？','如果買不滿呢？'][tab]+'</strong></div>'+btn('tab',['看單筆','算全期','試成交量'],tab)
+ if(tab!==2){
+ h+=sel('mode','第二筆何時買？',plans.map(x=>x[0]),mode)
+ if(mode)h+=btn('share',['先買一半','先買四分之三'],share)
+ h+=note(plans[mode][1]+(mode>=6&&mode<12?' 沒等到就保留現金。':''))
+ }
+ if(tab===0){
+ h+=sel('idx','選擇第一次買進的日期',samples.map((r,j)=>date(r.days[0])+'　'+(y.fixed[j].diff>.5?'分批較好':y.fixed[j].diff<-.5?'一次較好':'結果相同')),idx)
+ h+='<div class="pair71"><span>一次買足<b>'+money(x.base)+' 元</b></span><span>所選買法<b>'+money(x.pnl)+' 元</b></span></div>'+note('同樣在 '+date(s.days.at(-1))+' 賣出，扣費後'+(Math.abs(x.diff)<.5?'結果相同。':(x.diff>0?'多拿 ':'少拿 ')+Math.round(Math.abs(x.diff)).toLocaleString('zh-TW')+' 元。'))
+ if(x.when===s.days[0])h+=btn('intra',['整段 40 天','買進當天'],intra)
+ const {a,q}=graph()
+ h+='<div class="fig68"><div data-at71></div><svg data-plot71 viewBox="0 0 334 178" role="img" aria-label="相對首次買進的股價變化與交易位置"></svg><input type="range" aria-label="查看時間" min="0" max="'+(a.length-1)+'"><div class="legend71"><span>● 第一筆</span><span>● 第二筆</span><span>'+(q?'':'● 賣出')+'</span></div></div>'
+ h+=note(q?'點圖看每隔 5 分鐘的價格。切到「整段 40 天」可看後來怎麼走。':'點圖看每日收盤比第一筆買價高低多少。圓點是盤中買賣位置，同一天的兩筆會上下排列。')
+ h+=grid([['買進','張數','時間'],['第一筆',x.first/1000,'09:15'],['第二筆',x.add/1000,x.add?time(x.time):'—']])
+ h+=note(x.add?'第二筆在 '+date(x.when)+' 買，價格比第一筆 '+p(x.at)+'。如果只買第一筆，損益是 '+money(x.one)+' 元，第二筆另外帶來 '+money(x.delta)+' 元。':mode?'這筆沒再買，原因是「'+x.reason+'」。':'第一筆已買完全部張數。')
+ h+=note('這一頁固定原本每次的資金和賣出日。看全期會把前次賺賠算進下次可用的資金。')
+ }else if(tab===1){
+ const pair=[out[0],y],row=(l,f)=>[l,...pair.map(f)]
+ h+='<div class="hero68"><span>'+y.key+'　100 萬元起步</span><strong>'+p(y.a.ret)+'</strong>同期大盤 '+p(y.a.bench)+'</div>'
+ h+=grid([['全期','航季07','所選買法'],row('賺錢筆數',r=>r.a.w+'/'+r.a.n),row('勝率',r=>pct(r.a.win)),row('報酬',r=>p(r.a.ret)),row('最大回撤',r=>pct(r.a.dd)),row('平均投入',r=>pct(r.a.ex)),row('贏大盤',r=>r.beat+'/31'),row('錯過最大段',r=>p(r.stress.one)),row('錯過前三段',r=>p(r.stress.three)),row('成本加重',r=>p(r.stress.cost)),row('營收再延後',r=>p(r.stress.lag))])
+ h+=note('共 '+y.a.adds+' 次買到第二筆，其中 '+y.a.help+' 次加碼本身賺錢。最大回撤是資產從高點跌下來最多的幅度。贏大盤按 31 個月初各自起跑一年計算，期間重疊。')
+ h+=note('錯過指該段從訊號日到賣出前一天不收新訊號。成本加重把滑價和手續費率加倍，營收再延後一個月才使用。')
+ const d=daily.find(v=>v.key===y.key)
+ if(d)h+='<h3>日線長期對照</h3>'+grid([['時段','所選買法','大盤'],...['early','recent','full'].map((j,i)=>[['2014–22','2023–26','全部'][i],p(d[j].ret),p(d[j].bench)])])+note('早期用全天放量收漲，隔天開盤買，不看跳空。這是類似條件的測試。')
+ else h+=note('早年沒有完整的分 K，無法驗證這種盤中買法。')
+ }else{
+ h+=note('這裡固定比較航季07 一次買足，和航批04 在 09:15、13:20 各買約一半。')+'每分鐘最多占市場成交量多少？'+btn('cap',['5%','10%','20%'],cap)+'每筆買單可分幾分鐘買完？'+btn('wait',['只買 1 分鐘','最多 5 分鐘'],wait)
+ let a=liquidity.slice(cap*4+wait*2,cap*4+wait*2+2)
+ h+=note('例如一分鐘成交 100 張，你最多買到 '+[5,10,20][cap]+' 張。期限內買不到的部分留現金，賣不完則繼續等。')
+ h+=grid([['兩邊同限制','一次買足','分兩次'],...['買到／預計','報酬','最大回撤','勝率','延後賣完'].map((t,i)=>[t,...a.map(r=>[r.filled+'/'+r.desired,p(r.ret),pct(r.dd),pct(r.win),r.delayed+' 筆'][i])])])
+ h+=note('張數是 13 筆累計。這是成交量假設，沒有委託簿，不能保證成交。大盤同期 '+p(y.a.bench)+'。')
+ h+='<h3>少掉最有利的一段呢？</h3>'+note('2025/04/09 下午比早上便宜 8.30%。略過整段買進機會後，一次買足 '+p(diag.influence[diag.high].window[0])+'，分兩次 '+p(diag.influence[diag.high].window[1])+'。這項測試沿用原本的足量成交假設。')
+ }
+ if(tab!==2)h+=sel('season','1、2、7、8 月的預算',['和平常相同','減半，沿用航季07'],season)
+ h+='<details><summary>買進條件與計算方式</summary>'+note('2023/06/20 至 2026/12/18。前 15 分鐘上漲、成交量達前 20 天同期 1.5 倍，已可用月營收年增。隔天開盤漲不到 1%，09:15 試買。按訊號月份用 90% 或 45% 現金估算整張，第一筆向下取整。收盤條件達標後次日 09:15 買，計時從首筆開始。只持有一筆部位，第 40 天 13:20 賣。最後 40 天不收新訊號。除試成交量外，假定足量。滑價各 0.05%，手續費 0.1425% 打 6.125 折最低 20 元，賣出稅 0.3%。已看過的歷史結果不能保證未來。')+'</details>'
+ el.innerHTML=h;if(!tab)paint()
+ }
+ function act(t){
+ const k=t.dataset.k71,v=+t.value
+ if(k==='main'){el.hidden=!!v;prev.hidden=!v;host.querySelectorAll('[data-k71=main]').forEach((x,i)=>x.setAttribute('aria-pressed',String(i===v)));if(v&&!loaded){legacy(prev);loaded=true}return}
+ if(k==='tab')tab=v;else if(k==='mode')mode=v;else if(k==='season')season=v;else if(k==='idx')idx=v;else if(k==='share')share=v;else if(k==='intra')intra=v;else if(k==='wait')wait=v;else if(k==='cap')cap=v;else return
+ reset();render()
+ }
+ host.addEventListener('click',ev=>{let b=ev.target.closest('button[data-k71]');if(b)return act(b);let plot=ev.target.closest('[data-plot71]');if(plot){let r=plot.getBoundingClientRect(),v=graph().a.length-1;focus=Math.max(0,Math.min(v,Math.round(((ev.clientX-r.left)*334/r.width-37)*v/273)));paint()}})
+ el.oninput=e=>{if(e.target.type==='range'){focus=+e.target.value;paint()}}
+ el.onchange=e=>{if(e.target.tagName==='SELECT')act(e.target)}
+ reset();render()
+}
 
 function mount70(host,g,legacy){
  const {rules,seasons,modes,out,cases,cut,long,sensitivity}=g
@@ -4406,7 +4474,7 @@ async function open46(){
  if(config!==cfg)return
  if(Date.now()>expires)throw Error('timeout')
  if(!busy&&!pending.size){
- try{data=await api('monthly70',{});break}
+ try{data=await api('monthly71',{});break}
  catch(e){if(!e.message.includes('處理中'))throw e}
  }
  await new Promise(resolve=>setTimeout(resolve,160))

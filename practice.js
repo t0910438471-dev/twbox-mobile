@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7167')
+ worker=new Worker('./worker.js?v=7168')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -3941,7 +3941,7 @@ function months46(root,data){
  const line=x=>[0,...x.line],tone=['#72e9d1','#ffbf78','#c1d4e5']
  function draw(){
  const top='<div class="bar46 tabs49">'+['個股','逆風','分散','成交','零股','分錢','本金','抗跌','分工','四組','三組','混搭','同跌','搭配','配置','滿倉','起點','賣點','比較'].map((v,i)=>'<button data-tab49="'+[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i]+'" aria-pressed="'+(view===[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i])+'">'+v+'</button>').join('')+'</div>'
- if(view===18){root.innerHTML='<div id="air67"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount67(root.querySelector('#air67'),data.air67);return}
+ if(view===18){root.innerHTML='<div id="air68"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount68(root.querySelector('#air68'),{...data.layer68,name:data.air67.name},el=>mount67(el,data.air67));return}
  if(view===17){root.innerHTML=top+compare65(data,s65);return}
  if(view===16){root.innerHTML=top+compare64(data,s64);return}
  if(view===15){root.innerHTML=top+compare63(data,s63);return}
@@ -4089,6 +4089,100 @@ function months46(root,data){
 }
 
 
+function mount68(host,g,legacy){
+ const {dates:D,r:R,labels:L,move:M,perf:F}=g
+ const names=['航油近 20 天','布蘭特近 20 天','美元近 20 天','旅遊月份','最新可用營收年增','外資淨買占比','大盤近 20 天','同業近 20 天','成交量倍數','前 15 分鐘漲跌','偏離 20 天均價','收盤超過箱頂']
+ const hel=['美國墨西哥灣航油現貨，資料至少延後 14 天。航空公司採購地、合約與避險價格可能不同。','歐洲布蘭特原油現貨，資料至少延後 14 天。它是原油，和航空燃油的價格不會完全同步。','每美元能換多少台幣。大於零表示美元變貴，採前一交易日或更早的即期買賣中間價。','1、2 月和 7、8 月當作旅遊旺季。這是月份分類，沒有使用未來客流或實際載客率。','例如一月營收與去年一月比較，最快三月才使用。若資料建檔更晚，等建檔後才採用。','截至前一個交易日，近 5 天外資買進減賣出，再除以這檔股票同期成交量。負數代表賣得多。','加權指數近 20 個交易日漲跌。','華航近 20 天的還原價格漲跌，作為另一家航空公司的對照。','今日成交股數除以前 20 天平均。1.5 倍表示比平常多一半，下面分兩組時以 1 倍為界。','圖上是開盤到 09:14 的漲跌。下面判斷早盤強，還要成交量達前 20 天同時段平均 1.5 倍。','股價比 20 天平均收盤價高出或低多少。','收盤站上前 20 個交易日最高價，當天才算突破。']
+ const sides=[['漲','沒漲'],['漲','沒漲'],['變貴','沒變貴'],['旺季','其他月'],['成長','沒成長'],['買超','未買超'],['漲','沒漲'],['漲','沒漲'],['增量','沒增量'],['早盤強','其餘'],['站上','未站上'],['突破','沒突破']]
+ const periods=['五年','前段','後段','分 K 期','長期','更早'],ranges=['2021/12/20 – 2026/12/18','2021/12/20 – 2024 年底','2025 年初 – 2026/12/18','2023/06/20 – 2026/12/18','2014/03/03 – 2026/12/18','2014/03/03 – 2021/12/18']
+ const s={tab:0,z:5,mode:0,which:0,p:0,days:60,at:0,point:0,test:535,period:0,h:0,v:0}
+ const num=(v,n=1)=>v==null?'—':v.toFixed(n)+'%',pm=v=>v==null?'—':(v>0?'+':'')+num(v,2),dt=x=>String(x).replace(/(....)(..)(..)/,'$1/$2/$3'),val=(v,i=s.z)=>v==null?'無資料':i===3||i===11?sides[i][+!v]:i===8?v.toFixed(2)+' 倍':pm(v)
+ const r=(w,n)=>n?num(100*w/n)+' ('+w+'/'+n+')':'樣本不足'
+ const act=(k,n,t,sel=s[k]===n)=>'<button type="button" data-f68="'+k+'" data-i68="'+n+'" aria-pressed="'+sel+'">'+t+'</button>',bar=(k,x)=>'<div class="line68">'+x.map((v,i)=>act(k,i,v)).join('')+'</div>',note=x=>'<p class="note68">'+x+'</p>'
+ const sel=(k,title,rows,active=s[k])=>'<label>'+title+'<select data-s68="'+k+'">'+rows.map(([i,v])=>'<option value="'+i+'" '+(i===active?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+ const table=rows=>'<div class="table68">'+rows.map(([a,b,c])=>'<div><span>'+a+'</span><b>'+b+'</b><b>'+c+'</b></div>').join('')+'</div>'
+ const labs=['大漲前','大跌前','守住','假突破'],dates=()=>M.filter(v=>v[1]===s.mode)
+ function change(){const a=dates();s.which=Math.min(s.which,a.length-1);s.point=a[s.which][0];s.at=s.point}
+ s.which=dates().length-1;change()
+ function slice(){let end=Math.min(D.length-1,s.point+Math.round(s.days*.5)),first=Math.max(0,end-s.days);end=Math.min(D.length-1,first+s.days);return [first,end]}
+ function chart(){
+ const [first,end]=slice(),j=s.z,base=R[s.point][12],px=t=>100*((100+R[t][12])/(100+base)-1),x=i=>42+268*(i-first)/(end-first),t=s.at,ar=R[t],series=R.slice(first,end+1),color='#086864',accent='#a34b0d'
+ const line=(v,y0,tone,binary=false)=>{
+ let values=v.filter(Number.isFinite),max=Math.max(.01,0,...values),min=Math.min(0,...values)
+ const Y=n=>y0+69-66*(n-min)/(max-min),fmt=n=>binary?(n>0?'是':'否'):Math.abs(n)>=1000?Math.round(n/100)/10+'k':n.toFixed(1)
+ let out='',on=false,last
+ for(let [i,n] of v.entries()){
+ if(n==null){on=false;continue}
+ const xx=x(i+first),yy=Y(n)
+ if(on&&binary)out+=' L'+xx+','+last
+ out+=(on?' L':' M')+xx+','+yy;on=true;last=yy
+ }
+ return '<text x="0" y="'+(y0+7)+'">'+(values.length?fmt(max):'—')+'</text><text x="0" y="'+(y0+70)+'">'+(values.length?fmt(min):'—')+'</text><path d="M42 '+Y(0)+'H310" stroke="#d0dde6"/><path d="'+out+'" fill="none" stroke="'+tone+'" stroke-width="1.9" stroke-linejoin="round"/>'+(v[t-first]!=null?'<circle cx="'+x(t)+'" cy="'+Y(v[t-first])+'" r="3.7" fill="'+tone+'" stroke="white"/>':'')
+ }
+ const dateTag=i=>'<text x="'+x(i)+'" y="224" text-anchor="middle">'+dt(D[i]).slice(2)+'</text>'
+ let svg='<svg data-chart68="1" viewBox="0 0 336 231" preserveAspectRatio="none" role="img" aria-label="股價與所選因素，同一天上下對照"><g fill="#586d82" font-size="10"><path d="M'+x(s.point)+' 15V205" stroke="#9aabc0" stroke-dasharray="3 4"/><path d="M'+x(t)+' 15V205" stroke="#375376" stroke-width="1.1"/>'+dateTag(first)+dateTag(end)+'<text fill="'+color+'" font-size="12" x="0" y="12">股價相對觀察日</text><text fill="'+color+'" font-size="13" x="310" y="12" text-anchor="end">'+pm(px(t))+'</text>'+line(series.map((_,i)=>px(first+i)),22,color)+'<text fill="'+accent+'" font-size="12" x="0" y="119">'+names[j]+'</text><text x="310" y="119" font-size="13" fill="'+accent+'" text-anchor="end">'+val(ar[j])+'</text>'+line(series.map(a=>a[j]),128,accent,j===3||j===11)+'</g></svg>'
+ const stamp=j<2?'油價資料日 '+dt(ar[14]):j===4?'營收月份 '+dt(ar[13]*100+1).slice(0,7):j===2?'匯率資料日 '+dt(ar[16]):j===5?'統計至 '+dt(ar[15]):'當日條件'
+ return '<div class="cursor68">'+act('prev',0,'‹',false)+'<div><b>'+dt(D[t])+'</b><small>'+(t===s.point?'觀察日':(t>s.point?'往後 ':'往前 ')+Math.abs(t-s.point)+' 天')+'</small></div>'+act('next',0,'›',false)+'</div>'+svg+'<input type="range" aria-label="查看同一天的股價和因素" min="'+first+'" max="'+end+'" value="'+t+'" data-range68="1"><small>'+stamp+'　·　虛線是觀察日</small>'
+ }
+ function compare(){
+ const z=s.z,p=s.p,a=g.matrix[p][z],b=sides[z],u=g.adjust.find(v=>v[0]===p&&v[1]===z)
+ return '<h3>這個條件出現後呢？</h3>'+sel('p','看哪段歷史',periods.map((v,i)=>[i,v+'　'+ranges[i]]))+table([['往後 40 天',...b],['訊號天數',...a.map(x=>x[0])],['曾漲 15%',...a.map(x=>num(x[7]))],['曾跌 15%',...a.map(x=>num(x[8]))],['期末平均',...a.map(x=>pm(x[3]))],['隔 40 天再看',...a.map(x=>x[4]+' 次')],['其中大漲',...a.map(x=>x[5]+' 次')],['其中大跌',...a.map(x=>x[6]+' 次')]])+note('用當天收盤當起點，比較未來 40 個交易日盤中有沒有碰到門檻。訊號可能重疊，最後三列等 40 天後再取下一次。'+(z===9?'分 K 條件只從 2023/06/20 算起。':''))+(u&&u[3]?note('在同年、相似股價與大盤走勢下，'+b[0]+'比'+b[1]+'的大漲比例差 '+(u[4]>0?'+':'')+u[4].toFixed(1)+' 個百分點，大跌比例差 '+(u[5]>0?'+':'')+u[5].toFixed(1)+' 個百分點。只代表一起出現的情形，不能證明因果。'):'')
+ }
+ function plot(){
+ let options=dates().map(([d,k],i)=>[i,dt(D[d])+'　'+labs[k]]),x=R[s.point]
+ return bar('mode',labs)+sel('which','選一個觀察日',options)+'<div class="tiles68">'+L.slice(0,6).map((l,i)=>act('z',i,l)).join('')+'</div>'+sel('z','換指標或對照技術面',L.map((l,i)=>[i,l+'　·　'+names[i]]))+'<div class="fig68"><div id="focus68">'+chart()+'</div></div><div class="line68">'+[60,120,240].map(v=>act('days',v,v+' 天')).join('')+act('reset',0,'回原點',false)+'</div>'+note(hel[s.z])+
+ '<details><summary>怎麼讀這兩條線？</summary>'+note('點線或拖動滑桿，兩圖會一起移動。上圖以觀察日收盤為零，下圖顯示當時可用的指標，兩圖刻度不同。大漲和大跌選首次達標的前一個交易日，突破案例選收盤突破當日。觀察日是事後挑出的例子，圖右邊是後來才發生的事。早盤指標缺資料就留空。')+'</details>'+compare()
+ }
+ function habits(){
+ let [a,b]=[g.profiles[s.h],g.profiles[s.h+3]]
+ return '<h3>達標前，哪些線索不同？</h3>'+bar('h',['前 5 天','前 10 天','前 20 天'])+table([['平均','大漲前 '+a[2]+' 次','大跌前 '+b[2]+' 次'],...['航油','布蘭特','美元','旺季占比','營收年增','外資占比','股價','大盤','華航','量倍數'].map((v,i)=>[v,...[a,b].map(x=>i===3?num(100*x[6]):i===9?x[12].toFixed(2)+' 倍':pm(x[i+3]))])])+note('收盤從近 40 天最低收盤上漲 15%，或從最高收盤跌 15%，前一天還沒達標才記。相同方向間隔至少 40 天。這是回頭找線索，當時股價可能已經走了一段。')+note('旺季看觀察日月份，營收用當時可用的最新年增率。外資看這段的淨買股數除以總成交股數，截至前一交易日。')+'<h3>旅遊旺季和股價同步嗎？</h3>'+table([['近五年','曾漲 15%','曾跌 15%'],...g.months.slice(0,4).map((x,j)=>[['1、2 月','7、8 月','旺季前','其他月'][j],num(x[9]),num(x[10])])])+note('旺季前指 5、6、11、12 月，結果看往後 40 個交易日。看的是月份，不等同實際訂單。')+'<h3>資料怎麼避開偷看未來？</h3>'+note('航油和原油至少延後 14 個日曆日，匯率與外資延後一個交易日。月營收多等一個月，再取不早於資料建檔隔天的數字。未取得完整的歷史初版公告，可能有修訂差異。')
+ }
+ function test(){
+ let q=F[s.test],id=q[0],base=F[s.test-q[2]*10],a=q[s.period+4],b=base[s.period+4],chosen=g.focus.indexOf(id)
+ return '<h3>加一個條件，有變好嗎？</h3><div class="tiles68">'+['報酬最高','勝率最高','前段挑選','原買法'].map((l,i)=>act('preset',i,l,chosen===i)).join('')+'</div>'+
+ sel('signal','今天看什麼',g.tech.map((v,i)=>[i,v]).filter(([i])=>i!==2),q[1])+sel('filter','加上什麼條件',g.filters.map((v,i)=>[i,v]),q[2])+sel('buy','隔天買點和賣法',g.pairs.map((v,i)=>[i,v.join(' ／ ')]),q[3])+note('隔天 '+g.pairs[q[3]][0]+'，'+g.pairs[q[3]][1]+'。')+
+ bar('period',['全段','前段','後段','成本加倍','資料更晚'])+
+ '<div class="hero68">試驗 '+id+'　·　'+g.filters[q[2]]+'<strong>'+pm(a[3])+'</strong><span>大盤 '+pm(a[6])+'　·　差 '+(a[3]-a[6]).toFixed(2)+' 個百分點</span></div>'+
+ table([['同一買賣法','純技術','目前設定'],['賺錢／交易',b[1]+'／'+b[0],a[1]+'／'+a[0]],['勝率',num(b[2],2),num(a[2],2)],['累積報酬',pm(b[3]),pm(a[3])],['最大回撤',num(b[4],2),num(a[4],2)],['扣最大獲利',pm(b[5]),pm(a[5])]])+
+ note((s.period===1?'2023/06/20 至 2024 年底':s.period===2?'2025 年初至 2026/12/18':'2023/06/20 至 2026/12/18')+'。'+(s.period===3?'手續費與滑價加倍，稅率不變。':s.period===4?'油價延後 21 天，外資和匯率延後兩個交易日，營收再等一個月。':'')+'全段換 31 個起點各試一年，這組有 '+q[9]+' 段勝過大盤。扣最大獲利只減去該筆金額。')+
+ '<details open><summary>白話看規則</summary>'+note(['放量是成交量達前 20 天平均 1.5 倍，且今天收漲。','收盤超過前 20 天最高價。','','前 15 分鐘收高於開盤，且成交量達前 20 天同時段平均 1.5 倍。','早盤價量強，收在當日高低價範圍最上面四分之一。','放量收漲，而且從 13:00 到收盤續漲。'][q[1]]+'收盤後確認，最快隔天買。')+note('油價與美元看近 20 天，外資看近 5 天，營收比去年同月。六項計分各一分，分別是航油下跌、布蘭特下跌、美元下跌、處在旺季、營收成長、外資買超。旺季前為 5、6、11、12 月。')+note('用 100 萬元，依前收加一成，九成現金以內買整張。開高未滿 1% 包含平開或開低。固定天數從買進日算起，13:20 賣出。防線用原箱頂，沒突破則用訊號日低點。跌 5% 最早買進隔天開始檢查。')+'</details>'+
+ note('共 1,200 組。最高報酬和勝率從全段至少 12 筆者挑選，前段用至少 10 筆、報酬減回撤最高者。試算不會改動持股。')
+ }
+ function draw(){
+ host.innerHTML='<div class="banner68"><div>個股研究　／　'+gName()+'</div><strong>股價和什麼一起變？</strong><small>五年觀察　·　截至 2026/12/18</small></div>'+bar('tab',['看因素','漲跌前','比買法','原研究'])+'<div id="main68"></div>'
+ let body=host.querySelector('#main68')
+ if(s.tab===3){let div=document.createElement('div');div.id='air67';body.appendChild(div);legacy(div);return}
+ body.innerHTML=[plot,habits,test][s.tab]() +note('這是固定歷史研究。2026 年已經看過，尚無獨立的未來驗證。')
+ }
+ function gName(){return g.name}
+ function update(){
+ let a=host.querySelector('#focus68'),div=document.createElement('div');div.innerHTML=chart()
+ for(let k of ['svg','.cursor68 div',':scope > small'])a.querySelector(k).replaceWith(div.querySelector(k))
+ a.querySelector('input').value=s.at
+ }
+ function move(n){const [first,end]=slice();s.at=Math.max(first,Math.min(end,n));update()}
+ host.onclick=e=>{
+ const b=e.target.closest('[data-f68]'),v=e.target.closest('[data-chart68]')
+ if(v){const rect=v.getBoundingClientRect(),[l,u]=slice();move(l+Math.round(((e.clientX-rect.left)/rect.width*336-42)*(u-l)/268));return}
+ if(!b)return
+ const k=b.dataset.f68,n=+b.dataset.i68
+ if(k==='prev'||k==='next'||k==='reset'){move(k==='reset'?s.point:s.at+(k==='prev'?-1:1));return}
+ if(k==='preset'){s.test=g.focus[n]-1;s.period=n===2?2:0}
+ else{s[k]=n;if(k==='mode'){s.which=0;change()}if(k==='days')s.at=s.point}
+ draw()
+ }
+ host.oninput=e=>{if(e.target.hasAttribute('data-range68'))move(+e.target.value)}
+ host.onchange=e=>{
+ const k=e.target.dataset.s68;if(!k)return
+ const n=+e.target.value
+ if(['signal','filter','buy'].includes(k)){
+ let [id,i,z,j]=F[s.test];s.test=F.findIndex(x=>x[1]===(k==='signal'?n:i)&&x[2]===(k==='filter'?n:z)&&x[3]===(k==='buy'?n:j))
+ }else{s[k]=n;if(k==='which')change()}
+ draw()
+ }
+ draw()
+}
+
 function mount67(root,g){
  const f=(x,n=1)=>x==null?'—':x.toFixed(n)+'%',sg=x=>x==null?'—':(x>0?'+':'')+f(x,2),day=d=>(''+d).replace(/(....)(..)(..)/,'$1/$2/$3'),ratio=(w,n)=>n?f(w/n*100)+' · '+w+'/'+n:'樣本不足',tm=m=>String(9+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
  const T=g.timing,s={tab:0,left:0,right:g.cases.findIndex(c=>c.fail&&!c.hit&&c.drop),scale:0,at:20,w:0,p:0,i:1,j:16,h:2,id:13,b:5,e:3,k:1}
@@ -4161,7 +4255,7 @@ function mount67(root,g){
  draw()
 }
 
-$('airLink67').onclick=()=>{show46=true;page('compare43');const btn=$('months46').querySelector('[data-tab49="18"]');if(btn&&!$('air67'))btn.click()}
+$('airLink67').onclick=()=>{show46=true;page('compare43');const btn=$('months46').querySelector('[data-tab49="18"]');if(btn&&!$('air68'))btn.click()}
 let loaded46=null,opening46=false
 function toggle46(val){
  show46=!!val
@@ -4187,7 +4281,7 @@ async function open46(){
  if(config!==cfg)return
  if(Date.now()>expires)throw Error('timeout')
  if(!busy&&!pending.size){
- try{data=await api('monthly67',{});break}
+ try{data=await api('monthly68',{});break}
  catch(e){if(!e.message.includes('處理中'))throw e}
  }
  await new Promise(resolve=>setTimeout(resolve,160))

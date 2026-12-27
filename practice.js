@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7165')
+ worker=new Worker('./worker.js?v=7167')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -3933,14 +3933,15 @@ function shift47(pair,rows,dates,a,b,i,j,dt,pct,col,stress){
 }
 
 function months46(root,data){
- let s65={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s64={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s63={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s62={base:0,pick:12,term:0,start:0,at:-1,price:180,peer:3,method:1},s61={base:0,pick:0,term:0,start:0,at:-1,price:100,peer:3},s60={base:0,pick:0,term:0,start:0,at:-1},s59={mode:4,mask:0,g0:0,g1:0,g2:0,risk:2,cap:0,order:32,limit:43,plan:0,point:-1,start:0,a:'DP',b:'DQ'},s58={mode:4,mask:0,g0:0,g1:0,g2:0,g3:0,cap:0,order:24,limit:38,plan:0,point:-1,start:0,a:'DL',b:'DM'},s57={mode:0,cap:0,order:24,limit:38,plan:0,point:-1,start:0,a:'DH',b:'DI'},s56={mode:0,cap:0,order:38,plan:0,point:-1,start:0,a:'DE',b:'DF'},s55={a:'CZ',b:'合選23',test:0,at:0},s54={a:'CY',b:'選研13',mode:'資產'},s53={key:'06111',base:'CV',test:0,when:0},sim52=['CT',1,1,0,0,5,1,0],a='CO',b='CP',book51='CO',extra51=0,mode51=8,pair51=0,view=17,term=0,third='續06',at50=null,omit50=false,group49='CJ',choice49=0,at49=null,show49=true,year=2025,omit=false,j47=0,stress47=false,i=data.dates.length-1,t=12,mode='all'
+ let s65={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s64={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s63={base:0,pick:0,term:0,start:0,at:-1,peer:1,fail:0},s62={base:0,pick:12,term:0,start:0,at:-1,price:180,peer:3,method:1},s61={base:0,pick:0,term:0,start:0,at:-1,price:100,peer:3},s60={base:0,pick:0,term:0,start:0,at:-1},s59={mode:4,mask:0,g0:0,g1:0,g2:0,risk:2,cap:0,order:32,limit:43,plan:0,point:-1,start:0,a:'DP',b:'DQ'},s58={mode:4,mask:0,g0:0,g1:0,g2:0,g3:0,cap:0,order:24,limit:38,plan:0,point:-1,start:0,a:'DL',b:'DM'},s57={mode:0,cap:0,order:24,limit:38,plan:0,point:-1,start:0,a:'DH',b:'DI'},s56={mode:0,cap:0,order:38,plan:0,point:-1,start:0,a:'DE',b:'DF'},s55={a:'CZ',b:'合選23',test:0,at:0},s54={a:'CY',b:'選研13',mode:'資產'},s53={key:'06111',base:'CV',test:0,when:0},sim52=['CT',1,1,0,0,5,1,0],a='CO',b='CP',book51='CO',extra51=0,mode51=8,pair51=0,view=18,term=0,third='續06',at50=null,omit50=false,group49='CJ',choice49=0,at49=null,show49=true,year=2025,omit=false,j47=0,stress47=false,i=data.dates.length-1,t=12,mode='all'
  const names=Object.keys(data.rows)
  const pct=x=>(x>0?'+':'')+x.toFixed(2)+'%',dt=d=>String(d).replace(/(....)(..)(..)/,'$1/$2/$3'),ym=d=>dt(d).slice(0,7)
  const tab=(k,v,sel)=>'<button data-mode46="'+k+'" aria-pressed="'+sel+'">'+v+'</button>'
  const choices=(k,id)=>'<label>'+k+'<select aria-label="策略 '+k+'" data-pick46="'+k+'">'+names.map(z=>'<option value="'+z+'" '+(z===id?'selected':'')+'>'+z+' · '+data.rows[z].name+'</option>').join('')+'</select></label>'
  const line=x=>[0,...x.line],tone=['#72e9d1','#ffbf78','#c1d4e5']
  function draw(){
- const top='<div class="bar46 tabs49">'+['逆風','分散','成交','零股','分錢','本金','抗跌','分工','四組','三組','混搭','同跌','搭配','配置','滿倉','起點','賣點','比較'].map((v,i)=>'<button data-tab49="'+[17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i]+'" aria-pressed="'+(view===[17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i])+'">'+v+'</button>').join('')+'</div>'
+ const top='<div class="bar46 tabs49">'+['個股','逆風','分散','成交','零股','分錢','本金','抗跌','分工','四組','三組','混搭','同跌','搭配','配置','滿倉','起點','賣點','比較'].map((v,i)=>'<button data-tab49="'+[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i]+'" aria-pressed="'+(view===[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i])+'">'+v+'</button>').join('')+'</div>'
+ if(view===18){root.innerHTML='<div id="air67"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount67(root.querySelector('#air67'),data.air67);return}
  if(view===17){root.innerHTML=top+compare65(data,s65);return}
  if(view===16){root.innerHTML=top+compare64(data,s64);return}
  if(view===15){root.innerHTML=top+compare63(data,s63);return}
@@ -4088,13 +4089,86 @@ function months46(root,data){
 }
 
 
+function mount67(root,g){
+ const f=(x,n=1)=>x==null?'—':x.toFixed(n)+'%',sg=x=>x==null?'—':(x>0?'+':'')+f(x,2),day=d=>(''+d).replace(/(....)(..)(..)/,'$1/$2/$3'),ratio=(w,n)=>n?f(w/n*100)+' · '+w+'/'+n:'樣本不足',tm=m=>String(9+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+ const T=g.timing,s={tab:0,left:0,right:g.cases.findIndex(c=>c.fail&&!c.hit&&c.drop),scale:0,at:20,w:0,p:0,i:1,j:16,h:2,id:13,b:5,e:3,k:1}
+ const button=(key,n,title)=>'<button type="button" data-a67="'+key+'" data-n67="'+n+'" aria-pressed="'+(s[key]===n)+'">'+title+'</button>'
+ const row=(k,a)=>'<div class="seg67">'+a.map((x,i)=>button(k,i,x)).join('')+'</div>'
+ const pick=(key,title,items)=>'<label>'+title+'<select data-s67="'+key+'">'+items.map(([id,n])=>'<option value="'+id+'" '+(s[key]===id?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
+ const card=(title,x,desc='')=>'<div class="stat67"><small>'+title+'</small><b>'+x+'</b><small>'+desc+'</small></div>'
+ const grid=(a)=>'<div class="grid67">'+a.map(([x,y,z])=>'<div><span>'+x+'</span><b>'+y+'</b><b>'+z+'</b></div>').join('')+'</div>'
+ const note=t=>'<p class="note67">'+t+'</p>',two=(x,y)=>'<div class="pair67">'+x+y+'</div>'
+ const period=()=>row('p',['全段','前段','後段'])+note('前段截至 2024 年，後段從 2025 年起。訊號與結果都要在所選期間內。')
+ function chart(){
+ const a=g.cases[s.left],b=g.cases[s.right],intr=s.scale===1,series=intr?'intra':'path',A=a[series],B=b[series],n=A.length-1,at=Math.min(n,s.at)
+ const X=i=>34+282*i/n,top=Math.max(1,...A,...B),low=Math.min(-1,...A,...B),Y=v=>14+139*(top-v)/(top-low)
+ const path=(ar,c)=>'<polyline fill="none" stroke="'+c+'" stroke-width="2.1" stroke-linejoin="round" points="'+ar.map((v,i)=>X(i)+','+Y(v)).join(' ')+'"/><circle cx="'+X(at)+'" cy="'+Y(ar[at])+'" r="4" fill="'+c+'" stroke="#fff"/>'
+ let svg='<svg viewBox="0 0 328 182" data-plot67="1" preserveAspectRatio="none" aria-label="兩段走勢，點選日期查看漲跌">'+[top,0,low].map(v=>'<text x="0" y="'+(Y(v)+3)+'" font-size="10" fill="#425a72">'+f(v,0)+'</text><path d="M34 '+Y(v)+'h282" stroke="#d6e1ea"/>').join('')+
+ (intr?'':'<path d="M128 10v150" stroke="#52607a" stroke-dasharray="3 4"/>')+'<path d="M'+X(at)+' 8v151" stroke="#537693"/>'+path(A,'#087568')+path(B,'#c46120')+'<g font-size="10" fill="#47627e"><text x="26" y="176">'+(intr?'09:00':'前20天')+'</text><text x="112" y="176">'+(intr?'10:30':'突破日')+'</text><text x="284" y="176">'+(intr?'13:30':'後40天')+'</text></g></svg>'
+ const title=intr?tm(at*5):at===20?'突破日':(at<20?'前':'後')+Math.abs(at-20)+' 天'
+ const options=fail=>g.cases.map((c,i)=>[i,day(c.d)]).filter(([j])=>g.cases[j].fail===fail)
+ const desc=c=>(c.fail?'第 '+c.day+' 天失守':'五天守住')+'，40 天後 '+sg(c.path.at(-1))
+ return '<h3>同樣突破，後來怎麼走？</h3>'+note('收盤高過前 20 天最高價就算突破。接下來五天，任何一天收回原高點下方就算失守。')+
+ two(pick('left','藍綠 · 守住',options(0)),pick('right','橘色 · 失守',options(1)))+row('scale',['前後走勢','突破當天分 K'])+
+ '<div class="fig67">'+svg+'<input aria-label="逐點查看走勢" type="range" data-at67 min="0" max="'+n+'" value="'+at+'"><div class="cap67"><b>'+sg(A[at])+'</b><span>'+title+'</span><b>'+sg(B[at])+'</b></div></div>'+
+ note('點線圖或拖動滑桿比較。'+(intr?'以昨天收盤為 0%，首點為開盤，其後每 5 分鐘取最後成交價。':'以突破日收盤為 0%，虛線標出突破日。'))+
+ two(card(day(a.d),'守住',desc(a)),card(day(b.d),'失守',desc(b)))+
+ grid([['當日與後續','守住','失守'],['開盤跳空',sg(a.jump),sg(b.jump)],['早盤 15 分',sg(a.early),sg(b.early)],['成交量倍數',a.vol.toFixed(2),b.vol.toFixed(2)],['40 天最高',sg(a.top),sg(b.top)],['40 天最低',sg(a.low),sg(b.low)]])+
+ note('共有 '+g.cases.length+' 次同時有分 K 和後續 40 天資料的突破。守住不保證大漲，失守後也可能再創新高。最高與最低是相對突破日收盤。')
+ }
+ function habits(){
+ let a=g.profile.filter(x=>x.h===[5,10,20][s.w]),get=k=>a.find(x=>x.k===k)
+ const compare=(k,l,x,y)=>{
+ let u=get(k),v=get(l)
+ return grid([['期間平均',x+' '+u.count+'次',y+' '+v.count+'次'],...['股價','大盤','華航','領先大盤','成交量倍數','跳空高開占比','突破天數占比','收漲日占比','早盤15分','尾盤30分'].map((t,i)=>[t,...[u,v].map(r=>i===4?r.values[i].toFixed(2):i===3?r.values[i].toFixed(2)+' 點':f(r.values[i],2))])])+note('分 K 資料完整的分別有 '+u.mc+' 和 '+v.mc+' 次。領先大盤單位為百分點。')
+ }
+ let [v,z]=g.volume[s.p]
+ return '<h3>大漲和大跌前的線索</h3>'+row('w',['前 5 天','前 10 天','前 20 天'])+note('以收盤從過去 40 天最低收盤漲到 15%，或從最高收盤跌到 15% 為事件，前一天須未達標。往前看，不含達標當天，同方向相隔至少 40 天。')+compare('firstUp','firstDown','大漲','大跌')+
+ '<h3>突破當天，哪裡不一樣？</h3>'+note('這張表看到突破收盤為止，含當天。量是這段期間和前一段等長期間相比。跳空高開指開高至少 1%。')+compare('pass','fail','守住','失守')+
+ '<h3>過去 20 天成交量有增加嗎？</h3>'+period()+grid([['五天失守率','量增','量未增'],['按訊號日',ratio(v[1],v[0]),ratio(z[1],z[0])],['不重疊',ratio(v[3],v[2]),ratio(z[3],z[2])]])+note('例如前 20 天平均每天 3 萬張，最近 20 天超過 3 萬張就算量增。不重疊指等五天觀察完才記下一個訊號。')
+ }
+ function odds(){
+ const a=g.grid[s.p][s.i],d=g.legacy.defs[s.j],b=g.legacy.stats[s.h][[2,0,1][s.p]][s.j]
+ return '<h3>看到條件後，哪邊機率高？</h3>'+period()+pick('i','收盤後的觀察條件',g.grid[0].map((v,i)=>[i,v[0]]))+
+ two(card('40 天內曾漲 15%',ratio(a[2],a[1])),card('40 天內曾跌 15%',ratio(a[3],a[1])))+
+ grid([['不重複算同一波','曾大漲','曾大跌'],['間隔 40 天',ratio(a[6],a[5]),ratio(a[7],a[5])]])+
+ note('符合且收盤突破時，五天內失守 '+ratio(a[9],a[8])+'。40 天和 5 天的可觀察筆數不同。')+
+ '<details><summary>條件怎麼看？</summary>'+note('放量指今天至少是前 20 天平均的 1.5 倍。高處是當天最高四分之一。早盤指 09:00 到 09:14，價量強指這段上漲，且量達前 20 天同時段平均的 1.5 倍。尾盤從 13:00 算到收盤。跳空用開盤跟前一天收盤比。大盤強指高於 60 天均價，同業強指華航近五天收漲。量縮後放量指昨天為止 20 天均量低於再前 20 天，今天放量收漲。近 10 天落後指漲幅小於大盤。分 K 條件從 2023/06/20 算起。')+'</details>'+
+ '<h3>五年研究 · 再比 37 種條件</h3>'+row('h',['隔天','10 天','40 天'])+pick('j','日線條件',g.legacy.defs.map(x=>[x.i,x.name]))+note(d.detail)+two(card('上漲達標',ratio(b[1],b[0])),card('下跌達標',ratio(b[2],b[0])))+note(['隔天收高或收低。','第 10 天收盤漲跌至少 5%。','40 天內盤中曾漲跌至少 15%。'][s.h]+'改從隔天開盤到期末收盤平均 '+sg(b[3])+'，未扣成本。')
+ }
+ function trade(){
+ const x=T.runs.find(z=>z[0]===[s.id,s.b,s.e,s.p,s.k].join('-')),preset=['全期報酬','全期勝率','前段挑選','控制回撤']
+ return '<h3>如果隔天才買，能賺多少？</h3>'+note('每次從 100 萬元開始，只持有這檔。各按鈕套用研究條件，不會送出訂單。')+'<div class="seg67">'+preset.map((v,i)=>button('preset',i,v)).join('')+'</div>'+period()+
+ pick('id','今天符合',T.mode.map(i=>[i,T.names[i]]))+(s.id===13?note('早盤價量都強指前 15 分鐘收高於開盤，量達前 20 天同時段平均的 1.5 倍。等今天收盤確認，明天才模擬進場。'):s.id===33||s.id===34?note('最近 20 天的成交量和之前 20 天相比，收盤須高過前 20 天最高價。'):'')+pick('b','隔天買點',T.ent.map((n,i)=>[i,n]))+pick('e','賣出方式',T.ex.map((n,i)=>[i,n]))+
+ '<div class="seg67">'+button('k',1,'一般成本')+button('k',2,'手續費和滑價加倍')+'</div>'+two(card('累積報酬',sg(x[4]),'大盤 '+sg(x[7])),card('最大回撤',f(x[5],2),'從最高資產往下跌'))+
+ grid([['結清筆數','勝率','扣最大獲利'],[x[1]+' 筆',f(x[3]),sg(x[6])]])+note(day(T.range[s.p][0])+' 至 '+day(T.range[s.p][1])+'。同期間個股還原漲跌 '+sg(x[8])+'。扣最大獲利只扣除金額，不重跑。')+
+ '<details><summary>怎麼模擬？</summary>'+note('全期報酬和勝率從至少 12 筆的組合事後選出。控制回撤再限回撤低於 15%。前段挑選只用 2024 年底前至少 10 筆，依報酬減回撤排序。所有組合最後 40 天停止發訊號。當天早盤上漲指 09:15 前收高於開盤，開高未滿 1% 包含平開與低開。成本含手續費、交易稅和雙邊滑價。跌 5% 看分 K，最快買進隔天才賣。防線是原箱頂，沒突破用訊號日最低價。固定日數從買日算，到期 13:20 賣。')+'</details>'
+ }
+ function draw(){
+ root.innerHTML='<div class="brand67"><small>個股研究　／　五年日 K</small><h2>'+g.name+'</h2><small>2021/12/20 – 2026/12/18　·　歷史研究</small></div>'+row('tab',['看走勢','找特徵','查機率','試買賣'])+[chart,habits,odds,trade][s.tab]()+note('歷史樣本可能重疊，分 K 從 2023/05/23 開始。2026 年已看過，未經全新資料驗證。')
+ }
+ root.onclick=e=>{
+ const b=e.target.closest('[data-a67]'),v=e.target.closest('[data-plot67]')
+ if(b){let k=b.dataset.a67,n=+b.dataset.n67
+ if(k==='preset'){[s.id,s.b,s.e]=n===3?[13,3,4]:T.focus[n];s.p=n===2?2:0;s.k=1}
+ else{s[k]=n;if(k==='scale')s.at=n?3:20}
+ draw()
+ }else if(v){let rect=v.getBoundingClientRect(),m=s.scale?54:60;s.at=Math.max(0,Math.min(m,Math.round(((e.clientX-rect.left)/rect.width*328-34)*m/282)));update()}
+ }
+ function update(){const v=root.querySelector('.fig67'),u=document.createElement('div');u.innerHTML=chart();for(let k of ['svg','.cap67'])v.querySelector(k).replaceWith(u.querySelector(k));v.querySelector('input').value=s.at}
+ root.oninput=e=>{if(e.target.hasAttribute('data-at67')){s.at=+e.target.value;update()}}
+ root.onchange=e=>{if(e.target.dataset.s67){s[e.target.dataset.s67]=+e.target.value;draw()}}
+ draw()
+}
+
+$('airLink67').onclick=()=>{show46=true;page('compare43');const btn=$('months46').querySelector('[data-tab49="18"]');if(btn&&!$('air67'))btn.click()}
 let loaded46=null,opening46=false
 function toggle46(val){
  show46=!!val
  $('months46').hidden=!show46
  $('duel43').hidden=show46
  for(const b of $('toggle46').children)b.setAttribute('aria-pressed',String(+b.dataset.view46===+show46))
- document.querySelector('#compare43 h1').textContent=show46?'逆風績效比較':'大漲還是假突破？'
+ document.querySelector('#compare43 h1').textContent=show46?'個股與策略研究':'大漲還是假突破？'
 }
 $('toggle46').onclick=e=>{
  const b=e.target.closest('[data-view46]');if(!b)return
@@ -4102,10 +4176,10 @@ $('toggle46').onclick=e=>{
 }
 async function open46(){
  const el=$('months46')
- if(!config.unlocked){el.innerHTML='<article class="m46card">請用原先開通的瀏覽器載入完整歷史資料，再看月份比較。</article>';return}
+ if(!config.unlocked){el.innerHTML='<article class="m46card">請用原先開通的瀏覽器載入完整歷史資料，再看個股與策略研究。</article>';return}
  if(loaded46===config||opening46)return
  opening46=true
- el.innerHTML='<article class="m46card">正在整理每月起跑的成績…</article>'
+ el.innerHTML='<article class="m46card">正在讀取個股案例和策略結果…</article>'
  try{
  let data
  const cfg=config,expires=Date.now()+45000
@@ -4113,7 +4187,7 @@ async function open46(){
  if(config!==cfg)return
  if(Date.now()>expires)throw Error('timeout')
  if(!busy&&!pending.size){
- try{data=await api('monthly65',{});break}
+ try{data=await api('monthly67',{});break}
  catch(e){if(!e.message.includes('處理中'))throw e}
  }
  await new Promise(resolve=>setTimeout(resolve,160))

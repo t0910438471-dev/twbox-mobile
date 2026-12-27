@@ -77,7 +77,7 @@ const home={mode:'all',span:60,codes:['1101','2330','6488']}
 let pending=new Map()
 function create(){
  worker?.terminate()
- worker=new Worker('./worker.js?v=7169')
+ worker=new Worker('./worker.js?v=7170')
  worker.onmessage=e=>{
  const {id,value,status,error}=e.data
  if(status){message('status',status);return}
@@ -3941,7 +3941,7 @@ function months46(root,data){
  const line=x=>[0,...x.line],tone=['#72e9d1','#ffbf78','#c1d4e5']
  function draw(){
  const top='<div class="bar46 tabs49">'+['個股','逆風','分散','成交','零股','分錢','本金','抗跌','分工','四組','三組','混搭','同跌','搭配','配置','滿倉','起點','賣點','比較'].map((v,i)=>'<button data-tab49="'+[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i]+'" aria-pressed="'+(view===[18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0][i])+'">'+v+'</button>').join('')+'</div>'
- if(view===18){root.innerHTML='<div id="air68"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount69(root.querySelector('#air68'),data.exit69,el=>mount68(el,{...data.layer68,name:data.air67.name},node=>mount67(node,data.air67)));return}
+ if(view===18){root.innerHTML='<div id="air68"></div><details style="margin-top:14px"><summary style="padding:12px;font-weight:bold">比較其他策略與逆風表現</summary>'+top+'</details>';mount70(root.querySelector('#air68'),data.season70,oldPane=>mount69(oldPane,data.exit69,el=>mount68(el,{...data.layer68,name:data.air67.name},node=>mount67(node,data.air67))));return}
  if(view===17){root.innerHTML=top+compare65(data,s65);return}
  if(view===16){root.innerHTML=top+compare64(data,s64);return}
  if(view===15){root.innerHTML=top+compare63(data,s63);return}
@@ -4088,6 +4088,68 @@ function months46(root,data){
  draw()
 }
 
+
+function mount70(host,g,legacy){
+ const {rules,seasons,modes,out,cases,cut,long,sensitivity}=g
+ let tab=0,rule=1,season=1,mode=2,idx=12,zoom=1,focus=0,span=0,filt=0,sep=0,loaded=false
+ const date=d=>String(d).replace(/^(....)(..)(..)$/,'$1/$2/$3'),time=t=>[9+Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':'),p=v=>v==null?'—':(v>0?'+':'')+v.toFixed(2)+'%',n=v=>v==null?'—':v.toFixed(2)+'%',money=x=>(x>0?'+':'')+Math.round(x).toLocaleString('zh-TW')
+ const note=t=>'<div class="note68">'+t+'</div>',btn=(k,a,v)=>'<div class="line68">'+a.map((t,i)=>'<button type="button" data-f68="go70" data-k70="'+k+'" value="'+i+'" aria-pressed="'+(v===i)+'">'+t+'</button>').join('')+'</div>',sel=(k,l,a,v)=>'<label>'+l+'<select data-s68="new70" data-k70="'+k+'">'+a.map((t,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+ const grid=rows=>'<div class="table68">'+rows.map(([t,a,b])=>'<div><span>'+t+'</span><b>'+a+'</b><b>'+b+'</b></div>').join('')+'</div>'
+ host.innerHTML=(legacy?btn('main',['旺季與停利','歷次研究'],0):'')+'<div id="lab70"></div><div id="past70" hidden></div>'
+ const el=host.querySelector('#lab70'),past=host.querySelector('#past70'),sample=()=>cases[rule][idx],title=(k,v)=>'<div class="hero68"><span>'+k+'</span><strong>'+v+'</strong></div>'
+ const arr=()=>{let x=sample();return zoom&&x.zoom?x.zoom:x.days.map((d,i)=>[d,x.line[i],x.band[i]])}
+ const reset=()=>{let x=sample(),a=arr(),t=x.trades[mode],i=a.findIndex(r=>r[0]===(zoom&&x.zoom&&t.day===x.trades[1].trigger?t.time:t.day));focus=i<0?Math.max(0,a.findIndex(r=>r[0]===x.trades[1].tr)):i}
+ function paint(){
+ const x=sample(),a=arr(),z=zoom&&x.zoom,tag=z?time:date,mark=i=>{const r=x.trades[i];return z&&r.day!==x.trades[1].trigger?-1:a.findIndex(b=>b[0]===(z?r.time:r.day))}
+ const v=a.flatMap(r=>r.slice(1)).filter(Number.isFinite).concat([0,...[1,mode].filter(i=>mark(i)>=0).map(i=>x.trades[i].at)]),lo=Math.min(...v)-.7,hi=Math.max(...v)+.7,X=i=>38+i*272/(a.length-1),Y=v=>12+136*(hi-v)/(hi-lo)
+ const paths=(k,color)=>'<path fill="none" stroke-width="2.3" stroke="'+color+'" '+(k===2?'stroke-dasharray="5 3"':'')+' d="'+a.map((r,i)=>r[k]==null?'':((!i||a[i-1][k]==null?'M':'L')+X(i)+' '+Y(r[k]))).join(' ')+'"/>'
+ const dot=(i,c,r)=>mark(i)<0?'':'<circle cx="'+X(mark(i))+'" cy="'+Y(x.trades[i].at)+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="1.5"/>'
+ el.querySelector('svg').innerHTML=[Math.floor(hi),0,Math.ceil(lo)].filter((b,i,q)=>q.indexOf(b)===i).map(h=>'<path stroke="#c7d9e1" d="M38 '+Y(h)+'H317"/><text x="34" y="'+(Y(h)+4)+'" text-anchor="end">'+h+'%</text>').join('')+paths(1,'#007872')+paths(2,'#b05a13')+'<path d="M'+X(focus)+' 7V151" stroke="#516a80" stroke-dasharray="3 3"/><circle cx="'+X(focus)+'" cy="'+Y(a[focus][1])+'" r="3.5" fill="#007872"/>'+dot(1,'#4656b4',7)+dot(mode,'#be4820',5)+'<text x="38" y="170">'+tag(a[0][0])+'</text><text x="310" y="170" text-anchor="end">'+tag(a.at(-1)[0])+'</text>'
+ let b=a[focus];el.querySelector('[data-at70]').textContent=tag(b[0])+'　'+p(b[1])+'　停利線 '+(b[2]==null?'未啟動':p(b[2]));el.querySelector('input').value=focus
+ }
+ function render(){
+ let s='<div class="banner68"><small>長榮航　2618　／　歷史模擬</small><strong>'+['跌破後，等一下再賣？','旺季真的比較難賺？','換個買法，結果如何？'][tab]+'</strong></div>'+btn('tab',['看賣點','比旺季','算績效'],tab)
+ if(tab===0){
+ const x=sample(),y=x.trades[mode],u=x.trades[1],delta=y.pnl-u.pnl,z=zoom&&x.zoom
+ s+=sel('mode','碰到停利線後',modes,mode)+sel('idx','選一筆原策略的買進',cases[rule].map(c=>date(c.days[0])+'　'+(c.hot?'旺季':'其他月')+' · '+(c.zoom?'有碰線':'持有到期')),idx)
+ s+='<div class="sum70"><span>碰線就賣<b>'+money(u.pnl)+' 元</b></span><span>'+modes[mode]+'<b>'+money(y.pnl)+' 元</b></span></div>'+note('同樣 '+x.qty/1000+' 張，扣費後'+(Math.abs(delta)<.01?'結果一樣。':(delta>0?'多拿 ':'少拿 ')+Math.round(Math.abs(delta)).toLocaleString('zh-TW')+' 元。'))
+ if(x.zoom)s+=btn('zoom',['整段 40 天',date(u.trigger).slice(5)+' 盤中'],zoom)
+ s+='<div class="fig68"><div data-at70></div><svg data-plot70 viewBox="0 0 334 180" role="img" aria-label="股價相對買價漲跌、停利線、賣點"></svg><input type="range" aria-label="選擇時間" min="0" max="'+(arr().length-1)+'"><div class="key70"><span>━ 股價</span><span>┄ 停利線</span><span>● 碰線賣</span><span>● 所選賣法</span></div></div>'
+ s+=note((z?'點圖看每分鐘收盤比買價高低多少。只顯示碰線附近時段，其他日期的賣點請切換整段。':'點圖看每日收盤和當日停利線。')+'圓點表示模擬成交，不一定在收盤線上。')
+ s+=grid([['實際模擬','碰線就賣','所選賣法'],['賣出日',date(u.day).slice(5),date(y.day).slice(5)],['時間',time(u.time),time(y.time)],['比買價',p(u.at),p(y.at)]])
+ s+=note('例如買價 100 元，最高漲到 110 元就啟動，回落 5% 的線是 104.5 元。'+['此選項不看停利線，持有到第 40 天。','跌到線後，下一分鐘試賣。','碰線 5 分鐘後若仍低於或等於線才賣。','碰線 15 分鐘後仍低於或等於線才賣。','收盤低於或等於線，隔天開盤試賣。','連續兩天收盤低於或等於線，隔天開盤試賣。'][mode])
+ }else if(tab===1){
+ const s0=cut.find(x=>x.span===span&&x.filt===filt&&+x.separate===sep),a=s0.pair
+ s+=sel('span','訊號年份',['全部年份','2023','2024','2025','2026'],span?span-2022:0)+sel('filt','早盤強，再加上',['不加條件','營收成長','大盤近 20 天漲','大盤近 20 天沒漲'],filt)+btn('sep',['每個訊號','全體隔 40 天'],sep)
+ s+=note('旺季用 1、2、7、8 月近似。每次試買一張，算 40 天後扣費有沒有賺。')
+ s+=a.map((r,i)=>'<div class="bar70"><div><b>'+(i?'其他月':'旺季')+'</b>　'+(r.n?r.w+' / '+r.n+' 次賺錢':'沒有訊號')+'<b style="float:right">'+n(r.win)+'</b></div><div><i style="width:'+(r.win||0)+'%"></i></div></div>').join('')
+ s+=grid([['40 天內','旺季','其他月'],['先漲 15%',...a.map(y=>y.up+' 次')],['先跌 10%',...a.map(y=>y.dn+' 次')],['平均報酬',...a.map(y=>p(y.ret))]])
+ s+=note('同一段行情可能連續出現訊號。選「全體隔 40 天」會先把所有符合條件的訊號按時間排好，選一次後隔 40 個交易日才再選，再分月份比較。破折號表示沒有資料。')
+ s+='<h3>原策略真正買了幾次？</h3>'+note('536 看營收，每次只持一筆。13 筆中只有兩筆是旺季，一賺一賠。只把其中一筆的買進預算減半，整段結果就不同。')+grid([['減半的訊號','累積報酬','最大回撤'],...[[0,out[0].a.ret,out[0].a.dd],...sensitivity.single,[1,out[6].a.ret,out[6].a.dd]].map(([d,r,b])=>[d>1?date(d):d?'兩筆都減':'都不減',p(r),n(b)])])
+ }else{
+ s+=sel('season','遇到旺季怎麼買？',seasons,season)+sel('mode','什麼時候賣？',modes,mode)
+ const t=out[(1-rule)*24+season*6+mode],b=out[0],pair=[b,t],row=(l,f)=>[l,...pair.map(f)]
+ s+=title(t.key+'　從 100 萬元開始',p(t.a.ret)) +grid([['全期','原 536','你的選擇'],row('賺錢筆數',r=>r.a.w+'/'+r.a.n),row('勝率',r=>n(r.a.win)),row('累積報酬',r=>p(r.a.ret)),row('最大回撤',r=>n(r.a.dd)),row('平均投入',r=>n(r.a.ex)),row('贏大盤',r=>r.beat+'/31'),row('錯過最大段',r=>p(r.risk.single)),row('錯過前三段',r=>p(r.risk.three)),row('資料更慢',r=>p(r.risk.lag)),row('成本加重',r=>p(r.risk.fee))])
+ s+=note('全期大盤 '+p(t.a.bench)+'。最大回撤是從高點往下跌最多的幅度。贏大盤按 31 個月初各自起跑一年計算，期間重疊。錯過指暫停該筆訊號日至賣出前一天的新訊號。資料更慢把營收再晚一個月，成本加重把滑價和手續費率加倍。')
+ const y=long.find(x=>x.key===t.key)
+ if(y)s+='<h3>更早的日線對照</h3>'+grid([['期間','模擬','大盤'],...['early','recent','full'].map((k,i)=>[['2014–22','2023–26','全部'][i],p(y[k].ret),p(y[k].bench)])])+note('早年缺分 K，改看全日放量收漲，隔天開盤買，不判斷跳空。這是相似條件的測試。')
+ else s+=note('這個賣法需要分 K，早期資料不足。')
+ }
+ if(tab!==1)s+=sel('rule','買進條件',rules,rule)
+ s+='<details><summary>這次怎麼算？</summary>'+note('2023/06/20 至 2026/12/18。早盤前 15 分鐘上漲且量達前 20 天同期 1.5 倍。營收成長看已可用月營收年增。隔天開盤漲不到 1% 才在 09:15 試買。按訊號月份分類，預算是現金的 90%，減半是 45%，按前收加一成估整張。買進當天不賣。等 5 或 15 分鐘以當天收盤為限，確認後下一可用分鐘賣，未確認則重新等碰線。最晚第 40 天 13:20 試賣。各段最後 40 天不再收訊號。含滑價各 0.05%、手續費 0.1425% 打 6.125 折最低 20 元及賣出稅 0.3%。結果已看過，無法保證日後重現。')+'</details>'
+ el.innerHTML=s;if(!tab)paint()
+ }
+ function act(t){
+ const k=t.dataset.k70,v=+t.value
+ if(k==='main'){past.hidden=!v;el.hidden=!!v;host.querySelectorAll('[data-k70=main]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===v)));if(v&&!loaded){legacy(past);loaded=true}return}
+ if(k==='rule'){rule=v;idx=cases[v].length-1}else if(k==='tab'){tab=v;}else if(k==='span')span=v?v+2022:0;else if(k==='sep')sep=v;else if(k==='mode')mode=v;else if(k==='filt')filt=v;else if(k==='season')season=v;else if(k==='zoom')zoom=v;else if(k==='idx')idx=v;else return
+ reset();render()
+ }
+ host.addEventListener('click',ev=>{let b=ev.target.closest('button[data-k70]');if(b)return act(b);let svg=ev.target.closest('[data-plot70]');if(svg){let r=svg.getBoundingClientRect(),end=arr().length-1;focus=Math.min(end,Math.max(0,Math.round(((ev.clientX-r.left)*334/r.width-38)/272*end)));paint()}})
+ el.oninput=ev=>{if(ev.target.type==='range'){focus=+ev.target.value;paint()}}
+ el.onchange=ev=>{if(ev.target.tagName==='SELECT')act(ev.target)}
+ reset();render()
+}
 
 function mount69(host,g,legacy){
  const {out,exits,cases,start,sizes}=g
@@ -4344,7 +4406,7 @@ async function open46(){
  if(config!==cfg)return
  if(Date.now()>expires)throw Error('timeout')
  if(!busy&&!pending.size){
- try{data=await api('monthly69',{});break}
+ try{data=await api('monthly70',{});break}
  catch(e){if(!e.message.includes('處理中'))throw e}
  }
  await new Promise(resolve=>setTimeout(resolve,160))

@@ -1698,6 +1698,10 @@ async function api(route,p){
  return model.info
  }
  ok(model,'請先載入行情')
+ if(route==='guide73'){
+  ok(model.info.unlocked&&['state','buy','cancel','switch','archive'].includes(p.action),'請先用專屬連結開通完整歷史。')
+  return remote('guide-'+p.action,p.body||{})
+ }
  if(route==='eod'){
   ok(model.info.unlocked&&['state','enable','stop','risk','create'].includes(p.action),'請先開通完整歷史。')
   return remote('daily-'+p.action,p.body||{})

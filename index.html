@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#edf5ff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://twbox-monitor.twlab-5d564d661ba2.workers.dev https://api.finmindtrade.com https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7177"><script defer src="./practice.js?v=7177"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="./icon-192.png"><title>台股練習室｜用模擬金學買股票</title><link rel="stylesheet" href="./room.css?v=7178"><script defer src="./practice.js?v=7178"></script><style>#market40{--sea:#087366;--txt:#112d46;--text:#49637a;color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;padding:8px 0 40px;overflow-wrap:anywhere}
 #m40link{display:flex;align-items:center;width:100%;gap:13px;padding:14px 16px;margin:12px 0;border:1px solid #c8e4e6;background:linear-gradient(116deg,#fbffff,#e2f6f2);box-shadow:inset 0 1px white,0 5px 14px #0a494713;border-radius:19px;color:#10474e;font:700 17px/1.45 inherit;text-align:left}
 #m40link span{flex:1;font-size:17px}#m40link small{display:block;color:#396368;font-size:13px;font-weight:500}#m40link svg{width:62px;flex:none}
 #market40 *{box-sizing:border-box;min-width:0}
@@ -861,6 +861,61 @@
 #start72 .bar77 span:after{position:absolute;content:'';left:16.67%;height:14px;top:-2px;border-left:1px solid #71818d}
 #start72 .bar77 i{position:absolute;height:100%;border-radius:3px}
 #start72 .bar77 b{text-align:right}
+</style><style>#start72 .top78,#start72 .caption78,#start72 .inactive78,#start72 .foot78,#start72 .why78{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#start72 .top78{margin:-5px 0 7px}
+#start72 .top78 small{font-size:13px;color:#395872}
+#start72 button.desk78,#start72 button.filter78,#start72 button.teach78,#start72 button.star78{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:14px;min-height:44px;padding:8px 11px;box-shadow:none;border:0;background:#edf5fa;color:#16486c;border-radius:13px}
+#start72 .desk78 svg,#start72 .filter78 svg,#start72 .teach78 svg,#start72 .star78 svg{display:block;width:19px;height:19px;flex-shrink:0}
+#start72 .hero78{background:radial-gradient(ellipse at 94% 25%,#197681,transparent 69%),linear-gradient(120deg,#0e3156,#0c5663);border-radius:18px;padding:17px 15px;position:relative;color:white;box-shadow:0 6px 12px #1c405a18;isolation:isolate}
+#start72 .hero78 h2{color:white;font-size:22px;max-width:78%;line-height:1.3}
+#start72 .hero78 p{margin:6px 0 14px;color:#d5f1ee;max-width:75%;font-size:14px;line-height:1.4}
+#start72 .art78{position:absolute;right:9px;top:24%;width:26%;z-index:-1}
+#start72 button.teach78{background:#fbffff;color:#06485a;padding:9px 14px;font-size:15px;font-weight:700;box-shadow:0 3px 7px #041d3029}
+#start72 .tabs78,#start72 .situations78,#start72 .prog78{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;gap:3px;background:#eef4f8;border-radius:14px;margin:15px 0 11px}
+#start72 .tabs78 button,#start72 .situations78 button{min-height:44px;font-size:14px;background:none;color:#435f73;border:none;box-shadow:none;border-radius:11px;padding:5px 1px}
+#start72 .tabs78 button.here78,#start72 .situations78 button.here78{background:white;color:#045963;font-weight:750;box-shadow:0 2px 6px #15304422}
+#start72 .find78{display:flex;align-items:center;position:relative;gap:7px}
+#start72 .find78>svg{position:absolute;left:10px;color:#58728b}
+#start72 .find78 input{padding-left:35px;min-width:0;flex:1;height:45px;border:1px solid #bfd3df;border-radius:13px}
+#start72 .find78 input::placeholder{font-size:14px}
+#start72 .caption78{margin:15px 0 9px}
+#start72 .caption78 b{font-size:17px}
+#start72 .watch78{position:relative;border:1px solid #d7e5ed;border-radius:16px;margin-bottom:11px;box-shadow:0 4px 10px #16385e0b}
+#start72 button.item78{width:100%;display:grid;align-items:center;grid-template-columns:1fr minmax(65px,28%) 37px;gap:7px 5px;border-radius:16px;background:white;text-align:left;padding:12px;border:none;box-shadow:none;color:#163f5c}
+#start72 .item78 strong{font-size:18px;display:block;line-height:1.25}
+#start72 .title78 small{display:block;font-weight:550;font-size:14px;margin-top:4px}
+#start72 .item78 .mini78 svg{width:100%;display:block}
+#start72 .why78,#start72 .foot78{grid-column:1/-1;flex-wrap:wrap}
+#start72 .why78 em{background:#e5f6f1;color:#09665d;padding:4px 8px;font-size:13px;font-style:normal;border-radius:7px}
+#start72 .foot78{border-top:1px solid #e4edf1;padding-top:8px;font-size:13px;font-weight:500;color:#597288}
+#start72 .foot78 b{color:#006e70;font-size:14px}
+#start72 button.star78{color:#58738b;font-size:13px;min-width:44px;background:#f1f6fa}
+#start72 .watch78 button.star78{position:absolute;right:5px;top:10px}
+#start72 button.star78[aria-pressed=true]{color:#935604;background:#fff0cf}
+#start72 .inactive78{padding:9px 0;border-bottom:1px solid #e1ecf0}
+#start72 .blank78{text-align:center;padding:22px 6px;color:#194866}
+#start72 .blank78 svg{display:block;width:32px;height:32px;color:#876127;margin:0 auto 8px}
+#start72 .mode78,#start72 .amount78,#start72 .math78{padding:14px;border:1px solid #d2e4ed;border-radius:16px;background:#f5f9fc;margin:12px 0}
+#start72 .amount78{background:#e9f7f4;border-color:#c7e9e2;color:#185c5d}
+#start72 .amount78 b{display:block;font-size:26px;line-height:1.6;color:#014f50}
+#start72 .amount78 span{font-size:14px}
+#start72 .pnl78{padding:10px 0 2px;border-top:1px solid #d1e1e9;font-size:23px;font-weight:bold;text-align:right}
+#start72 .prog78{padding:0;background:none;margin:8px 0 16px;font-size:13px;text-align:center}
+#start72 .prog78 span{border-bottom:4px solid #dbe8f1;color:#4f6c82;padding:6px 0}
+#start72 .prog78 .done78{border-color:#08756e;color:#065951;font-weight:700}
+#start72 .situations78{grid-template-columns:repeat(4,minmax(0,1fr))}
+#start72 .situations78 button.here78{color:white;background:#0a6b6a}
+#start72 button:focus-visible{outline:3px solid #c9892d;outline-offset:2px}
+@media(max-width:365px){#start72 .situations78{grid-template-columns:repeat(2,minmax(0,1fr))}#start72 .tabs78 button{font-size:13px}#start72 .top78 small{font-size:12px}#start72 .hero78 h2{font-size:20px}#start72 .find78 input::placeholder{font-size:12px}}
+
+#start72 .pnl78{border:0;border-bottom:1px solid #d1e1e9;padding:0 0 7px;font-size:24px}
+#start72 .amount78{margin:7px 0;padding:10px 12px}
+#start72 .amount78 b{line-height:1.35}
+#start72 .math78{margin:7px 0;padding:10px 12px}
+#start72 .situations78{margin:7px 0}
+#start72 .mini78 svg{max-width:100%;display:block}
+
+#start72 .amount78{scroll-margin-top:98px}
 </style></head>
 <body>
 <header><button class="brand" data-page="home"><i class="brandMark"><i></i></i>台股練習室</button><button class="wallet" data-page="account">練習帳戶</button><button class="help" data-page="help" aria-label="新手說明與資料設定"><span>?</span></button></header>

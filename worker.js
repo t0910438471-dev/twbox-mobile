@@ -1488,9 +1488,40 @@ function boxPortfolio(request){
  return {signals:events.length,from:D[A],to:D[Z],capital,slots,nav,cash,minCash,open,trades,curve,annual,denied,skip,ret:pct(nav,capital),index:pct(I[Z],I[A]),mix:pct(matched,capital),used:used/Math.max(Z-A,1)*100,dd,win:n?100*win.length/n:null,pf:lost.length?sum(win)/-sum(lost):null,list,labels:cfg.labels.filter((_,i)=>p.req&fm[i]),riskLimit:nav/slots}
 }
 
+function logic74(){
+ const rules=[[5,10,15],[4,8,10],[6,12,20],[4,8,15],[3,6,10],[5,5,10],[6,4,10]]
+ const names=['放量突破','回檔轉強','跑贏大盤','穩步上漲','縮量再攻','窄幅起漲','逆勢走強','跌深回升','高點回踩','量能接棒']
+ const preset=[0,1,2,3,1,0,3,4,1,0]
+ function mask(c,h,v,t,f,idx,prevIdx){
+  const p=c[t]
+  if(t<20||!v[t]||!(p*f>=10&&p>c[t-1]+1e-7))return 0
+  let high=0,sum=0,small=0,volume=0,vol=0,mask=0,low=1e12,near=0,older=0,lo5=1e12,top5=0
+  for(let i=t-20;i<t;i++){
+   if(!c[i]||!v[i])return 0
+   sum+=c[i];high=Math.max(high,h[i]);volume+=v[i];vol+=Math.abs(100*(c[i+1]/c[i]-1))
+   low=Math.min(low,c[i])
+   if(i>=t-5){small+=c[i];near+=v[i];lo5=Math.min(lo5,c[i]);top5=Math.max(top5,c[i])}
+   else older=Math.max(older,h[i])
+  }
+  if(volume<1e7)return 0
+  const avg=volume/20,ratio=v[t]/avg,m=(sum+p-c[t-20])/20,ma5=(small+p-c[t-5])/5
+  if(p>high+1e-7&&ratio>=1.2)mask|=1
+  if(c[t-1]<=small/5+1e-7&&p>ma5+1e-7&&p>m&&m>sum/20)mask|=2
+  if(100*(p/c[t-20]-idx/prevIdx)>=5-1e-9&&p>m&&ratio>=1)mask|=4
+  if(p>m&&vol/20<=1.5&&m>sum/20&&p/m<=1.05)mask|=8
+  if(near/5<=.8*avg&&p>top5+1e-7&&p>m&&ratio>=1)mask|=16
+  if(high/low<=1.10+1e-9&&p>high+1e-7&&ratio>=1.5)mask|=32
+  if(idx<prevIdx&&p>c[t-20]+1e-7&&p>m&&p>ma5&&ratio>=1)mask|=64
+  if(c[t-1]<=.90*high&&c[t-1]<=small/5+1e-7&&p>ma5+1e-7&&ratio>=1.2)mask|=128
+  if(top5>older+1e-7&&Math.abs(c[t-1]/older-1)<=.02+1e-9&&p>older+1e-7&&v[t-1]<avg&&p>m)mask|=256
+  if(p>m&&p>ma5&&ma5>m&&c[t-1]>c[t-2]+1e-7&&v[t-2]<v[t-1]&&v[t-1]<v[t]&&ratio>=1.25&&p/m<=1.10)mask|=512
+  return mask
+ }
+ return {rules,names,preset,mask}
+}
 function beginner72(env){
  const {D,I,db,retire,labelAt,charge,defaults}=env,T=D.length-1,start=Math.max(25,T-1936)
- const preset=[[5,10,15],[4,8,10],[6,12,20],[4,8,15]],pct=(x,y)=>100*(x/y-1),sum=a=>a.reduce((s,y)=>s+y,0)
+ const model74=logic74(),preset=model74.preset.map(i=>model74.rules[i]),pct=(x,y)=>100*(x/y-1),sum=a=>a.reduce((s,y)=>s+y,0)
  const memo=new Map(),hist=new Map()
  function copy(a,l,t){
  const z={},len=t-l+1
@@ -1501,9 +1532,9 @@ function beginner72(env){
  return z
  }
  function screen(id,a,l,t,save){
- const {c,h}=copy(a,l,t),v=a.volume
+ const {c,h}=copy(a,l,t),v=a.volume,vol74=v.subarray?v.subarray(l,t+1):v.slice(l,t+1)
  let streak=0,total=0,ma=0,small=0,prior=0,mask=0
- const lists=[[],[],[],[]]
+ const lists=preset.map(()=>[])
  for(let j=0;j<c.length;j++){
  let d=l+j,p=c[j];mask=0
  if(!p||!v[d]){streak=0;total=ma=small=prior=0;continue}
@@ -1518,7 +1549,7 @@ function beginner72(env){
  if(c[j-1]<=small/5+1e-7&&p>m5+1e-7&&p>m&&m>ma/20)mask|=2
  if(rs>=5&&p>m&&ratio>=1)mask|=4
  if(p>m&&vol/20<=1.5&&m>ma/20&&p/m<=1.05)mask|=8
- if(mask&&save&&d>=start)for(let k=0;k<4;k++)if(mask&(1<<k))lists[k].push(d)
+ mask=model74.mask(c,h,vol74,j,a.f[d],I[d],I[d-20]);if(mask&&save&&d>=start)for(let k=0;k<preset.length;k++)if(mask&(1<<k))lists[k].push(d)
  if(j===c.length-1&&mask)return {lists,mask,price:p*a.f[d],avr:av/1000,amount:p*a.f[d]*av,ratio,rs,ma:m*a.f[d],ma5:m5*a.f[d],high:high*a.f[d],vol:vol/20,change:pct(p,c[j-1]),close:Array.from(c.slice(j-19),x=>x*a.f[d])}
  }
  }
@@ -1553,7 +1584,7 @@ function beginner72(env){
  if(cases&&z!=null)line.push([D[z],pct(price,buy)])
  return {state:z!=null?'已模擬賣出':why?'等開盤賣出':'模擬持有中',done:z!=null,why,signal:D[t],entry:D[b],exit:z==null?null:D[z],trigger:trigger==null?null:D[trigger],mark:D[z??last],open:buy*a.f[b],last:price*a.f[z??last],basis:buy*a.f[z??last],cost,net,ret:100*net/cost,line}
  }
- const candidates=[[],[],[],[]]
+ const candidates=preset.map(()=>[])
  let started=false
  function init(){
  if(started)return
@@ -1561,7 +1592,7 @@ function beginner72(env){
  if(!/^[1-9][0-9]{3}$/.test(id)||!a.volume[T]||T<20)continue
  const r=screen(id,a,T-20,T,false)
  if(!r.mask)continue
- for(let k=0;k<4;k++)if(r.mask&(1<<k))candidates[k].push({id,name:labelAt(id,T)||id,...r})
+ for(let k=0;k<preset.length;k++)if(r.mask&(1<<k))candidates[k].push({id,name:labelAt(id,T)||id,...r})
  }
  for(let a of candidates)a.sort((x,y)=>y.amount-x.amount||x.id.localeCompare(y.id))
  started=true

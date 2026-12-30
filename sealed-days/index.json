@@ -1,5 +1,5 @@
 {
-  "asOf": "20261228",
+  "asOf": "20261230",
   "days": [
     {
       "day": "20261221",
@@ -34,8 +34,22 @@
       "sha": "20a3b77d05aa901bf1c14e05d3d7353ce1df288ceeee1d39f18a9045a63d5347",
       "count": 1952,
       "source": "TWSE+TPEx"
+    },
+    {
+      "day": "20261229",
+      "eod": "IEmjUl_kDrHj0hS_ov_c6Lh6pTUfQyh5-Svj2S9p2i4u5Wjtpid37quWaWxddJ8SXrtR0U1v3_KJ5knnDx6eW8Vu_sTNbXvZgW5BG4RTbH_pN4eRKoYQ4mFuIz1HWqNUOzJowSRp5vg5NALSDAdsLRNCw-r_8ovWeTavvmbNU8PQerlSsmKtJnJOI58C1xpHJmphjl9DUzR-wp-TIJQLSgeLy_04KbqIORGYBe-6DGDStBmUtwuRxmBLNIE7LCQq1SdX-3QvkNh0ZQ5dWyREd6ypFiira_mWv-AyqNQ7NgWssN0FfK0Y_QlNZYQ-KxIjDjEO0W7ElE_Hbx7l2QBE1Ymp7V_TgEH45hoLZn1fC811U5kTcvz8FtbiQR7mhvUjDO7a0Y54m7laOEqI5a2D_Ar4Ib-7rVucyrqNMteK0Jlox2_rXaQ968yLwrRTYxq_OOUU03nlskLP-kZ-gCITkEcYhufa0aNqzABl5O15ybE3GsokD5H5eY2cc55CxKmQ",
+      "sha": "5435780bb8543a6616f34626c4f4428c813658058a7d0172f2b97d9f1f163f1a",
+      "count": 1960,
+      "source": "TWSE+TPEx"
+    },
+    {
+      "day": "20261230",
+      "eod": "YhC3bL7Wdt8djdEyIspk4TvosBToI2VkjtgUFS4dTNmTFsgQ2HtHek7w7miA_-2xEq2QDJt8wcKCxmu8Viu3dd1p1hpPTP1YVhalo7FNRJD-LmiOrDLH3yhNmi7n_74ck5SdGhm4rELAb-7ivRNMH5MvjPZ4RT4XlbEHjmh2PT2sqhbS91f-dBEGoBjwS2woFCzMaAgb0_9IHli9RtdcgYwqRrotc5eyblu2VHMk2ua6lhERDKWch8JXaLKeEUENAs2ZtCxNb-Gi97WXu_bP7kqO7q6Qgs69AWzMFiOaMs_3HyUBb-oFrtacmOXs-m0ibEutT73WjiAVmyOesZi2W0fSuLJT97NP1_IyQp0pey8ZdipjKziX_m83B_Q-HVTrJB3Gt2MowgUL0J2tZQ6I4sCwv66v1CVmw4ZO8lHLoH-6odj65twbJnM-zefxgA2PBxVOlrokyyj2vfiR3T1OIkhtG6cbacWUnB6yqzVNvJVpnxaP-uHuslMRrgsJxZJw",
+      "sha": "308af15b10080bdd99b25da4656764d1f7798847c8057b687d6b826c82393362",
+      "count": 1939,
+      "source": "TWSE+TPEx"
     }
   ],
-  "checked": "20261229",
-  "waiting": true
+  "checked": "20261230",
+  "waiting": false
 }

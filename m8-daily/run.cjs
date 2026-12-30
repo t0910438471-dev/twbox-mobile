@@ -75,7 +75,7 @@ async function collect(target=taipei(),source=quotes){
  if(target===old.date&&process.env.GITHUB_EVENT_NAME==='push'){
   const q=await source(target)
   if(q){encrypt(validate(q,target));console.error('已複核同日官方日報與加密格式，保留原檔。')}
-  else console.error('同日官方日報尚未齊備，保留原檔。')
+  else throw Error('重驗日報未完成，保留原檔。')
  }
  let prev=old.date,lastIndex
  while(next(prev)<=target){

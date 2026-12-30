@@ -45,9 +45,19 @@ const pct=(close,delta)=>{
  return +((100*delta)/(close-delta)).toFixed(6)
 }
 async function source(url){
- const r=await fetch(url,{signal:AbortSignal.timeout(25000),redirect:'error',headers:{Accept:'application/json'}})
- check(r.ok)
- return r.json()
+ const id=new URL(url).pathname.split('/').at(-1)
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ for(let i=0;i<3;i++){
+  let reason='連線失敗'
+  try{
+   const r=await fetch(url,{signal:AbortSignal.timeout(19000),redirect:'error',headers:{Accept:'application/json'}})
+   reason=r.ok?'非預期格式':'HTTP '+r.status;check(r.ok)
+   const j=await r.json()
+   if(j&&typeof j.stat==='string')return j
+  }catch{}
+  if(process.env.GITHUB_ACTIONS==='true'){console.error(id+' 第 '+(i+1)+' 次 '+reason);if(i<2)await delay(i===0?2600:6100)}
+ }
+ throw Error('來源未完成')
 }
 function parse(d,tw,ot,summary){
  for(const j of [tw,ot,summary])check(String(j.stat).toLowerCase()==='ok'&&day(j.date)===d)
@@ -135,9 +145,13 @@ async function quotes(target=today()){
    'https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date='+encodeURIComponent(date.replaceAll('-','/'))+'&id=&response=json',
    base+'FMTQIK?date='+target+'&response=json']
   urls.push('https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate='+target+'&endDate='+target+'&response=json')
-  const [tw,ot,summary,ex]=await Promise.all(urls.map(source))
-  return await finish(parse(target,tw,ot,summary),summary,ex,base)
- }catch{return null}
+  const [tw,ot]=await Promise.all(urls.slice(0,2).map(source))
+  const summary=await source(urls[2]),ex=await source(urls[3])
+  if(process.env.GITHUB_ACTIONS==='true')console.error('日報日期 '+[tw,ot,summary].map(x=>day(x.date)).join('/')+'，除權息表 '+(ex.data?.length??0)+' 筆')
+  const result=await finish(parse(target,tw,ot,summary),summary,ex,base)
+  if(process.env.GITHUB_ACTIONS==='true')console.error('校對通過 '+target+'，共 '+result.list.length+' 檔')
+  return result
+ }catch(e){if(process.env.GITHUB_ACTIONS==='true')console.error('行情檢查未通過 '+target+'（步驟 '+(e.stack?.match(/at (?:parse|finish|source|quotes) .*quotes.cjs:(\d+)/)?.[1]||'待核對')+'）');return null}
 }
 module.exports=Object.assign(quotes,{quotes,next,prior,validDate})
 

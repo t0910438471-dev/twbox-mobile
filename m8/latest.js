@@ -26,16 +26,9 @@
   if(q.date!==date||!(q.index>0&&q.previousIndex>0)||!Array.isArray(q.list)||q.list.length<1500||q.list.length>5000||new Set(q.list.map(x=>x.s)).size!==q.list.length||!q.list.every(x=>/^[1-9]\d{3}$/.test(x.s)&&typeof x.name==='string'&&x.c>0&&x.h>=x.c&&x.l<=x.c&&x.v>0&&['TW','OTC'].includes(x.market)&&(x.change===null||Number.isFinite(x.change))))throw Error()
   return q
  }
- window.M8Latest=async (data,device,prior)=>{
-  const old=prior?.quotes
-  try{
-   const [binary,recipient]=await Promise.all([read(source+'?v='+Math.floor(Date.now()/60000),1500000),read('./recipient.bin',8192)])
-   const q=await parse(binary,recipient,device)
-   if(q.date>+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).replaceAll('-','')||old&&q.date<old.date)throw Error()
-   if(q.date>=data.date)data.quotes=q
-  }catch{
-   if(old&&old.date>=data.date)data.quotes=old
-   data.quoteWarning='雲端行情暫時無法核對，請依畫面日期查看。'
-  }
+ window.M8DayReader=async device=>{
+  const recipient=await read('./recipient.bin',8192)
+  const decrypt=async sealed=>{const q=await parse(sealed,recipient,device);return {date:q.date,q,sealed}}
+  return {decrypt,openLatest:async()=>decrypt(await read(source+'?v='+Math.floor(Date.now()/60000),1500000)),openDay:async d=>{if(!/^20[0-9]{6}$/.test(String(d)))throw Error();return decrypt(await read(source.replace('latest.bin','days/'+d+'.bin'),1500000))}}
  }
 })();

@@ -273,3 +273,10 @@ button.mh-result span:last-child{color:var(--mh-gold)}
  .mh-result span:last-child{margin-left:3px;white-space:nowrap}
 }
 
+#scanProgress{position:fixed;z-index:500;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(400px,92vw);padding:16px 20px;background:#191c22;border:1px solid #464133;border-radius:15px;box-shadow:0 16px 40px #0008;pointer-events:none;font-size:14px;letter-spacing:.02em;color:#fff3cf}
+#scanProgress progress{appearance:none;display:block;margin-top:9px;width:100%;height:4px;accent-color:#f7cc76;border:none;background:#363b43;border-radius:6px;overflow:hidden}#scanProgress progress::-webkit-progress-bar{background:#363b43}#scanProgress progress::-webkit-progress-value{background:#f7cc76}
+.deviceSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:11px 14px;border:1px solid #433927;border-radius:12px;background:linear-gradient(100deg,#211f1a,#15171b 75%)}
+.deviceSummary span{display:flex;align-items:baseline;gap:12px;color:#f7dfaa}.deviceSummary small{color:#a7acb5;font-size:13px}
+#home #runMarket{color:#231c10;background:#f6cd77;border-radius:9px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 15px;white-space:nowrap}#home #runMarket:hover{background:#ffda8a}#home #runMarket .mh-icon{width:17px;height:17px}
+@media(max-width:600px){.deviceSummary{padding:10px 12px;gap:7px;margin-bottom:11px}.deviceSummary span{display:grid;gap:1px;font-size:14px}.deviceSummary small{font-size:12px}#home #runMarket{font-size:14px;padding-inline:12px}}
+@media(max-width:359px){.deviceSummary{padding-inline:9px}.deviceSummary span{font-size:13px}#home #runMarket{padding-inline:9px;font-size:13px}.deviceSummary small{font-size:11px}}

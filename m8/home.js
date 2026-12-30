@@ -54,7 +54,7 @@
     const up=q.list.filter(x=>num(x.change)&&x.change>0).length
     const down=q.list.filter(x=>num(x.change)&&x.change<0).length
     const flat=q.list.filter(x=>x.change===0).length,n=up+flat+down
-    return `<div class="mh-status mh-dual"><span>${icon('clock')}最新行情 ${date(q.date,true)}</span><b>本機選股截至 ${date(data.date)}</b></div>
+    return `<div class="mh-status mh-dual"><span>${icon('clock')}最新行情 ${date(q.date,true)}</span><b>選股截至 ${date(data.date)}</b></div>
     <section id="mh-latest" aria-label="最新行情" class="mh-card">
       <div class="mh-current-index">
         <div class="mh-heading"><h1>加權指數</h1><small>收盤</small></div>
@@ -274,7 +274,7 @@
     cleanup()
     const f=freshness(data), quotes=new Map(data.list.map(x=>[x.s,x])), feed=newer(data)
     const now=feed?{...feed,byCode:new Map(feed.list.map(q=>[q.s,q]))}:null
-    const warning=data.quoteWarning || (+data.quotes?.date>data.date&&!feed?'最新行情尚未通過日期或資料檢查。':'')
+    const warning=data.scanIssue||data.quoteWarning || (+data.quotes?.date>data.date&&!feed?'最新行情尚未通過日期或資料檢查。':'')
     el.innerHTML=`<header class="mh-header"><div class="mh-wrap mh-line">
       <strong class="mh-logo">M8</strong><span class="mh-brand">台股智慧分析</span>
       <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="picks" type="button">推薦</button></nav>
@@ -285,10 +285,10 @@
       ${warning?`<p class="mh-quote-warning" role="status">${esc(warning)}</p>`:''}
       ${now?latestCard(data,now):`<div class="mh-status"><span>${icon('clock')}${date(data.date,true)} 收盤</span>
         <b class="${f.live?'mh-down':''}">${f.live?icon('check'):''}${esc(f.status)}</b>
-        <span class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
+        <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
-      <div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>盤後唯讀 · 僅供研究</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
+      <footer><span>M8.25 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
@@ -313,7 +313,7 @@
       }
     }
     const sync=$('[data-sync]'), forget=$('[data-forget]')
-    sync.onclick=()=>run(sync,()=>window.refreshM8())
+    sync.onclick=()=>run(sync,()=>window.refreshM8());$('#runMarket').onclick=()=>run($('#runMarket'),async()=>{await window.refreshM8();if(!document.querySelector('.mh-quote-warning')&&!document.querySelector('#home').hidden)document.querySelector('[data-jump=picks]')?.click()})
     forget.onclick=()=>run(forget,()=>window.forgetM8())
     const closeSearch=setupSearch(data,(s,b)=>run(b,()=>window.openStock(s,data.date)),now)
     const closeChart=setupChart(data.market)

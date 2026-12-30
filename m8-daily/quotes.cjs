@@ -8,6 +8,19 @@ const day=x=>{
  const v=String(x).replace(/\D/g,'')
  return v.length===7?Number(v)+19110000:v.length===8?Number(v):0
 }
+function validDate(d){
+ if(!Number.isInteger(d)||!/^20\d{6}$/.test(String(d)))return false
+ const t=new Date(Date.UTC(Math.trunc(d/10000),Math.trunc(d/100)%100-1,d%100))
+ return day(t.toISOString().slice(0,10))===d
+}
+function move(d,n){
+ check(validDate(d)&&(n===1||n===-1))
+ const t=new Date(Date.UTC(Math.trunc(d/10000),Math.trunc(d/100)%100-1,d%100))
+ do{t.setUTCDate(t.getUTCDate()+n)}
+ while([0,6].includes(t.getUTCDay())||(t.getUTCFullYear()===2027&&closed2027.has((t.getUTCMonth()+1)*100+t.getUTCDate())))
+ return day(t.toISOString().slice(0,10))
+}
+const next=d=>move(d,1),prior=d=>move(d,-1)
 function number(x){
  const s=String(x).trim()
  check(/^[+\-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s))
@@ -77,6 +90,38 @@ function parse(d,tw,ot,summary){
  check(valid.TW>=800&&valid.OTC>=650&&list.length>1500)
  return {date:d,index:idx/100,previousIndex:(idx-move)/100,list}
 }
+// 以交易日報確認連續性。月初另讀前一交易日的月報，禁止將缺報當成休市。
+async function finish(q,summary,ex,base){
+ const d=q.date,prev=prior(d),rows=summary.data
+ const at=rows.findIndex(r=>day(r[0])===d)
+ check(at>=0&&rows.every((r,i)=>!i||day(r[0])>day(rows[i-1][0])))
+ let previous=rows[at-1]
+ if(!previous){
+  check(Math.trunc(prev/100)!==Math.trunc(d/100))
+  const s=await source(base+'FMTQIK?date='+prev+'&response=json')
+  check(String(s.stat).toLowerCase()==='ok'&&day(s.date)===prev)
+  previous=s.data.at(-1)
+ }
+ check(day(previous[0])===prev&&cents(previous[4])===cents(q.previousIndex))
+ q.previousDate=prev
+ // 上市除權息參考價除以前收。無法取得或核對原始表格時不發布。
+ const none=/沒有符合條件|查無資料/.test(ex.stat||'')
+ check(none&&!ex.data?.length||String(ex.stat).toLowerCase()==='ok'&&Array.isArray(ex.data))
+ const adjustments=new Map()
+ for(const r of ex.data||[]){
+  check(day(r[0])===d)
+  const s=String(r[1]).trim()
+  if(!/^[1-9]\d{3}$/.test(s))continue
+  const before=number(r[3]),reference=number(r[4])
+  check(before>0&&reference>0&&!adjustments.has(s))
+  adjustments.set(s,{factor:reference/before,factorBase:before})
+ }
+ for(const item of q.list){
+  item.factor=1
+  if(item.market==='TW'&&adjustments.has(item.s))Object.assign(item,adjustments.get(item.s))
+ }
+ return q
+}
 async function quotes(target=today()){
  try{
   check(Number.isInteger(target)&&/^20\d{6}$/.test(String(target)))
@@ -89,7 +134,10 @@ async function quotes(target=today()){
   const urls=[base+'MI_INDEX?date='+target+'&type=ALLBUT0999&response=json',
    'https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date='+encodeURIComponent(date.replaceAll('-','/'))+'&id=&response=json',
    base+'FMTQIK?date='+target+'&response=json']
-  return parse(target,...await Promise.all(urls.map(source)))
+  urls.push('https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate='+target+'&endDate='+target+'&response=json')
+  const [tw,ot,summary,ex]=await Promise.all(urls.map(source))
+  return await finish(parse(target,tw,ot,summary),summary,ex,base)
  }catch{return null}
 }
-module.exports=Object.assign(quotes,{quotes})
+module.exports=Object.assign(quotes,{quotes,next,prior,validDate})
+

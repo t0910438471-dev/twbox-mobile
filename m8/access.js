@@ -186,7 +186,7 @@ function welcome(message='',retry=false) {
     <p>手機主畫面與瀏覽器可能各自儲存配對。請從主畫面圖示開啟 M8，再在這裡配對一次。請勿轉傳配對碼。</p>
    </details>
   </section>
-  <footer>M8.24　·　請勿分享配對碼</footer>
+  <footer>M8.25　·　請勿分享配對碼</footer>
  </main>`
  say(message||'在電腦開啟 M8，點「手機配對」，再從這裡掃描 QR 碼。',!!message)
  el('retry').onclick=()=>load()
@@ -251,7 +251,7 @@ async function load(imported) {
   if(seq!==generation)return
   const data=await decode(bytes,key)
   if(seq!==generation)return
-  if(window.M8Latest)await window.M8Latest(data,key,current)
+  if(window.M8Latest)await window.M8Latest(data,key,current);else data.scanIssue='裝置功能載入失敗，請重新整理'
   if(seq!==generation)return
   if(current&&data.date<current.date)return note('網頁同步中，保留較新的行情')
   if(!stored)stored=await db('put',key).then(()=>db('get')).then(deviceKey,()=>false)
@@ -285,7 +285,7 @@ window.forgetM8=async()=>{
  key=current=null
  stored=false
  welcome('正在解除配對…')
- try{await db('delete');location.replace(location.pathname+'?locked=1')}
+ try{await window.M8Forget?.();await db('delete');location.replace(location.pathname+'?locked=1')}
  catch{welcome('已關閉行情，但未能清除配對，請清除此網站資料。')}
 }
 window.openStock=(s,date)=>{

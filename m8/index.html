@@ -8,27 +8,28 @@
   <meta name="apple-mobile-web-app-title" content="M8 台股">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="manifest.webmanifest?v=824">
+  <link rel="manifest" href="manifest.webmanifest?v=825">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/m8-daily/latest.bin; script-src 'self'; frame-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="access.css?v=824">
-  <title>M8.24｜台股智慧分析</title>
-  <link rel="stylesheet" href="home.css?v=824">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/m8-daily/; script-src 'self'; frame-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="access.css?v=825">
+  <title>M8.25｜台股智慧分析</title>
+  <link rel="stylesheet" href="home.css?v=825">
 </head>
-<body><div id="noticeM8" hidden role="status"></div>
+<body><aside id="scanProgress" hidden aria-live="polite"><strong></strong><progress max="1"></progress></aside><div id="noticeM8" hidden role="status"></div>
   <div id="access">
     <p class="mh-loading" role="status"><strong>M8</strong>讀取行情中…</p>
     <noscript>請開啟瀏覽器的 JavaScript 功能後再試。</noscript>
   </div>
   <div id="home" hidden></div>
   <div id="stockPage" hidden></div>
-  <script defer src="jsQR.js?v=824"></script>
-  <script src="home.js?v=824"></script>
-  <script src="latest.js?v=824"></script>
-  <script src="access.js?v=824"></script>
+  <script defer src="jsQR.js?v=825"></script>
+  <script src="home.js?v=825"></script>
+  <script src="latest.js?v=825"></script>
+  <script src="edition.js?v=825"></script><script src="device.js?v=825"></script>
+  <script src="access.js?v=825"></script>
 </body>
 </html>

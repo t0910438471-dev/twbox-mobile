@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0d11"><title>M8｜個股智慧分析</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="nav"><div class="wrap"><strong class="logo">M8</strong><h1>個股智慧分析</h1>
+<div class="search"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input id="query" type="search" autocomplete="off" placeholder="輸入代號或名稱" aria-label="搜尋股票"><div hidden id="results"></div></div>
+<button id="phone" class="icon" title="手機開啟" aria-label="手機開啟"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><span>手機開啟</span></button>
+</div></header>
+<main class="wrap">
+<div class="ticker"><label id="picksTitle">當日入選</label><div id="picks"></div><button id="demo">訊號實例 <span>↗</span></button></div>
+<div id="notice" role="status">正在讀取 M8 行情…</div>
+<div id="screen" hidden>
+<div class="layout">
+<section id="panel">
+<div class="between identity"><div class="group"><h2 id="name"></h2><span class="symbol" id="symbol"></span><span id="venue"></span></div><button id="asof" class="stamp"></button></div>
+<div class="quote"><strong id="last"></strong><span id="chg"></span><span id="status"></span></div>
+<div id="ohlc" class="ohlc"></div>
+<div id="quick"></div><div class="tools between"><div class="seg" id="periods"><button value="daily">日 K</button><button value="intra">5 分 K</button></div><div class="group"><button class="sub" id="signals" aria-pressed="true">買賣點</button><button class="sub" id="levels" aria-pressed="true">箱型線</button><button id="zoom" class="sub" title="切換顯示範圍">60 根</button></div></div>
+<div id="readout"></div>
+<div id="graph" tabindex="0" aria-label="價格與成交量走勢，觸碰或使用左右鍵查價"></div>
+<div class="key" id="chartKey"></div>
+<div id="point"></div>
+<div class="line"></div>
+<div class="between timeline"><h3>時間軸</h3><button class="sub" id="recent">回最新</button><button id="vs" aria-pressed="false">對照後續 <span>＋</span></button></div>
+<div class="scrub"><label for="base" class="pill">A</label><button id="prev" aria-label="前一個交易日">‹</button><input type="date" id="base" aria-label="分析日"><button id="next" aria-label="下一個交易日">›</button><input id="range" type="range" min="0" aria-label="拖曳分析日"></div>
+<div id="after" hidden>
+<div class="scrub"><label for="other" class="pill b">B</label><button id="bprev" aria-label="對照往前一天">‹</button><input type="date" id="other" aria-label="實際對照日"><button id="bnext" aria-label="對照往後一天">›</button><input id="brange" type="range" min="0" aria-label="拖曳對照日"></div>
+<div id="verdict"></div></div>
+</section>
+<aside><section id="review"><div class="between"><h3 id="reasonTitle">當日判讀</h3><span id="risk"></span></div><div id="reason"></div>
+<div class="line"></div>
+<div class="between"><h3>隔日觀察</h3><small id="forecastSource"></small></div>
+<div id="tomorrow"></div>
+<div class="line"></div>
+<h3>風險與防守</h3><div id="guard"></div>
+</section>
+<section id="entry"><div class="between"><h3>盤中訊號</h3><span class="subtle">5 分 K</span></div><div id="strategy" class="seg"><button value="short">短線加權</button><button value="any3">任三週期</button></div><div id="signalText"></div></section>
+</aside></div>
+<footer><span id="source"></span><span>僅供模擬研究</span></footer>
+</div></main>
+<dialog id="mobile"></dialog>
+<dialog id="examples"><div class="between"><h3>選擇歷史訊號</h3><button class="close" aria-label="關閉">×</button></div><div id="choices"></div></dialog>
+<script src="app.js"></script></body></html>

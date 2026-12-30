@@ -1,1 +1,23 @@
 *{box-sizing:border-box}#access,#stockPage{color:#edf1f6;background:#0a0c10;min-height:100svh;font-family:system-ui,"Microsoft JhengHei",sans-serif}#access{display:flow-root}.unlock{width:min(440px,91vw);margin:9vh auto}.m8brand{display:flex;gap:14px;align-items:center;letter-spacing:.05em;font-size:19px;font-weight:700}.m8brand b,.backBar i{font-weight:900;font-size:30px;letter-spacing:-1px;font-style:italic;color:#f6ce75}.unlock section{border:1px solid #333841;border-radius:20px;margin:22px 0;padding:clamp(20px,5vw,34px);background:linear-gradient(140deg,#1e2025,#101318)}.shield{display:grid;place-items:center;width:54px;height:54px;background:#f6ce7519;border-radius:18px;color:#f6ce75}.unlock h1{font-size:26px;margin:16px 0 6px}.unlock p,.unlock footer{color:#abb1be;font-size:15px;margin:0}.unlock ol{padding:18px 0 12px 20px;border-top:1px solid #32343c;margin-top:22px}.unlock li{margin:0 0 14px;padding-left:4px}.unlock li::marker{color:#f6ce75}.unlock button,.backBar button{font:inherit;font-weight:650;min-height:44px;background:#f6ce75;color:#17130c;cursor:pointer;border-radius:11px;border:none;padding:8px 14px}.unlock button{width:100%}.unlock footer{text-align:center;font-size:13px}#stockPage{width:min(1370px,96%);margin:auto;padding-bottom:24px}#stockPage iframe{border:none;display:block;width:100%;height:920px}.backBar{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #30333b;background:#0a0c10;position:sticky;top:0;z-index:2}.backBar i{font-size:24px}.backBar button{color:#f6ce75;background:#f6ce7512;font-size:14px;padding:8px 10px}.backBar b{font-size:16px}#noticeM8{background:#392f1c;color:#ffdb8b;padding:10px;text-align:center;font:14px system-ui}[hidden]{display:none!important}
+.unlock{margin:max(5vh,env(safe-area-inset-top),20px) auto calc(20px + env(safe-area-inset-bottom))}
+.unlock section{margin:18px 0;padding:clamp(18px,5.5vw,30px)}
+.unlock .shield{width:48px;height:48px;border-radius:15px}
+.unlock h1{margin-top:13px;letter-spacing:.02em}
+.unlock p{line-height:1.65}
+.unlock p.warn{color:#ffcf9a}
+.unlock button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;touch-action:manipulation}
+.unlock button:disabled{opacity:.5;cursor:default}
+.unlock :is(button,summary,input):focus-visible{outline:2px solid #f6ce75;outline-offset:3px}
+.pairButtons{display:grid;gap:12px;margin-top:20px}
+.unlock .mutedPair{background:#22262e;color:#f6ce75;border:1px solid #464952}
+.unlock .retryPair{background:none;color:#bfc6d0;font-weight:500;font-size:14px;min-height:40px}
+.unlock details{font-size:14px;border-top:1px solid #343942;margin-top:8px}
+.unlock summary{cursor:pointer;color:#cbd0db;padding:16px 0 0;min-height:42px}
+.unlock details p{margin-top:9px;font-size:14px}
+.unlock footer{font-size:13px}
+#pairCamera{display:block;width:100%;max-height:40svh;aspect-ratio:1/1;object-fit:contain;background:#08090b;border-radius:12px;margin-bottom:8px;pointer-events:none}
+#pastePane label{display:block;color:#fff;font-weight:600;font-size:15px;margin:5px 0 7px}
+#pairInput{display:block;width:100%;min-height:48px;border:1px solid #555d68;border-radius:10px;color:#fff;background:#090b10;padding:9px 12px;font:16px system-ui;-webkit-text-security:disc}
+#pairInput::placeholder{color:#9ca5b4;-webkit-text-security:none}
+#pasteHint{margin:9px 0 14px;font-size:14px}
+@media(max-height:720px){.unlock{margin-top:max(12px,env(safe-area-inset-top))}.unlock .shield{display:none}.unlock h1{margin-top:0}.unlock section{margin:12px 0}}

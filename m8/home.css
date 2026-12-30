@@ -206,3 +206,70 @@ button.mh-result span:last-child{color:var(--mh-gold)}
  .mh-history output{word-spacing:0}
 }
 @media(prefers-reduced-motion:reduce){.mh-header [aria-busy=true] .mh-icon{animation:none}}
+/* 獨立日報與前次本機分析 */
+.mh-quote-warning{background:#352c19;color:#ffe0a0;border:1px solid #6c552c;padding:10px 14px;border-radius:10px;font-size:14px;margin:14px 0;overflow-wrap:anywhere}
+.mh-status.mh-dual{justify-content:space-between;column-gap:8px}
+#mh-latest{display:flex;gap:24px;align-items:center;justify-content:space-between;padding:19px 24px;margin-bottom:18px;background:linear-gradient(113deg,#241f18,#15171c 48%);border-color:#68532e}
+.mh-current-index .mh-heading small{color:#ded5c5}
+.mh-current-index .mh-quote{align-items:baseline}
+.mh-current-index .mh-quote span{display:flex;flex-direction:row;align-items:baseline}
+.mh-breadth{width:34%;color:var(--mh-soft);font-size:13px}
+.mh-breadth .mh-line{white-space:nowrap}
+.mh-breadth .mh-line b{font-size:15px}
+.mh-look{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--mh-gold);color:#181611;border-radius:10px;font-size:15px;font-weight:700;padding:0 19px;white-space:nowrap}
+.mh-archived{color:var(--mh-gold);font-weight:600;font-size:13px;padding-bottom:12px;border-bottom:1px solid var(--mh-line);margin-bottom:14px}
+.mh-two-dates #mh-market .mh-quote strong{font-size:32px;font-weight:630;letter-spacing:-.8px}
+.mh-two-dates #mh-market .mh-quote span{font-size:14px;flex-direction:row}
+.mh-two-dates #mh-market .mh-quote b{font-size:14px;margin-left:4px}
+.mh-two-dates .mh-stock{padding-block:14px}
+.mh-price-pair{display:grid;grid-template-columns:1fr 1fr .78fr;column-gap:8px;font-size:12px;line-height:1.5;color:var(--mh-soft);white-space:nowrap}
+.mh-price-pair b{display:block;color:var(--mh-text);font-size:17px;text-align:left;line-height:1.3}
+.mh-price-pair b.mh-up{color:var(--mh-red)}
+.mh-price-pair b.mh-down{color:var(--mh-green)}
+.mh-price-pair .mh-daymove,.mh-price-pair .mh-daymove b{text-align:right}
+.mh-price-pair .mh-daymove b{font-size:15px;line-height:1.5}
+.mh-then b{font-weight:500}
+.mh-old-link{color:var(--mh-gold);white-space:nowrap}
+.mh-two-dates .mh-reason{color:var(--mh-soft);font-size:13px}
+.mh-two-dates .mh-info{gap:5px}
+.mh-two-dates .mh-support{font-size:13px}
+@media(max-width:1120px){
+ #mh-latest{padding:16px;gap:16px}
+ .mh-current-index .mh-quote{gap:10px}
+ .mh-breadth .mh-line b{font-size:13px}
+ .mh-look{padding:0 12px}
+}
+@media(max-width:900px){
+ #mh-latest{flex-wrap:wrap;margin-bottom:12px;gap:13px}
+ .mh-breadth{width:100%;order:3}
+ .mh-breadth .mh-odds{margin:6px 0}
+}
+@media(max-width:620px){
+ #mh-latest.mh-card{position:relative;padding:14px}
+ .mh-current-index{width:100%}
+ .mh-current-index .mh-quote{flex-wrap:wrap}
+ .mh-look{position:absolute;right:12px;top:7px;min-height:40px;font-size:13px;padding:0 10px}
+ .mh-look .mh-icon{width:16px}
+ .mh-breadth .mh-line{gap:3px}
+ .mh-breadth small{font-size:12px}
+ .mh-archived{padding-bottom:9px;margin-bottom:13px}
+ .mh-two-dates #mh-market .mh-quote strong{font-size:27px}
+ .mh-two-dates #mh-market .mh-quote b,.mh-two-dates #mh-market .mh-quote span{font-size:13px}
+ .mh-two-dates .mh-stock{padding-block:12px}
+ .mh-two-dates .mh-scenario h2{font-size:15px;letter-spacing:0;gap:4px}
+}
+@media(max-width:380px){
+ .mh-status.mh-dual span:first-child,.mh-status.mh-dual b{font-size:12px;letter-spacing:0}
+ .mh-status.mh-dual .mh-icon{display:none}
+ .mh-current-index .mh-quote span{display:grid;gap:1px}
+ .mh-price-pair{gap:6px;grid-template-columns:1fr 1fr .7fr}
+ .mh-price-pair b{font-size:15px}
+ .mh-price-pair .mh-daymove b{font-size:14px}
+ .mh-two-dates .mh-scenario .mh-line{flex-wrap:wrap;gap:4px}
+ .mh-two-dates .mh-scenario h2{font-size:14px}
+ .mh-two-dates .mh-scenario h2 .mh-icon{width:15px}
+ .mh-two-dates #mh-market .mh-quote span{display:grid;gap:1px}
+ .mh-two-dates #mh-market .mh-quote b{margin:0}
+ .mh-result span:last-child{margin-left:3px;white-space:nowrap}
+}
+

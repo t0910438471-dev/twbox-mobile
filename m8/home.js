@@ -41,10 +41,49 @@
     return {live,complete,status:now>data.market.next?'資料過期':'待更新'}
   }
 
-  function outlook(m) {
+  // 兩份資料的日期、價格和動作各自保留。新日報不重算舊分析，也不串接到舊 K 線。
+  function newer(data) {
+    const q=data.quotes
+    if(!q || !Number.isInteger(q.date) || q.date<=data.date || q.date>today() ||
+       !num(q.index) || q.index<=0 || !Array.isArray(q.list) || !q.list.length) return null
+    return q
+  }
+
+  function latestCard(data,q) {
+    const delta=num(q.previousIndex)&&q.previousIndex>0?q.index-q.previousIndex:null
+    const up=q.list.filter(x=>num(x.change)&&x.change>0).length
+    const down=q.list.filter(x=>num(x.change)&&x.change<0).length
+    const flat=q.list.filter(x=>x.change===0).length,n=up+flat+down
+    return `<div class="mh-status mh-dual"><span>${icon('clock')}最新行情 ${date(q.date,true)}</span><b>本機選股截至 ${date(data.date)}</b></div>
+    <section id="mh-latest" aria-label="最新行情" class="mh-card">
+      <div class="mh-current-index">
+        <div class="mh-heading"><h1>加權指數</h1><small>收盤</small></div>
+        <div class="mh-quote ${tone(delta)}"><strong>${fmt(q.index)}</strong>
+          <span>${num(delta)?sign(delta):'—'}<b>${num(delta)?pct(100*delta/q.previousIndex):''}</b></span>
+        </div>
+      </div>
+      ${n?`<div class="mh-breadth">
+        <div class="mh-line"><b class="mh-up">上漲 ${fmt(up,0)}</b><span>平盤 ${fmt(flat,0)}</span><b class="mh-down">下跌 ${fmt(down,0)}</b></div>
+        <div class="mh-odds"><span style="width:${100*up/n}%"></span><span style="width:${100*down/n}%"></span></div>
+        <small>上市櫃${n===q.list.length?'':'有漲跌資料'} ${fmt(n,0)} 檔</small>
+      </div>`:''}
+      <button class="mh-look" type="button" data-search>${icon('search')}查最新報價</button>
+    </section>`
+  }
+
+  function pricePair(old,q,now) {
+    const v=now.byCode.get(old.s),has=num(v?.c)&&v.c>0
+    return `<span class="mh-price-pair">
+      <span class="mh-then">當時價 ${date(q.date)}<b>${fmt(old.c)}</b></span>
+      <span class="mh-current">最新價 ${date(now.date)}<b class="mh-price ${has?tone(v.change):''}">${has?fmt(v.c):'缺報'}</b></span>
+      <span class="mh-daymove">單日漲跌<b class="${has?tone(v.change):''}">${has&&num(v.change)?pct(v.change):'—'}</b></span>
+    </span>`
+  }
+
+  function outlook(m,archive) {
     const a=m.samples||{}, n=a.n, target=date(m.next)
     const valid=n>=30 && num(a.lo) && num(a.hi) && num(a.up) && num(a.down) && a.up+a.down<=n
-    const header=`<div class="mh-line"><h2>${icon('target')}隔日情境</h2><span class="mh-muted">${target} 收盤參考</span></div>`
+    const header=`<div class="mh-line"><h2>${icon('target')}${archive?date(m.d)+' 原':''}隔日情境</h2><span class="mh-muted">${target} 收盤參考</span></div>`
     if (!valid) return header+`<p class="mh-placeholder">${esc(m.observation||'相似樣本不足，暫無隔日參考區間')}</p>`
     const up=100*a.up/n, down=100*a.down/n
     return `${header}
@@ -60,13 +99,14 @@
       </details>`
   }
 
-  function market(m) {
+  function market(m,archive) {
     const env=m.env||{}, delta=m.c-m.previous
     const secondary = Array.isArray(m.reasons)?m.reasons.slice(1).map(esc).join(' · '):''
     return `<section id="mh-market" class="mh-card" aria-label="大盤分析">
+      ${archive?`<div class="mh-archived">${date(m.d,true)} 本機分析</div>`:''}
       <div class="mh-market-top">
         <div>
-          <div class="mh-heading"><h1>加權指數</h1><b class="mh-regime">${esc(env.regime)}</b></div>
+          <div class="mh-heading"><h1>${archive?'當時指數':'加權指數'}</h1><b class="mh-regime">${esc(env.regime)}</b></div>
           <div class="mh-quote ${tone(delta)}"><strong>${fmt(m.c)}</strong><span>${sign(delta)}<b>${pct(env.delta)}</b></span></div>
         </div>
         <div class="mh-period" role="group" aria-label="顯示近期交易日">
@@ -84,7 +124,7 @@
         <summary>為什麼判定為${esc(env.regime)}？</summary>
         <p>近 60 個交易日指數漲逾 8% 為多頭，跌逾 8% 為空頭，其餘為盤整。${secondary?'<br>'+secondary+'。':''}</p>
       </details>
-    </section><section class="mh-card mh-scenario">${outlook(m)}</section>`
+    </section><section class="mh-card mh-scenario">${outlook(m,archive)}</section>`
   }
 
   // 僅採用已公布的日收盤；時間軸以交易日等距排列。調整寬度後重畫座標。
@@ -149,8 +189,8 @@
     return ()=>ro.disconnect()
   }
 
-  function recommendations(data,quotes,f) {
-    const title=f.live?'今日推薦':`${date(data.date)} 推薦`
+  function recommendations(data,quotes,f,now) {
+    const title=now?date(data.date)+' 本機推薦':f.live?'今日推薦':`${date(data.date)} 推薦`
     let body=''
     if(!f.complete) body='<p class="mh-placeholder">等待兩市資料齊備</p>'
     else if(!data.picks.length) body=`<p class="mh-placeholder">${f.live?'今日零檔':'當日無入選'} · 已完成兩市掃描</p>`
@@ -162,9 +202,10 @@
         <span class="mh-rank">${String(i+1).padStart(2,'0')}</span>
         <span class="mh-info">
           <span class="mh-line"><span class="mh-name">${esc(q.name)} <small>${esc(s)}</small></span>
-            <b class="mh-price ${tone(q.change)}">${fmt(q.c)} <span>${pct(q.change)}</span></b></span>
+            ${now?`<small class="mh-old-link">看當時分析</small>`:`<b class="mh-price ${tone(q.change)}">${fmt(q.c)} <span>${pct(q.change)}</span></b>`}</span>
+          ${now?pricePair(q,data,now):''}
           <span class="mh-reason">${esc(item?.reason||'僅報價')}</span>
-          ${support>0?`<span class="mh-support">箱底支撐 <b>${fmt(support)}</b></span>`:''}
+          ${support>0?`<span class="mh-support">${now?'當時':''}箱底支撐 <b>${fmt(support)}</b></span>`:''}
         </span>${icon('next')}</button>`
     }).join('')
     return `<section class="mh-card mh-picks" id="mh-picks" aria-label="推薦股票">
@@ -184,23 +225,24 @@
     </dialog>`
   }
 
-  function setupSearch(data,open) {
+  function setupSearch(data,open,now) {
     const dialog=$('.mh-search'), query=dialog.querySelector('input'), results=$('.mh-results')
     const norm=x=>String(x).normalize('NFKC').toUpperCase().replace(/\s+/g,'').replaceAll('台','臺')
-    const index=data.list.map(q=>({q,key:norm(q.s+q.name)}))
+    const source=now||data
+    const index=source.list.map(q=>({q,key:norm(q.s+q.name)}))
     const picked=new Set(data.picks)
     function update() {
       const key=norm(query.value)
-      const rows=index.filter(({key:k,q})=>key?k.includes(key):picked.has(q.s)).map(x=>x.q)
-      $('.mh-caption').textContent=key?`${date(data.date)} 收盤 · ${fmt(rows.length,0)} 筆${rows.length>30?'，顯示前 30 筆':''}`:
+      const rows=index.filter(({key:k,q})=>key?k.includes(key):now||picked.has(q.s)).map(x=>x.q)
+      $('.mh-caption').textContent=now?`${date(now.date,true)} 收盤 · ${fmt(rows.length,0)} 檔${rows.length>30?'，顯示前 30 檔':''}`:key?`${date(data.date)} 收盤 · ${fmt(rows.length,0)} 筆${rows.length>30?'，顯示前 30 筆':''}`:
         (rows.length?`${date(data.date)} 推薦`:'')+`　兩市 ${fmt(data.list.length,0)} 檔可查`
       results.innerHTML=rows.slice(0,30).map(q=>{
         const ok=picked.has(q.s)&&data.stocks[q.s]
         const tag=ok?'button':'div'
-        return `<${tag} class="mh-result" ${ok?`type="button" data-code="${esc(q.s)}"`:''}>
+        return `<${tag} class="mh-result" data-quote="${esc(q.s)}" ${ok?`type="button" data-code="${esc(q.s)}"`:''}>
           <span><b>${esc(q.name)}</b><small>${esc(q.s)} · ${marketName(q)}</small></span>
-          <span class="${tone(q.change)}">${fmt(q.c)}<small>${pct(q.change)}</small></span>
-          <span>${ok?'看分析':'僅報價'}</span></${tag}>`
+          <span class="${tone(q.change)}">${fmt(q.c)}<small>${num(q.change)?pct(q.change):'—'}</small></span>
+          <span>${ok?(now?date(data.date)+' 分析':'看分析'):'僅報價'}</span></${tag}>`
       }).join('') || (key?'<p class="mh-placeholder">找不到符合的股票</p>':'')
       results.scrollTop=0
     }
@@ -230,19 +272,22 @@
 
   window.showM8=function showM8(data) {
     cleanup()
-    const f=freshness(data), quotes=new Map(data.list.map(x=>[x.s,x]))
+    const f=freshness(data), quotes=new Map(data.list.map(x=>[x.s,x])), feed=newer(data)
+    const now=feed?{...feed,byCode:new Map(feed.list.map(q=>[q.s,q]))}:null
+    const warning=data.quoteWarning || (+data.quotes?.date>data.date&&!feed?'最新行情尚未通過日期或資料檢查。':'')
     el.innerHTML=`<header class="mh-header"><div class="mh-wrap mh-line">
       <strong class="mh-logo">M8</strong><span class="mh-brand">台股智慧分析</span>
       <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="picks" type="button">推薦</button></nav>
       <button type="button" data-search class="mh-find" aria-label="搜尋股票">${icon('search')}<span>輸入股票代號或名稱</span></button>
       <button type="button" data-sync title="重新同步" aria-label="重新同步">${icon('sync')}<span>重新同步</span></button>
     </div></header>
-    <main class="mh-wrap">
-      <div class="mh-status"><span>${icon('clock')}${date(data.date,true)} 收盤</span>
+    <main class="mh-wrap${now?' mh-two-dates':''}">
+      ${warning?`<p class="mh-quote-warning" role="status">${esc(warning)}</p>`:''}
+      ${now?latestCard(data,now):`<div class="mh-status"><span>${icon('clock')}${date(data.date,true)} 收盤</span>
         <b class="${f.live?'mh-down':''}">${f.live?icon('check'):''}${esc(f.status)}</b>
         <span class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
-      </div>
-      <div class="mh-grid"><div class="mh-left">${market(data.market)}</div>${recommendations(data,quotes,f)}</div>
+      </div>`}
+      <div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
       <footer><span>盤後唯讀 · 僅供研究</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
@@ -270,7 +315,7 @@
     const sync=$('[data-sync]'), forget=$('[data-forget]')
     sync.onclick=()=>run(sync,()=>window.refreshM8())
     forget.onclick=()=>run(forget,()=>window.forgetM8())
-    const closeSearch=setupSearch(data,(s,b)=>run(b,()=>window.openStock(s,data.date)))
+    const closeSearch=setupSearch(data,(s,b)=>run(b,()=>window.openStock(s,data.date)),now)
     const closeChart=setupChart(data.market)
     const jumps=$$('[data-jump]')
     const markActive=which=>jumps.forEach(b=>b.setAttribute('aria-current',String(which===b.dataset.jump)))

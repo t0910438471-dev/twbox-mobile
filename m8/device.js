@@ -98,7 +98,10 @@ async function getDays(device,data,prior){
 }
 function scan(spec,days,id){
  return new Promise((yes,no)=>{
-  workerURL=URL.createObjectURL(spec.src)
+  // 裝置端讀取完整掃描衍生欄位。附加資料不參與排名，不寫入歷史快照。
+  const enrich=window.M8Filters?.attachFilterData
+  const src=typeof enrich==='function'?new Blob([spec.src,'\n;(',enrich.toString(),')();\n'],{type:'text/javascript'}):spec.src
+  workerURL=URL.createObjectURL(src)
   worker=new Worker(workerURL,{name:'M8 裝置端全市場掃描'})
   const tm=setTimeout(()=>no(Error('本機運算逾時，請重試')),120000)
   finish=()=>{clearTimeout(tm);no(Error('掃描已取消'))}

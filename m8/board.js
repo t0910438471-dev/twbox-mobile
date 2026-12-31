@@ -51,7 +51,7 @@
  window.mountBoard=function(el,device,local){
   dispose()
   let selected=idx,group='hot',view='line',range=30,summary,stocks=[],daily={},analysis={},mode='',destroyed=false,nonce=0,alarm=0,captureId=0,roaming=false
-  let saved=[]
+  let saved=[],dayBoll=true,dayKey=window.M8Tech.picksDay()
   try{saved=JSON.parse(localStorage.getItem(pins)||'[]').filter(valid)}catch{}
   let following=location.hash.toUpperCase()==='#TRACK'
   const root=typeof device==='function'||!!local
@@ -59,11 +59,11 @@
   const hint=local?'<a class="pGold" href="./">返回大盤掃描</a>':root?button('device','連結本機分析','pGold'):'<a class="pGold" href="../#device">連結本機分析</a>'
   el.className='pBoard';el.removeAttribute('aria-busy')
   el.innerHTML=`<header class="pBar"><div class="pWrap"><a href="${root?'./':'../'}" class="pBrand" aria-label="M8 首頁">M8</a>
-    <nav>${button('market','大盤')}${button('stock','個股')}${button('track','推薦')}${button('mine','自選')}</nav>
+    <nav>${button('market','大盤')}${button('stock','個股')}${button('screen','選股')}${button('mine','自選')}</nav>
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article>
     <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('track','推薦')}${button('hot','熱門')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.29.3</span><details><summary>資料與判讀</summary>
+    <footer class="pFoot"><span>M8.29.4</span><details><summary>資料與判讀</summary>
     <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。富果連線與成交分開顯示。盤中成交超過 90 秒未更新即暫停判讀。收棒時間採台北時間，只計完整的五分 K。試撮與暫停交易不發訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
     <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" enterkeyhint="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
@@ -86,6 +86,7 @@
   }
   function paintList(){
    if(destroyed)return
+   if(summary&&summary.date!==window.M8Tech.picksDay())summary=null
    bindQuote()
 
    const index=selected.startsWith('IX')
@@ -96,16 +97,16 @@
    const body=$('bStocks')
    let list=group==='mine'?saved:group==='track'?(summary?.items||[]).map(x=>x.s):stocks.length?[...stocks].filter(x=>valid(x.s)&&x.v>0&&x.c>0).sort((a,b)=>b.v*b.c-a.v*a.c).slice(0,6).map(x=>x.s):top.map(x=>x[0])
    if(group==='track'&&!summary){
-    body.innerHTML='<div class="pEmpty"><b>推薦個股</b><p>這個裝置尚無完整掃描紀錄。</p>'+hint+'</div>';return
+    body.innerHTML='<div class="pEmpty"><b>推薦個股</b><p>等待 '+day(window.M8Tech.picksDay()).slice(5)+' 盤後兩市掃描。</p>'+hint+'</div>';return
    }
    if(!list.length){body.innerHTML='<div class="pEmpty">'+(group==='mine'?'點個股旁的星號加入自選。':day(summary?.date)+' 已完成掃描，無入選。')+'</div>';return}
-   const label=group==='track'?day(summary.date).slice(5)+' 入選 · 當日收盤':group==='hot'?(stocks.length?'上市成交量 × 收盤價':'常用個股'):'我的自選'
-   body.innerHTML='<div class="pMeta"><span>'+label+'</span><span>'+(group==='track'?'防守':stocks.length?day(daily.breadth?.date||daily.rows?.at(-1)?.d).slice(5)+' 收盤':'收盤價 · 漲跌幅')+'</span></div>'+list.map(s=>{
+   const label=group==='track'?day(summary.date).slice(5)+' 盤後推薦':group==='hot'?(stocks.length?'上市成交量 × 收盤價':'常用個股'):'我的自選'
+   body.innerHTML='<div class="pMeta"><span>'+label+'</span><span>'+(group==='track'?'防守':'個股分析')+'</span></div>'+list.map(s=>{
     const item=group==='track'?summary.items.find(x=>x.s===s):stocks.find(x=>x.s===s)||local?.quote(s)||(s===selected?analysis.q:null)
     const name=item?.name||book.get(s)?.[0]||s
-    if(!item)return button(s,'<span><b>'+escape(name)+'</b><small>'+s+'</small></span><small>個股分析</small><em>›</em>','pRow')
+    if(!item||group!=='track')return button(s,'<span><b>'+escape(name)+'</b><small>'+s+'</small></span><small>個股分析</small><em>›</em>','pRow')
     return button(s,'<span><b>'+escape(name)+'</b><small>'+s+'</small></span><strong class="'+tone(item?.change)+'">'+money(item?.c)+'</strong><em class="'+tone(item?.change)+'">'+(group==='track'?money(item?.low):pct(item?.change))+'</em>', 'pRow'+(s===selected?' chosen':''))
-   }).join('')+(group==='track'?'<a class="pMore" href="'+(root?'./':'../')+'">查看完整推薦與回測 ›</a>':'')
+   }).join('')+(group==='track'?'<a class="pMore" href="'+(root?'./':'../')+'">返回首頁看推薦 ›</a>':'')
   }
   function find(){
    const query=$('bQuery').value.normalize('NFKC').toUpperCase().trim().replaceAll('臺','台')
@@ -122,7 +123,14 @@
   function draw(){
    if(!$('bPlot')||!analysis.q)return
    const rows=analysis.rows.slice(-range)
-   window.drawMarket($('bPlot'),rows,{type:view,high:analysis.high?.x,low:analysis.low?.x,unit:selected.startsWith('IX')?'億':'張'})
+   const strip=$('dayTech')
+   const values=window.M8Tech.series(analysis.rows.map((r,i,a)=>({...r,breakBefore:r.breakBefore||i>0&&r.prev>0&&Math.abs(r.prev-a[i-1].c)>.005}))).slice(-range)
+   const inspect=(row,i)=>{if(strip)window.M8Tech.readout(strip,values[i],day(row.d).slice(5))}
+   if(strip){
+    window.M8Tech.controls(strip,{enabled:dayBoll,onToggle:v=>{dayBoll=v;draw()}})
+    inspect(rows.at(-1),rows.length-1)
+   }
+   window.drawMarket($('bPlot'),rows,{type:view,high:analysis.high?.x,low:analysis.low?.x,unit:selected.startsWith('IX')?'億':'張',bands:strip&&dayBoll?values:[],onSelect:inspect})
    for(const n of $('bHero').querySelectorAll('[data-go]'))if(['line','candle','20','60'].includes(n.dataset.go))n.setAttribute('aria-pressed',String([view,String(range)].includes(n.dataset.go)))
   }
   function action(name,s,venue){
@@ -132,45 +140,15 @@
   function render(){
    const s=selected,[name,venue]=book.get(s)||[s,'tse'],index=s.startsWith('IX')
    const {q,rows,high,low,ma,m5,move,bias}=analysis
-   const title='<div class="pHead"><div><h1>'+escape(name)+'</h1>'+(index?'':'<small>'+s+' · '+(venue==='otc'?'上櫃':'上市')+'</small><button class="pStar" data-go="star" aria-label="切換自選">'+(saved.includes(s)?'★':'☆')+'</button>')+'</div><div class="pDate">'+(q?day(q.d)+(analysis.original?' 本機收盤':' 收盤'):'')+'</div></div>'
-   if(!q&&analysis.savedPick){
-    const x=analysis.savedPick
-    $('bHero').innerHTML=title+'<div class="pQuote"><strong>'+money(x.c)+'</strong><span>'+day(analysis.day)+' 本機收盤</span></div><div id="bLive" hidden></div>'+action(name,s,venue)
-    $('bRead').innerHTML='<div class="pLabel">本機推薦 · 日線</div><div class="pLevels">'+metric('箱頂',money(x.high),'pGoldText')+metric('防守',money(x.low),'pSky')+'</div><p>返回首頁查看完整日 K。</p>'
-    return
-   }
-   if(!q){
-    $('bHero').innerHTML=title+'<div class="pNoData"><b>'+(mode==='busy'?'讀取行情中…':'目前無可核對的日線')+'</b><p>'+(mode==='busy'?'':venue==='otc'?'上櫃資料未連線。':'資料尚未取得，請稍後重試。')+'</p></div>'+action(name,s,venue)+'<div id="bLive" hidden></div>'
-    $('bRead').innerHTML='<div class="pLabel">日線判讀</div><h2>'+(mode==='busy'?'整理資料中':'等待日線資料')+'</h2>'
-    return
-   }
-   const diff=q.prev>0?q.c-q.prev:null
-   const hi=high?.x,lo=low?.x
-   const z=recent(q.d),session=window.M8Track.isSession(today())
-   const state=!z?'資料過期':!session?'休市':q.d===today()?'已收盤':new Date(Date.now()+28800000).toISOString().slice(11,16)>='13:30'?'待更新':'前次收盤'
-   const prior=rows.at(-2)
-   const reason=analysis.single?'只有最近一日開高低收，無法確認箱型':m5&&ma?(q.c>ma&&q.c>m5?'收盤站上 5 日、20 日均線':q.c<ma&&q.c<m5?'收盤低於 5 日、20 日均線':q.c>ma?'守在 20 日線上，尚未站回 5 日線':'回到 5 日線上，仍低於 20 日線'):'均線資料不足'
-   const headline=analysis.single?'單日行情':index?bias:lo&&q.c<lo?'收破防守':hi&&q.c>hi?'站上箱頂':bias
-   const upper=hi&&q.c<hi?hi:Math.max(q.h,hi||0)
-   const lower=lo&&lo<q.c?lo:Math.min(q.l,lo||Infinity)
-   const vTitle=index?'成交額':'成交量'
-   $('bHero').innerHTML=title+`<div class="pQuote ${tone(diff)}"><strong>${money(q.c)}</strong><div>${sign(diff)}<b>${pct(diff==null?null:diff/q.prev*100)}</b></div><span>${state}</span></div>
-   <div class="pStats">${metric('開盤',money(q.o))}${metric('最高',money(q.h),'pUp')}${metric('最低',money(q.l),'pDown')}${metric(vTitle,money(q.v,0)+(index?' 億':' 張'))}</div>
-   <div class="pTools"><div>${button('line','日走勢')}${button('candle','日 K')}</div><div>${button('20','近 '+Math.min(20,rows.length)+' 日')}${rows.length>20?button('60','近 '+Math.min(60,rows.length)+' 日'):''}</div></div>
-   <div id="bPlot"></div><div id="bLive" hidden></div>${action(name,s,venue)}`
-   const counts=index&&daily.breadth?.date===q.d?daily.breadth:null
-   const total=counts?counts.up+counts.down+counts.flat:0
-   $('bRead').innerHTML=`<div class="pLabel">${index?'大盤日線':'個股'}判讀　·　${day(q.d).slice(5)}</div><h2>${headline}${!analysis.single&&bias!==headline?' <small>'+bias+'</small>':''}</h2>
-    <p>${reason}${Number.isFinite(move)?'，60 日 '+pct(move):''}。</p>
-    ${total?'<div class="pBreadth"><div><b class="pUp">漲 '+counts.up+'</b><span>上市平盤 '+counts.flat+'</span><b class="pDown">跌 '+counts.down+'</b></div><div class="pTrack"><i style="width:'+100*counts.up/total+'%"></i><i style="width:'+100*counts.down/total+'%"></i></div></div>':''}
-    <div class="pLevels">${metric('箱頂',money(hi),'pGoldText')}${metric('防守',money(lo),'pSky')}${metric('20 日線',money(ma))}</div>
-    <div class="pNext"><b>${z?'下一交易日':'當時觀察'}</b>　站上 ${money(upper)} 轉強，跌破 ${money(lower)} 留意轉弱。</div>
-    ${high||low?'<details><summary>高低點確認時間</summary>'+[high,low].map((x,i)=>x?'<p>'+(i?'低':'高')+' '+money(x.x)+'　'+day(x.at).slice(5)+' → '+day(x.confirm).slice(5)+' 確認</p>':'').join('')+'</details>':''}`
-   if(analysis.single){
-    $('bRead').querySelector('.pLevels')?.remove()
-    $('bRead').querySelector('.pNext').textContent='前一日高 '+money(q.h)+'、低 '+money(q.l)+'，僅供比價。'
-    $('bHero').querySelector('.pTools').innerHTML='<span>日 K · 1 日</span>'
-   }
+   const title='<div class="pHead"><div><h1>'+escape(name)+'</h1>'+(index?'':'<small>'+s+' · '+(venue==='otc'?'上櫃':'上市')+'</small><button class="pStar" data-go="star" aria-label="切換自選">'+(saved.includes(s)?'★':'☆')+'</button>')+'</div></div>'
+   $('bRead').replaceChildren()
+   const chart=!index&&q&&rows.length>1
+   $('bHero').innerHTML=title+(chart?
+     '<details id="bHistory"><summary>日 K 技術圖 <small>至 '+day(q.d).slice(5)+'</small></summary>'+
+     '<div class="pTools"><div>'+button('line','走勢')+button('candle','日 K')+'</div><div>'+button('20','近 '+Math.min(20,rows.length)+' 日')+(rows.length>20?button('60','近 '+Math.min(60,rows.length)+' 日'):'')+'</div></div><div id="dayTech" class="techStrip"></div><div id="bPlot"></div></details>':'')+
+     '<div id="bLive" hidden></div>'+action(name,s,venue)
+   if(!chart)return
+   $('bHistory').ontoggle=()=>{if($('bHistory')?.open)draw()}
    draw()
   }
   const stop=()=>{window.stopQuoteCapture?.();captureId++;clearTimeout(alarm);if($('bLive')){$('bLive').replaceChildren();$('bLive').hidden=true}}
@@ -232,6 +210,19 @@
    }
    window.startQuoteCapture({symbol:s,name,ref,onValue:read,onSnapshot:snapshot,onStop:reset})
   }
+  async function extend(s,call){
+   if(call!==nonce||destroyed||s!==selected||mode==='busy'||s.startsWith('IX')||analysis.rows?.length>=20)return
+   try{
+    const rows=await window.M8Live?.history?.(s)
+    if(destroyed||call!==nonce||selected!==s||!Array.isArray(rows)||rows.length<=Math.max(1,analysis.rows?.length||0))return
+    const last=rows.at(-1),old=analysis.q||{d:analysis.day,c:analysis.savedPick?.c}
+    if(old.d&&(last.d<old.d||last.d===old.d&&Math.abs(last.c-old.c)>.005))return
+    const keep=analysis.original&&!analysis.single&&last.d===old.d
+    analysis={rows,...examine(rows),...(keep?{high:analysis.high,low:analysis.low,original:true}:{})}
+    render();paintList()
+   }catch{}
+  }
+  const ready=()=>extend(selected,nonce)
   async function choose(s){
    stop()
    const call=++nonce
@@ -247,7 +238,7 @@
      const savedPick=summary?.items?.find(x=>x.s===s)
      if(savedPick){
       analysis={savedPick,day:summary.date}
-      mode='';render();paintList();return
+      mode='';render();paintList();extend(s,call);return
      }
     }
     analysis={rows,...examine(rows)}
@@ -258,7 +249,12 @@
      analysis.original=true;analysis.single=!!own?.single
     }
    }catch{if(call!==nonce||destroyed)return;analysis={}}
-   mode='';render();paintList()
+   mode='';render();paintList();extend(s,call)
+  }
+  function openFilter(){
+   if(local?.screen)return local.screen()
+   if(device&&window.M8Screen)return window.M8Screen.open(null,null,()=>{if(location.hash==='#filter')history.replaceState(null,'',location.pathname)},device)
+   location.href='../#filter'
   }
   const focusTab=key=>{
    following=key==='track';group=key;paintList()
@@ -277,6 +273,7 @@
    const key=location.hash.slice(1).toUpperCase()
    if(key==='TRACK'){group='track';if(!analysis.q)select(idx,false);focusTab('track')}
    else if(key==='DEVICE'&&device)device()
+   else if(key==='FILTER')openFilter()
    else if(valid(key)&&book.has(key))select(key,false)
    else select(idx,false)
   }
@@ -285,7 +282,7 @@
     const next=await window.M8Track.load()
     if(destroyed)return
     const previous=summary?.date
-    summary=next
+    summary=next?.date===window.M8Tech.picksDay()?next:null
     if(!local&&next&&previous!==next.date&&selected!==idx&&mode!=='busy'&&next.items.some(x=>x.s===selected))choose(selected)
     for(const item of next?.items||[])if(!book.has(item.s))book.set(item.s,[item.name,'unknown'])
     paintList()
@@ -298,6 +295,7 @@
    if(!n)return
    const k=n.dataset.go
    if(valid(k)){if($('bFinder').open)$('bFinder').close();select(k);return}
+   if(k==='screen')return openFilter()
    if(k==='market'){following=false;return select(idx)}
    if(k==='stock'||k==='find'){
     stop();$('bQuery').value='';find();$('bFinder').showModal();$('bQuery').focus();return
@@ -316,12 +314,15 @@
    if(k==='20'||k==='60'){range=Number(k);draw()}
   }
   const changed=e=>e.detail==='clear'?wipe():track()
+  const rollover=setInterval(()=>{if(dayKey!==window.M8Tech.picksDay()){dayKey=window.M8Tech.picksDay();paintList();track()}},5000)
+  addEventListener('m8-day-ready',ready)
   addEventListener('hashchange',navigate)
   addEventListener('m8trackchange',changed)
   addEventListener('pagehide',wipe)
   addEventListener('pageshow',fresh)
   document.addEventListener('visibilitychange',fresh)
   dispose=()=>{
+   clearInterval(rollover);removeEventListener('m8-day-ready',ready)
    destroyed=true;stop();nonce++;el.onclick=null
    removeEventListener('hashchange',navigate);removeEventListener('m8trackchange',changed)
    removeEventListener('pagehide',wipe);removeEventListener('pageshow',fresh);document.removeEventListener('visibilitychange',fresh)
@@ -338,6 +339,7 @@
   if(!valid(h)||book.has(h))select(valid(h)?h:idx,false)
   else {mode='busy';render();paintList()}
   if(h==='TRACK')focusTab('track')
+  if(h==='FILTER')openFilter()
   track()
   fetch(prefix+'symbols.json?v=826',{credentials:'omit',redirect:'error'}).then(r=>r.json()).then(data=>{
    if(destroyed)return

@@ -3,6 +3,7 @@
 
   const WS = 'wss://api.fugle.tw/marketdata/v1.0/stock/streaming'
   const REST = 'https://api.fugle.tw/marketdata/v1.0/stock/intraday/candles/'
+  const QUOTE = 'https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/'
   const date = ms => new Date(ms + 28800000).toISOString().slice(0, 10)
   const minute = ms => Math.floor((ms + 28800000) / 60000) % 1440
   const valid = s => typeof s === 'string' && /^(?:\d{4,6}[A-Z]?|IX0001|IX0043)$/.test(s)
@@ -19,11 +20,75 @@
     let symbol = 'IX0001', secret = '', ws = null, auth = false
     let session = date(Date.now()), opened = 0, heard = 0, lastSent = 0
     let tick, paint, errorTimer, restTimer, abortTimer, pending
+    let quoteRequest, quoteTimeout, quoteSince = 0, quoteTried = false
     let tried = false, lastRequest = -Infinity, checkedThrough = 539, lastRepair = -Infinity
     let activeFrom = 0, candleProgress = 0, newestMinute = 0, tradeProgress = 0
     const points = new Map(), wanted = new Map(), channels = new Map(), bars = new Map(), quotes = new Map()
 
+    // 只在現有日線不足時補查已選標的，使用同一富果授權，不保存歷史報價。
+    let dayRequest=null,dayQueryAt=-Infinity,dayFlight=null
+    const dayCache=new Map()
+    const historyEnd=ms=>date(ms-(minute(ms)<990?86400000:0))
+    async function history(code){
+      if(!auth||!secret||code!==symbol||!/^\d{4,6}[A-Z]?$/.test(code)||
+         typeof fetch!=='function'||typeof AbortController!=='function')return []
+      const now=Date.now(),today=date(now),from=date(now-125*86400000),end=historyEnd(now),k=code+'@'+end
+      const saved=dayCache.get(k)
+      if(saved&&now>=saved.at&&now-saved.at<900000)return saved.rows.map(r=>({...r}))
+      // 同一個股重繪共用在途請求。第二次呼叫不會搶先拿到空結果而遮掉第一次回應。
+      if(dayFlight?.key!==k||dayFlight.today!==today){
+        dayRequest?.abort()
+        const task={key:k,today}
+        dayFlight=task
+        task.promise=readHistory(code,now,today,from,end,k).finally(()=>{if(dayFlight===task)dayFlight=null})
+      }
+      const rows=await dayFlight.promise
+      return auth&&symbol===code&&today===date(Date.now())&&historyEnd(Date.now())===end?rows.map(r=>({...r})):[]
+    }
+    async function readHistory(code,now,today,from,end,k){
+      const job=dayRequest=new AbortController()
+      const current=()=>auth&&symbol===code&&dayRequest===job&&!job.signal.aborted&&
+        date(Date.now())===today&&historyEnd(Date.now())===end
+      const timeout=setTimeout(()=>job.abort(),10000)
+      try{
+        const wait=dayQueryAt+1800-now
+        if(wait>0)await new Promise(ok=>setTimeout(ok,wait))
+        if(!current())return []
+        dayQueryAt=Date.now()
+        const url='https://api.fugle.tw/marketdata/v1.0/stock/historical/candles/'+code+
+          '?from='+from+'&to='+end+'&timeframe=D&sort=asc&adjusted=false&fields=open,high,low,close,volume,change'
+        const r=await fetch(url,{method:'GET',mode:'cors',redirect:'error',credentials:'omit',cache:'no-store',
+          referrerPolicy:'no-referrer',signal:job.signal,headers:{'X-API-KEY':secret}})
+        if(!current()||!r.ok||r.redirected)return []
+        const body=await r.json()
+        if(!current()||body.symbol!==code||body.timeframe!=='D'||(body.adjusted!=null&&body.adjusted!==false)||
+           (body.sort!=null&&body.sort!=='asc')||!Array.isArray(body.data))return []
+        let rows=[],gap=false,last=0
+        for(const row of body.data){
+          if(!/^\d{4}-\d\d-\d\d$/.test(row?.date)||row.date<from||row.date>end||date(Date.parse(row.date+'T00:00:00Z'))!==row.date||!trading(row.date))return []
+          const d=+row.date.replaceAll('-','')
+          if(d<=last)return []
+          last=d
+          const {open:o,high:h,low:l,close:c,volume,change}=row
+          // 日線缺量仍可分析完整價格，明確零成交或價量矛盾則斷開，不推算未知量比。
+          if(![o,h,l,c].every(price)||(volume!=null&&(!Number.isSafeInteger(volume)||volume<=0))||
+            h<Math.max(o,c)||l>Math.min(o,c)){gap=true;continue}
+          const prev=Number.isFinite(change)&&price(c-change)?c-change:null
+          rows.push({d,o,h,l,c,v:volume==null?null:volume/1000,prev,breakBefore:gap||!!rows.length&&prev!=null&&Math.abs(prev-rows.at(-1).c)>.005})
+          gap=false
+        }
+        if(rows.length){if(dayCache.size>=24)dayCache.delete(dayCache.keys().next().value);dayCache.set(k,{at:Date.now(),rows:rows.map(r=>({...r}))})}
+        return rows
+      }catch{return []}
+      finally{clearTimeout(timeout);if(dayRequest===job)dayRequest=null}
+    }
     function resetSeries() {
+      dayRequest?.abort();dayRequest=null;dayFlight=null
+      clearTimeout(quoteTimeout)
+      quoteRequest?.abort()
+      quoteRequest = null
+      quoteSince = 0
+      quoteTried = false
       clearTimeout(restTimer)
       clearTimeout(abortTimer)
       restTimer = null
@@ -39,6 +104,7 @@
       const today = date(Date.now())
       if (session === today) return false
       session = today
+      dayCache.clear()
       resetSeries()
       quotes.clear()
       for (const v of channels.values()) v.early.length = 0
@@ -60,6 +126,7 @@
       auth = false
       ws = null
       secret = ''
+      dayCache.clear()
       clearInterval(tick)
       clearTimeout(paint)
       clearTimeout(errorTimer)
@@ -89,13 +156,22 @@
         if (!price(ms) || ms > Date.now() || date(ms) !== session) continue
         const m = minute(ms)
         if (m < 540 || m > 810 || (!isIndex && m >= 805 && m < 810)) continue
-        const {open, high, low, close, volume} = k
+        let {open, high, low, close, volume} = k
         if (!price(close) || !Number.isFinite(volume) || volume < 0 || (!isIndex && volume === 0)) continue
         if (open != null && !price(open)) continue
         if (high != null && (!price(high) || high < Math.max(open ?? close, close))) continue
         if (low != null && (!price(low) || low > Math.min(open ?? close, close))) continue
         const old = bars.get(m)
-        if (old && (fillOnly || volume < old.volume)) continue
+        // 同股、同分鐘、同收盤及同成交量才可合併欄位，不用後到快照改寫較新成交。
+        if (old && !isIndex && volume === old.volume && close === old.close) {
+          if (old.open != null && open != null && open !== old.open) continue
+          if (old.high != null && high != null && high !== old.high) continue
+          if (old.low != null && low != null && low !== old.low) continue
+          open ??= old.open
+          high ??= old.high
+          low ??= old.low
+          if (high != null && high < (open ?? close) || low != null && low > (open ?? close)) continue
+        } else if (old && (fillOnly || volume < old.volume)) continue
         // 補查有助於補齊舊資料，但不能證明串流還在前進。
         if (!fromRest && (ms > newestMinute || (ms === newestMinute && old && volume > old.volume))) {
           newestMinute = ms
@@ -147,7 +223,7 @@
       if(price(merged.lowPrice))merged.lowPrice=Math.min(merged.lowPrice,merged.seenLow,prev.lowPrice||Infinity)
       quotes.set(symbol,merged)
     }
-    function aggregate(d, snapshot) {
+    function aggregate(d, snapshot, fromRest = false) {
       const now = Date.now(), t = stamp(d)
       if (t && (!Number.isSafeInteger(t) || t < 1e15 || Math.floor(t / 1000) > now)) return
       if (!t && (price(d.closePrice) || price(d.lastPrice) || price(d.lastTrade?.price))) return
@@ -158,19 +234,37 @@
       }
       const prev = quotes.get(d.symbol)
       if (prev) {
-        if (t < stamp(prev) || (t === stamp(prev) && (snapshot || d.serial < prev.serial))) return
-        // 委託簿可能比成交先更新，不能用試撮價、總表更新時間或舊快照取代最新成交。
+        // 委託簿、成交與基本欄位各自有時序。新委託不能擋住晚到的有效成交。
         const status = window.M8Insight?.status
         const old = status?.(prev, now), latest = status?.(d, now)
-        if (old?.ready && (!latest.ready || latest.tradeMicros < old.tradeMicros ||
-            (latest.tradeMicros === old.tradeMicros && (snapshot || d.serial < prev.serial)))) {
-          if (snapshot) return
-          d = {...d, closePrice: old.price, closeTime: old.tradeMicros, lastTrade: prev.lastTrade,
-            total: prev.total, referencePrice: prev.referencePrice, previousClose: prev.previousClose}
+        const staleBook = t < stamp(prev) || (t === stamp(prev) && (snapshot || d.serial < prev.serial))
+        const staleTrade = old?.ready && (!latest?.ready || latest.tradeMicros < old.tradeMicros ||
+          (latest.tradeMicros === old.tradeMicros && (snapshot || d.serial < prev.serial)))
+        const keepBook = staleBook || (snapshot && staleTrade)
+        const source = keepBook ? d : prev
+        const merged = {...(keepBook ? prev : d)}
+        const newerTrade = latest?.ready && !paused(d) && (!old?.ready || latest.tradeMicros > old.tradeMicros)
+        const trade = keepBook ? (newerTrade ? d : null) : (staleTrade ? prev : null)
+        if (trade) {
+          const q = trade === d ? latest : old
+          Object.assign(merged, {closePrice:q.price, closeTime:q.tradeMicros,
+            lastTrade:trade.lastTrade, total:trade.total})
         }
+        for (const k of ['referencePrice','previousClose','openPrice']) {
+          if (!price(merged[k]) && price(source[k])) merged[k] = source[k]
+        }
+        // 日高低保留已知邊界。沒有官方日高低時，不把單筆成交當成全日高低。
+        const px = status?.(merged, now)?.price
+        if (!paused(source)) {
+          if (price(source.highPrice)) merged.highPrice = Math.max(merged.highPrice || 0, source.highPrice)
+          if (price(source.lowPrice)) merged.lowPrice = Math.min(merged.lowPrice || Infinity, source.lowPrice)
+        }
+        if (price(px) && price(merged.highPrice)) merged.highPrice = Math.max(px, merged.highPrice)
+        if (price(px) && price(merged.lowPrice)) merged.lowPrice = Math.min(px, merged.lowPrice)
+        d = merged
       }
       quotes.set(d.symbol, d)
-      if (d.symbol === symbol) {
+      if (!fromRest && d.symbol === symbol) {
         const q = window.M8Insight?.status(d, now)
         if (q?.ready && !paused(d)) tradeProgress = Math.max(tradeProgress, q.time)
       }
@@ -197,9 +291,45 @@
     function gaps(from, end) {
       for (let m = from; m <= end; ++m) {
         if (!symbol.startsWith('IX') && m >= 805 && m < 810) continue
-        if (!bars.has(m)) return true
+        const k = bars.get(m)
+        if (!k || (!symbol.startsWith('IX') && (k.high == null || k.low == null))) return true
       }
       return false
+    }
+    // 富果短時間重訂可能不再發快照。只補當前個股一次，原成交時間不變，不代替串流心跳。
+    async function repairQuote(now) {
+      if (!auth || !symbol || symbol.startsWith('IX') || quoteTried || !subscribed('aggregates') ||
+          !trading(session) || minute(now) < 540 || (minute(now) >= 805 && minute(now) < 810) ||
+          typeof fetch !== 'function' || typeof AbortController !== 'function') return
+      const q = quotes.get(symbol)
+      if (window.M8Insight?.status(q, now)?.ok) { quoteTried = true; return }
+      if (paused(q)) return
+      if (!quoteSince) quoteSince = now
+      if (now - quoteSince < 3000 || now - lastRequest < 2500 || restTimer != null) return
+      const s = symbol, controller = quoteRequest = new AbortController()
+      quoteTried = true
+      lastRequest = now
+      quoteTimeout = setTimeout(() => controller.abort(), 8500)
+      try {
+        const response = await fetch(QUOTE + s, {
+          method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store',
+          referrerPolicy: 'no-referrer', signal: controller.signal, headers: {'X-API-KEY': secret}
+        })
+        if (!response.ok || response.redirected || controller !== quoteRequest) return
+        const d = await response.json()
+        if (controller !== quoteRequest || controller.signal.aborted || roll() || s !== symbol ||
+            d?.symbol !== s || d.date !== session || !subscribed('aggregates') ||
+            window.M8Insight?.status(quotes.get(s), Date.now())?.ok || paused(quotes.get(s))) return
+        aggregate(d, true, true)
+        queue()
+      } catch {
+        // 無法確認成交就保留缺報，原有逾時判斷繼續運作。
+      } finally {
+        if (controller === quoteRequest) {
+          clearTimeout(quoteTimeout)
+          quoteRequest = null
+        }
+      }
     }
     function schedule() {
       if (!auth || !symbol || !subscribed('candles') || restTimer != null || pending ||
@@ -379,10 +509,11 @@
         if (roll() || now - lastSent >= 4000) queue()
         if (stalled(now)) return fail('stale')
         schedule()
+        repairQuote(now)
       }, 1000)
     }
     select()
-    return Object.freeze({connect, select, close})
+    return Object.freeze({connect, select, close, history})
   }
   window.M8Feed = Object.freeze({make})
 })()

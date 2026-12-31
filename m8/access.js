@@ -131,13 +131,13 @@ function clearSensitive(){stopCamera();window.stopQuoteCapture?.()}
 function welcome(message='',retry=false){
  clearSensitive()
  current=null
- window.webTarget=window.webSnapshot=undefined
+ window.clearM8Home?.()
  home.hidden=page.hidden=el('noticeM8').hidden=true
  page.replaceChildren();home.replaceChildren()
  out.hidden=false
  out.innerHTML='<div id="publicMarket"></div><dialog class="deviceGate" id="deviceGate"><button id="closeDevice" aria-label="關閉">×</button><h2>連結本機分析</h2><p id="pairMessage" role="status"></p><button id="scanPair">掃描電腦上的 QR 碼</button><div id="cameraPane" hidden><video id="pairCamera" muted playsinline webkit-playsinline disablepictureinpicture></video><button id="cancelScan">停止掃描</button></div><button id="retry" hidden>重新讀取</button></dialog>'
  const box=el('deviceGate')
- say(message||'連結你的 M8 裝置，即可使用原本的全市場選股與歷史分析。',!!message)
+ say(message||'連結你的 M8 裝置，即可使用全市場選股與盤後推薦。',!!message)
  el('retry').hidden=!retry
  el('retry').onclick=()=>load()
  el('scanPair').onclick=scan
@@ -157,12 +157,13 @@ async function decode(bytes,k){
  return data
 }
 const note=t=>{const n=el('noticeM8');n.hidden=false;n.textContent=t}
-async function load(imported) {
+async function load(imported,background=false) {
  if(loading)return
  loading=true
+ lastCheck=Date.now()
  const seq=generation
- clearSensitive()
- const controls=[...out.querySelectorAll('button:not([data-live-settings]),input')]
+ if(!background)clearSensitive()
+ const controls=current?[]:[...out.querySelectorAll('button:not([data-live-settings]),input')]
  controls.forEach(b=>b.disabled=true)
  say('正在解鎖行情…')
  try{
@@ -192,7 +193,7 @@ async function load(imported) {
    bytes=await response.arrayBuffer()
   }catch{
    if(seq!==generation)return
-   if(current)return note('更新未完成，仍顯示上次資料')
+   if(current)return background?undefined:note('同步未完成，請稍後再試')
    return welcome('請檢查網路連線，再按「重新讀取」。',true)
   }
   if(seq!==generation)return
@@ -200,7 +201,7 @@ async function load(imported) {
   if(seq!==generation)return
   if(window.M8Latest)await window.M8Latest(data,key,current);else data.scanIssue='裝置功能載入失敗，請重新整理'
   if(seq!==generation)return
-  if(current&&data.date<current.date)return note('網頁同步中，保留較新的行情')
+  if(current&&data.date<current.date)return background?undefined:note('同步尚未完成')
   if(!stored)stored=await db('put',key).then(()=>db('get')).then(deviceKey,()=>false)
   if(seq!==generation)return
      data.tracked=false
@@ -208,26 +209,42 @@ async function load(imported) {
     try{ data.tracked=await window.M8Track.save(data) }catch{}
    }
    if(seq!==generation)return
-   lastCheck=Date.now()
-  if((!page.hidden||!out.hidden&&current)&&current){if(data.date>current.date||data.quotes?.date>(current.quotes?.date||current.date))note('已更新，返回大盤查看最新行情。');current=data;return}
+  if(current&&window.m8HomeComplete(current)&&!window.m8HomeComplete(data)){
+   if(!background)note('未取得新的完整掃描')
+   return
+  }
+  const first=!current
   current=data
+  if(!first){
+   if(!home.hidden)window.syncM8Home?.(current)
+   else if(data.tracked)dispatchEvent(new CustomEvent('m8trackchange',{detail:'save'}))
+   if(!stored)note('無法儲存配對，請允許網站儲存資料後重新同步。')
+   else el('noticeM8').hidden=true
+   return
+  }
   showMarket()
  }catch{
   if(seq!==generation)return
-  if(current)note('更新失敗，保留原畫面')
+  if(current){if(!background)note('同步未完成，請稍後再試')}
   else{key=null;stored=false;welcome('無法解鎖，請重新掃描電腦上的配對碼。')}
  }finally{
   loading=false
   controls.forEach(b=>b.disabled=false)
  }
 }
+const deskRoute=()=>/^#(?:IX0001|IX0043|track|\d{4,6}[A-Z]?)$/i.test(location.hash)
 function showMarket(){
  window.unmountBoard?.()
  clearSensitive()
  out.replaceChildren()
  out.hidden=true
  page.replaceChildren();page.hidden=true;el('noticeM8').hidden=true
- window.showM8(current);scrollTo(0,0);if(/^#(?:IX0001|track|\d{4})$/i.test(location.hash))intraday()
+ if(deskRoute())intraday()
+ else{
+  window.showM8(current)
+  scrollTo(0,0)
+  if(location.hash==='#filter')window.openM8Screen?.()
+ }
  if(!stored)note('已解鎖，但無法儲存配對。請允許網站儲存資料後按「重新同步」，否則下次需再配對。')
 }
 window.refreshM8=()=>load()
@@ -241,28 +258,12 @@ window.forgetM8=async()=>{
  try{await window.M8Forget?.();await db('delete');try{await window.M8Track?.clear()}catch{};location.replace(location.pathname+'?locked=1')}
  catch{welcome('已關閉行情，但未能清除配對，請清除此網站資料。')}
 }
-window.openStock=(s,date)=>{
- const snapshot=current
- if(!snapshot?.stocks[s])return
- window.webTarget={s,date}
- window.webSnapshot=f=>f==='catalog.json'?snapshot.catalog:snapshot.stocks[/^data\/(\d{4})\.json$/.exec(f)?.[1]]
- home.hidden=true;page.hidden=false
- page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">盤中分析</a></nav><div id="liveDetail"></div><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
- el('tapeStock').href='./quotes/#'+encodeURIComponent(s)
- el('toHome').onclick=()=>history.back()
- history.pushState({stock:s},'',location.pathname);watchDetail(s,date);scrollTo(0,0)
+window.openStock=s=>{
+ if(!current||!/^\d{4,6}[A-Z]?$/.test(s)||!current.list?.some(x=>x.s===s))return false
+ history.pushState({desk:true},'',location.pathname+'#'+s)
+ intraday(s)
+ return true
 }
-let lastDetail=null
-function watchDetail(s,d){
- lastDetail={s,d}
- if(!el('liveDetail')||page.hidden)return
- const source=current?.stocks?.[s]
- if(!source||Number(d)!==current.date){window.M8Live?.detach();return}
- const r=source.rows.at(-1)
- window.M8Live?.mount(el('liveDetail'),{s,kind:'detail',name:current.list.find(x=>x.s===s)?.name||s,basis:{c:r[4]/100,high:r[7]/100,low:r[8]/100,next:current.market.next}})
-}
-window.stockChanged=(s,d)=>{watchDetail(s,d);if(el('tapeStock')&&/^\d{4}$/.test(s))el('tapeStock').href='./quotes/#'+s;if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
-
 function intraday(id){
  if(!current)return
  const {stocks,catalog,list,date}=current
@@ -279,39 +280,58 @@ function intraday(id){
   }
   const t=st.rows.at(-1)
   if(catalog.dates[t[0]]!==date||t[4]!==Math.round(it.c*100))return
-  const rows=st.rows.slice(-62).map((r,i,a)=>({d:catalog.dates[r[0]],o:r[1]/100,h:r[2]/100,l:r[3]/100,c:r[4]/100,v:r[5],prev:i&&r[6]===a[i-1][6]?a[i-1][4]/100:null}))
+  const rows=st.rows.slice(-62).map((r,i,a)=>({d:catalog.dates[r[0]],o:r[1]/100,h:r[2]/100,l:r[3]/100,c:r[4]/100,v:r[5],breakBefore:!!i&&(r[6]!==a[i-1][6]||r[0]!==a[i-1][0]+1),prev:i&&r[6]===a[i-1][6]?a[i-1][4]/100:null}))
   if(typeof it.change==='number'&&it.change> -100)rows.at(-1).prev=it.c/(1+it.change/100)
   return {rows,high:t[7]/100,low:t[8]/100,highOn:t[9],highConfirm:t[11],lowOn:t[10],lowConfirm:t[12]}
  }
+ window.clearM8Home?.()
  home.hidden=true;page.hidden=true;out.hidden=false
  out.innerHTML='<div id="marketDesk"></div>'
- window.mountBoard(el('marketDesk'),null,{quote,stock,list})
+ window.mountBoard(el('marketDesk'),null,{quote,stock,list,screen:()=>window.M8Screen.open(current,s=>window.openStock(s),()=>{})})
  window.scrollTo(0,0)
 }
-document.addEventListener('click',e=>{
- const a=e.target.closest('a[href^="./quotes/"]')
- if(!current||!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return
- e.preventDefault()
- const id=a.hash.slice(1)||'IX0001'
- history.pushState({desk:true},'',location.pathname+'#'+id)
- intraday(id)
-})
-addEventListener('popstate',e=>{
+function route(){
  if(!current)return
- if(e.state?.desk){intraday();return}
- if(e.state?.stock&&el('analysis')){
-  window.unmountBoard?.();out.replaceChildren();out.hidden=true;home.hidden=true;page.hidden=false;if(lastDetail)watchDetail(lastDetail.s,lastDetail.d);return
+ if(deskRoute()){
+  if(!el('marketDesk'))intraday()
+ }else if(home.hidden)showMarket()
+ else if(location.hash==='#filter')window.openM8Screen?.()
+}
+addEventListener('popstate',route)
+
+// 日曆交由技術模組統一判定。13:30 先撤下前次榜單，再等兩市完整日報。
+let watchedDay=0,watchTimer
+function watch(){
+ clearTimeout(watchTimer)
+ if(document.hidden)return
+ const now=Date.now(),target=window.M8Tech?.picksDay?.()||0
+ const changed=!!watchedDay&&target!==watchedDay
+ if(current&&!home.hidden)window.syncM8Home?.()
+ if(!loading&&current&&key&&target){
+  const stale=!window.m8HomeComplete(current,target)
+  const elapsed=now-lastCheck
+  if(stale&&(changed||elapsed>=300000||elapsed<0))load(undefined,true)
  }
- showMarket()
-})
+ watchedDay=target
+ const local=(now+28800000)%86400000
+ const boundary=local<48600000?48600000:86400000
+ watchTimer=setTimeout(watch,Math.max(30,Math.min(boundary-local,10000)))
+}
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(el('cameraPane')&&!el('cameraPane').hidden)say('已停止掃描，請按「掃描配對碼」重試。');clearSensitive()}
- else if(current&&key&&page.hidden&&out.hidden&&Date.now()-lastCheck>60000)load()
+ if(document.hidden){
+  if(el('cameraPane')&&!el('cameraPane').hidden)say('已停止掃描，請按「掃描配對碼」重試。')
+  clearSensitive()
+ }
+ watch()
 })
-addEventListener('pagehide',clearSensitive)
+addEventListener('pagehide',()=>{clearTimeout(watchTimer);clearSensitive()})
+addEventListener('pageshow',watch)
+addEventListener('online',watch)
 addEventListener('hashchange',()=>{
  const code=fragmentCode()
  if(!current&&code!==undefined)load(code)
+ else if(current)route()
 })
+watch()
 load(fragmentCode())
 })();

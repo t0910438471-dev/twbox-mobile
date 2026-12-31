@@ -1,4 +1,4 @@
-// M8.29.3 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
+// M8.29.4 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
 ;(()=>{
 'use strict'
 const $=id=>document.getElementById(id),I=window.M8Insight,V=window.M8Vault
@@ -23,22 +23,20 @@ function leave(){
  popup.close();popup.replaceChildren()
 }
 popup.oncancel=e=>{e.preventDefault();if(!working)leave()}
-function showSettings(change=false){
- if(working)return
+function showSettings(){
+ if(working||registered&&error!=='auth'&&error!=='storage')return
  sanitize()
- const enter=!registered||change||error==='auth'||error==='storage'
- popup.innerHTML='<header><strong id="liveTitle">即時行情設定</strong><button type="button" id="liveDone" aria-label="關閉">×</button></header>'+
+
+ popup.innerHTML='<header><strong id="liveTitle">啟用即時行情</strong><button type="button" id="liveDone" aria-label="關閉">×</button></header>'+
   '<p class="lLabel">富果行情　·　基本方案</p><p id="liveMessage" role="status"></p>'+
-  (enter?'<section><p>已有行情金鑰可直接沿用。<a target="_blank" rel="noopener noreferrer" href="https://developer.fugle.tw/account/keys">查看我的金鑰 ↗</a></p>'+
+  '<section><p>已有行情金鑰可直接沿用。<a target="_blank" rel="noopener noreferrer" href="https://developer.fugle.tw/account/keys">查看我的金鑰 ↗</a></p>'+
    '<label for="liveKey">富果行情 API 金鑰</label><input type="password" id="liveKey" maxlength="2048" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="在這裡貼上一次">'+
-   '<button type="button" id="liveSave" class="lPrimary" disabled>驗證並儲存在此裝置</button></section>':
-   '<button type="button" class="lPrimary" id="liveRetry">'+(state==='ready'?'返回看盤':'重新連線')+'</button><button type="button" id="liveChange">更換行情金鑰</button>')+
-  ((registered||error==='storage')?'<button type="button" id="liveForget">清除此裝置的行情授權</button>':'')+
+   '<button type="button" id="liveSave" class="lPrimary" disabled>驗證並儲存在此裝置</button></section>'+
   '<small>金鑰在此瀏覽器或主畫面 App 加密保存，僅送富果驗證。訂閱時會傳送標的代號。僅限本人在可信裝置使用。</small>'+
   '<details><summary>曾經授權過？</summary><small>M8 裝置配對和行情授權分開。舊版行情只在當次連線有效。若用 iPhone 主畫面圖示，請從該圖示完成設定。不同瀏覽器、清除網站資料或撤銷金鑰後可能需重新設定。</small></details>'
  if(!popup.open)popup.showModal()
  $('liveDone').onclick=leave
- if(enter){
+ {
   const key=$('liveKey'),save=$('liveSave')
   key.oninput=()=>{save.disabled=!key.value.trim()||working||state==='connecting'}
   key.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save.click()}}
@@ -51,17 +49,7 @@ function showSettings(change=false){
    start(raw);raw=''
   }
  }
- if($('liveChange'))$('liveChange').onclick=()=>showSettings(true)
- if($('liveRetry'))$('liveRetry').onclick=()=>{const go=state!=='ready';leave();if(go)start()}
- if($('liveForget'))$('liveForget').onclick=async()=>{
-  if(working||!confirm('清除這個裝置的行情授權並停止連線？選股配對和帳本會保留。'))return
-  stop();busy(true);edit=false
-  try{
-   await (writes=writes.catch(()=>{}).then(()=>V.clear()))
-   registered=false;state='blank';error='';comm?.postMessage('clear');leave()
-  }catch{error='storage';state='blocked'}
-  finally{busy(false);paint()}
- }
+
  message()
 }
 function busy(flag){
@@ -139,6 +127,7 @@ function start(raw=''){
        }finally{busy(false)}
       }
       secret='';paint()
+      if(id===revision&&state==='ready')window.dispatchEvent(new Event('m8-day-ready'))
      },
      onFail:code=>{secret='';if(id===revision)failure(code)},
      onUpdate:data=>{
@@ -252,8 +241,8 @@ function stockHealth(root,{now,day,inGroup,idx,q,a,insight,allowed}){
  return {info,live:validTrade&&validBar&&m<805,older:!!(allowed&&(q.time<seen.trade||trial)),
   lag:!!(seen.bar>latest),connected}
 }
-const init='<div class="liveRail"><span class="liveStatus"></span><span class="liveBtns"><button type="button" data-live-mode hidden></button><button type="button" data-live-settings>行情設定</button></span></div><div class="liveHealth" role="group" aria-label="個股行情狀態" hidden><div><small>富果連線</small><b class="lLinkState" role="status"></b></div><div><small>最後成交</small><b class="lTradeAt"></b></div><div><small>5 分 K 收棒</small><b class="lBarAt"></b></div></div><div class="livePanel" hidden><div class="liveNumbers"></div><div class="liveCells"></div><div class="liveGraph"></div><div class="liveNote"></div></div>'
-let initialized=false,lastGroup='',previousDay=0
+const init='<div class="liveRail"><span class="liveStatus"></span><span class="liveBtns"><button type="button" data-live-settings hidden>啟用即時行情</button></span></div><div class="liveHealth" role="group" aria-label="個股行情狀態" hidden><div><small>富果連線</small><b class="lLinkState" role="status"></b></div><div><small>最後成交</small><b class="lTradeAt"></b></div><div><small>5 分 K 收棒</small><b class="lBarAt"></b></div></div><div class="livePanel" hidden><div class="liveNumbers"></div><div class="liveCells"></div><div class="stockBias" hidden></div><div class="liveTech techStrip" hidden></div><div class="liveGraph"></div><div class="liveNote"></div></div>'
+let bandOn=true,bandStep=5,initialized=false,lastGroup='',previousDay=0
 function mount(el,config){
  if(!el||!config?.s||!(/^(?:IX0001|IX0043|[0-9]{4,6}[A-Z]?)$/).test(config.s))return
  const group=config.group?.map(x=>x.s).join(',')||''
@@ -261,15 +250,14 @@ function mount(el,config){
  if(host!==el){
   if(host){host.parentElement?.classList.remove('liveOn');host.replaceChildren();host.hidden=true}
   host=el;el.hidden=false;el.classList.add('liveRoot');el.innerHTML=init;chartTag=''
-  el.querySelector('[data-live-settings]').onclick=()=>showSettings()
-  el.querySelector('[data-live-mode]').onclick=()=>{tab=tab==='live'?'day':'live';chartTag='';paint()}
+  el.querySelector('[data-live-settings]').onclick=()=>{if(registered&&state==='blocked'&&!['auth','storage'].includes(error))start();else showSettings()}
  }
  if(config.kind==='home'&&host.id==='liveHome'&&spec.kind!=='home')tab='live'
  if(changed){
   lastSeen=null;tab='live';pack=null;chartTag='';above=false;activeSymbol=config.s;lastGroup=group
  }
  spec=config
- if(changed)select()
+ if(changed){select();if(state==='blocked'&&registered&&error==='format')enqueue(500)}
  if(!initialized){initialized=true;if(document.hidden||closed)state='paused';else start()}else if(state==='paused'&&!closed&&!document.hidden&&!feed&&!delay)enqueue(1350)
  paint()
 }
@@ -309,9 +297,7 @@ function paintIndex({q,now,day,allowed,a,rows,health,insight,el}){
  if(rail.textContent!==headline)rail.textContent=headline
  rail.classList.toggle('lOn',!!(active&&on&&!q.final))
  rail.classList.toggle('lWait',!active&&on)
- const flip=host.querySelector('[data-live-mode]')
- flip.hidden=spec.kind==='start'
- flip.textContent=on?'看日線':'看分時'
+
  panel.hidden=!on
  host.parentElement?.classList.toggle('liveOn',on)
  const set=(k,html)=>{const e=el(k);if(e._render!==html){e.innerHTML=html;e._render=html}}
@@ -324,7 +310,7 @@ function paintIndex({q,now,day,allowed,a,rows,health,insight,el}){
   const reason=!I.sessionOpen(day)?'休市':minute<540?'開盤前':minute>=810?'已結束交易':minute>=805?'收盤集合競價':
    state==='blank'?'即時分析未啟用':retry?'暫停判讀 · 自動重連':state==='blocked'?'暫停判讀':
    state==='paused'?'暫停判讀':a?.tradingHalt?.isHalted?'暫停交易':allowed?'行情停更 · 暫停判讀':'等待指數更新'
-  const hint=!I.sessionOpen(day)||minute<540||minute>=805?'可切換日線查看收盤走勢':
+  const hint=!I.sessionOpen(day)||minute<540||minute>=805?'下一個交易時段自動更新':
    state==='blank'?'請從已授權的瀏覽器或桌面圖示開啟':error&&messages[error]?messages[error]:
    allowed?'等待新的富果報價':'取得即時報價後自動分析'
   panel.classList.add('indexPending')
@@ -398,7 +384,7 @@ function paint(){
  const now=Date.now(),day=I.day(now),idx=spec.s.startsWith('IX'),inGroup=!!spec.group?.length
  if(previousDay!==day){above=false;chartTag='';previousDay=day}
  const el=k=>host.querySelector('.live'+k)
- const cfg=host.querySelector('[data-live-settings]'),flip=host.querySelector('[data-live-mode]')
+ const cfg=host.querySelector('[data-live-settings]')
  const a=pack?.a||{},q=I.status(a,now)
  const allowed=state==='ready'&&!inGroup&&a.symbol===spec.s&&q.ready&&q.timeDay===day
  const rows=Array.isArray(pack?.rows)?pack.rows:[],session=pack?.session||dayAt(now)
@@ -408,7 +394,11 @@ function paint(){
  const text=state==='ready'&&error==='storage'?'暫用 · 未儲存':state==='ready'?inGroup?'富果 · 推薦追蹤':!I.sessionOpen(day)?'休市':q.ready?q.label+' · '+q.stamp:q.label==='待成交'?'已連線 · 等待成交':q.label:
   state==='checking'?'檢查行情授權…':state==='connecting'?'正在連線…':state==='paused'?'行情已暫停':state==='blocked'?(error==='auth'?'驗證未通過':error==='busy'?'其他分頁使用中':error==='limit'?'已達連線上限':error==='storage'?'無法存取授權':'行情中斷'):''
  const led=el('Status')
- cfg.textContent=state==='blank'?'啟用即時行情':error==='storage'?'檢查儲存':state==='blocked'?'檢查連線':'行情設定'
+ cfg.hidden=!(state==='blank'||state==='blocked'&&!delay||error==='storage')
+ cfg.textContent=state==='blank'?'啟用即時行情':error==='storage'||error==='auth'?'重新授權':'重新連線'
+ const biasBox=host.querySelector('.stockBias')
+ biasBox.hidden=true
+ el('Tech').hidden=idx||inGroup||!active
  cfg.disabled=state==='checking'||state==='connecting'
  host.classList.toggle('lIdle',state==='blank')
  if(idx&&!inGroup)return paintIndex({q,now,day,allowed,a,rows,health,insight,el})
@@ -417,8 +407,7 @@ function paint(){
  if(led.textContent!==status)led.textContent=status
  led.classList.toggle('lOn',health?health.live:state==='ready'&&!!(q.ok||inGroup))
  led.classList.toggle('lWait',!!health&&!health.live&&state!=='blank'&&state!=='paused')
- flip.hidden=!allowed||!!health?.older
- flip.textContent=tab==='live'?(spec.kind==='detail'?'收合分時':'看日線'):'看分時'
+
  host.parentElement?.classList.toggle('liveOn',!!active)
  el('Panel').hidden=!active
  if(inGroup)renderGroup()
@@ -436,6 +425,14 @@ function paint(){
  output('Numbers',(spec.kind==='detail'?'<b class="liveName">'+escape(spec.name)+' '+escape(spec.s)+'</b>':'')+'<strong class="livePrice '+tone(change)+'">'+num(q.price)+'</strong><span class="'+tone(change)+'">'+sign(change)+'<b>'+(ref?sign(delta)+'%':'')+'</b></span><small>'+escape(stamp(day))+' 富果</small>')
  const total=idx?a.total?.tradeValue/1e8:a.total?.tradeVolume
  output('Cells',pill('開盤',num(a.openPrice))+pill('最高',num(a.highPrice),'lRed')+pill('最低',num(a.lowPrice),'lGreen')+pill(idx?'成交額（億）':'總量（張）',num(total,0)))
+ if(q.ok&&!a.isTrial&&!a.tradingHalt?.isHalted){
+   const width=a.highPrice-a.lowPrice
+   const pos=good(width)&&good(a.lowPrice)&&q.price>=a.lowPrice&&q.price<=a.highPrice?(q.price-a.lowPrice)/width:null
+   const title=change==null?'等待參考價':pos==null?(change>0?'高於參考價':change<0?'低於參考價':'平盤'):pos>=.65&&change>0?'偏多':pos<=.35&&change<0?'偏空':'盤整'
+   biasBox.hidden=false
+   const content='<b class="'+(title==='偏多'?'lRed':title==='偏空'?'lGreen':'lGold')+'">'+(q.final?'收盤':'盤中')+' · '+title+'</b><small>'+(pos==null?'等待日內區間':'日內位置 '+Math.round(pos*100)+'%')+(ref?'　參考 '+num(ref):'')+'</small>'
+   if(content!==biasBox._render){biasBox.innerHTML=content;biasBox._render=content}
+ }
  const r=insight.r,show=insight.active&&insight.fresh&&!idx&&r.coverage
  const levels=show?[['箱頂',r.high,r.highOn,r.highConfirm,'lGold'],['防守',r.low,r.lowOn,r.lowConfirm,'lSky']].filter(x=>good(x[1])):[]
  const trail=insight.marks.slice(-3).reverse().map(x=>I.clock(x.minute)+' '+({up:'突破',back:'回箱',down:'收破防守'}[x.kind]||'')+' '+num(x.price)).join('　')
@@ -450,15 +447,24 @@ function paint(){
  }
  const brief=insight.short.map(x=>escape(x[0])+' '+escape(x[1])).join('　')
  output('Note','<div class="liveIdea"><b class="'+(insight.level==='up'?'lRed':insight.level==='down'?'lGreen':'lGold')+'">'+escape(insight.headline)+'</b>'+(insight.desc?'<small>'+escape(insight.desc)+'</small>':'')+'</div>'+ (label?'<div class="lLevels">'+label+'</div>':'')+note+(trail?'<p>'+trail+'</p>':'')+(when||brief?'<details><summary>'+(brief||'查看確認時間')+'</summary>'+(when?'<small>'+when+'</small>':'')+'<small>收棒確認。回箱先觀察，跌破最新確認低點才是防守警示。</small></details>':''))
- const tag=JSON.stringify([spec.s,ref,rows,insight.overlay,insight.active])
+ const tools=window.M8Tech,strip=el('Tech')
+ const bb=tools.intraday(rows,Math.floor((now+28800000)/60000)%1440,!!q.final,bandStep)
+ tools.controls(strip,{step:bandStep,enabled:bandOn,onToggle:v=>{bandOn=v;chartTag='';paint()},onStep:v=>{bandStep=v;chartTag='';paint()}})
+ const inspect=m=>{
+  let v=bb.at(-1)
+  if(m!=null)for(let i=bb.length-1;i>=0;i--){v=bb[i].minute<=m?bb[i]:null;if(v)break}
+  tools.readout(strip,v,v?tools.clock(v.minute):'',bandStep)
+ }
+ const tag=JSON.stringify([spec.s,ref,rows,insight.overlay,insight.active,bb.length,bandStep,bandOn])
  const graph=el('Graph')
  if(tag!==chartTag){
-  const view={...insight.overlay,highConfirm:r.highConfirm,lowConfirm:r.lowConfirm,marks:insight.marks.map(x=>({...x,plotMinute:x.minute===810?810:x.minute-1}))}
+  inspect(null)
+  const view={...insight.overlay,bands:bandOn?bb:[],onPoint:inspect,highConfirm:r.highConfirm,lowConfirm:r.lowConfirm,marks:insight.marks.map(x=>({...x,plotMinute:x.minute===810?810:x.minute-1}))}
   graph.classList.toggle('noBars',!rows.length)
   window.renderTape(graph,rows,ref,idx,view)
   chartTag=tag
  }
 }
-window.M8Live=Object.freeze({mount,detach})
+window.M8Live=Object.freeze({mount,detach,history:s=>state==='ready'&&s===spec.s&&!spec.group?.length?feed?.history?.(s):null})
 setInterval(()=>{if(state==='ready'&&!document.hidden)paint()},3000)
 })()

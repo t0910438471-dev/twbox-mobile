@@ -28,6 +28,8 @@ window.drawMarket=function(el,rows,opt={}){
   });
   const hasBar=r=>[r.o,r.h,r.l,r.c].every(price)&&r.l<=Math.min(r.c,r.o)&&r.h>=Math.max(r.c,r.o);
   const prices=data.flatMap(r=>candle&&hasBar(r)?[r.h,r.l]:price(r.c)?[r.c]:[]);
+  const bb=opt.bands||[];
+  for(const v of bb)if(valid(v?.mid))prices.push(v.upper,v.lower);
   const maxV=Math.max(0,...data.map(r=>valid(r.v)?r.v:0));
   let lo=Math.min(...prices),hi=Math.max(...prices);
   const span=Math.max(hi-lo,hi*.003,.02);
@@ -102,7 +104,7 @@ window.drawMarket=function(el,rows,opt={}){
       if(inside)tags+=line(L,b,R,b,c,'5 4',.7);
       tags+=box(L,pY-9,str.length*6.8+13,18,'#10151e',4,.96)+label(L+5,pY+4,str,c,'start',11,600);
     }
-    host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:100%;overflow:hidden;pointer-events:none"><defs><linearGradient id="${id}" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="#647d9b" stop-opacity=".23"/><stop offset="1" stop-color="#647d9b" stop-opacity=".015"/></linearGradient></defs>${bg}<path d="${area}" fill="url(#${id})"/>${bars}${path}${curve}<path d="${avg}" stroke="${gold}" fill="none" stroke-width="1.6" stroke-linejoin="round"/>${tags}${axis}<g data-readout=""></g></svg>`;
+    host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:100%;overflow:hidden;pointer-events:none"><defs><linearGradient id="${id}" x1="0%" x2="0%" y1="0%" y2="100%"><stop stop-color="#647d9b" stop-opacity=".23"/><stop offset="1" stop-color="#647d9b" stop-opacity=".015"/></linearGradient></defs>${bg}<path d="${area}" fill="url(#${id})"/>${bb.length?window.M8Tech.paths(bb,x,y):''}${bars}${path}${curve}<path d="${avg}" stroke="${gold}" fill="none" stroke-width="1.6" stroke-linejoin="round"/>${tags}${axis}<g data-readout=""></g></svg>`;
     const readout=host.querySelector('[data-readout]');
     fromEvent=e=>clamp(Math.floor(((e.clientX-host.getBoundingClientRect().left)*W/host.getBoundingClientRect().width-L)/step),0,n-1);
     renderSelection=()=>{

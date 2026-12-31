@@ -30,6 +30,8 @@
   const target={pinned:old?.pinned??null}
   active.set(el,target)
   const hasRef=num(ref)&&ref>0,prices=data.map(p=>p.close),last=data.length-1
+  const bands=overlay?.bands||[]
+  for(const v of bands)if(num(v.mid))prices.push(v.upper,v.lower)
   const min=Math.min(...prices),max=Math.max(...prices),vol=data.some(p=>p.volume!=null),maxVol=Math.max(...data.map(p=>p.volume||0))
   const center=hasRef?ref:(min+max)/2,delta=Math.max(max-center,center-min)
   // 僅作疊圖，不推算或改寫策略。只接受可對到已收到報價的分鐘。
@@ -91,6 +93,7 @@
     html+='<rect x="'+(right+6)+'" y="'+(q.cy-15)+'" width="'+(w-right-6)+'" height="30" rx="5" fill="'+q.c+'" fill-opacity=".13" />'
     html+='<g font-weight="650" font-size="11">'+label(cx,q.cy-3,q.outside+q.name,q.c,'middle')+label(cx,q.cy+10,fmt(q.v),q.c,'middle')+'</g></g>'
    }
+   if(bands.length)html+=window.M8Tech.paths(bands,i=>x(bands[i].minute),y)
    const runs=[]
    data.forEach((p,i)=>{
     if(!i||p.minute!==data[i-1].minute+1)runs.push([])
@@ -155,6 +158,7 @@
     const p=data[i],xx=x(p.minute),yy=y(p.close),c=color(p.close)
     if(current===i)return
     current=i
+    overlay?.onPoint?.(i===last&&target.pinned==null?null:p.minute)
     const change=hasRef?(p.close/ref-1)*100:null
     const rate=hasRef?(change>0?'+':'')+fmt(change)+'%':''
     const price=fmt(p.close)+(isIndex?' 點':' 元')

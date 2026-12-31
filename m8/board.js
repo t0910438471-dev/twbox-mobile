@@ -63,8 +63,8 @@
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article>
     <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('hot','熱門')}${button('track','推薦')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.29.1</span><details><summary>資料與判讀</summary>
-    <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。盤中讀價只比較價格位置，不產生收棒訊號。</p>
+    <footer class="pFoot"><span>M8.29.2</span><details><summary>資料與判讀</summary>
+    <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。富果連線與成交分開顯示。盤中成交超過 90 秒未更新即暫停判讀。收棒時間採台北時間，只計完整的五分 K。試撮與暫停交易不發訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
     <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" enterkeyhint="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
   function bindQuote(){
@@ -97,7 +97,7 @@
    }
    if(!list.length){body.innerHTML='<div class="pEmpty">'+(group==='mine'?'點個股旁的星號加入自選。':day(summary?.date)+' 已完成掃描，無入選。')+'</div>';return}
    const label=group==='track'?day(summary.date).slice(5)+' 入選 · 當日收盤':group==='hot'?(stocks.length?'上市成交量 × 收盤價':'常用個股'):'我的自選'
-   body.innerHTML='<div class="pMeta"><span>'+label+'</span><span>'+(group==='track'?'防守':stocks.length?day(daily.breadth?.date||daily.rows?.at(-1)?.d).slice(5)+' 漲跌幅':'')+'</span></div>'+list.map(s=>{
+   body.innerHTML='<div class="pMeta"><span>'+label+'</span><span>'+(group==='track'?'防守':stocks.length?day(daily.breadth?.date||daily.rows?.at(-1)?.d).slice(5)+' 收盤':'收盤價 · 漲跌幅')+'</span></div>'+list.map(s=>{
     const item=group==='track'?summary.items.find(x=>x.s===s):stocks.find(x=>x.s===s)||local?.quote(s)||(s===selected?analysis.q:null)
     const name=item?.name||book.get(s)?.[0]||s
     if(!item)return button(s,'<span><b>'+escape(name)+'</b><small>'+s+'</small></span><small>個股分析</small><em>›</em>','pRow')

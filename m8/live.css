@@ -80,3 +80,43 @@
 }
 
 .liveRoot .liveNumbers .liveName{width:100%;font-size:17px}.pGrid:has(#bHero.liveOn>.pNoData) #bRead{display:none}
+
+/* 個股行情。連線、個股成交、已收棒分別顯示。 */
+.liveRoot .liveHealth{
+ display:grid;grid-template-columns:1fr 1.08fr 1fr;align-items:center;
+ border:1px solid #303944;border-radius:12px;background:#131922;
+ overflow:hidden;margin:4px 0 13px;padding:10px 0;line-height:1.25;
+ font-variant-numeric:tabular-nums
+}
+.liveHealth>div{display:grid;gap:5px;min-width:0;text-align:center}
+.liveHealth>div+div{border-left:1px solid #333c48}
+.liveRoot .liveHealth small{font-size:13px;color:#acb9c9;font-weight:500}
+.liveRoot .liveHealth b{color:#f4f6fa;font-size:18px;font-weight:650;letter-spacing:.15px;white-space:nowrap}
+.liveRoot .liveHealth .lLinkState{font-size:16px;align-self:center}
+.liveRoot .liveHealth .lLinkState:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;vertical-align:2px;margin-right:6px}
+.liveRoot .liveHealth[data-link=ok] .lLinkState{color:#62e0b4}
+.liveRoot .liveStatus.lWait,.liveRoot .liveHealth[data-link=wait] .lLinkState,
+.liveRoot .liveHealth[data-trade=wait] .lTradeAt,.liveRoot .liveHealth[data-bar=wait] .lBarAt{color:#ffd383}
+.liveRoot .liveHealth[data-link=off] .lLinkState,.liveRoot .liveHealth[data-trade=off] .lTradeAt,.liveRoot .liveHealth[data-bar=off] .lBarAt{color:#aab7c7}
+#liveDetail.lIdle.lStock{display:block}
+#liveDetail.lStock{padding-inline:clamp(6px,2vw,16px)}
+.liveRoot.lStock .liveRail{row-gap:4px}
+.liveRoot.lStock .liveBtns{margin-left:auto}
+.liveRoot.lStock .liveRail .liveStatus:before{display:none}
+.liveRoot.lStock .liveStatus{font-weight:590}
+.liveRoot.lStock.lIdle .liveRail{margin-bottom:6px}
+@media(max-width:650px){
+ .liveRoot .liveHealth{margin:5px 0 10px;padding:9px 0}
+ .liveRoot .liveHealth small{font-size:12px}
+ .liveRoot .liveHealth b{font-size:clamp(15px,4.4vw,18px)}
+ .liveRoot .liveHealth .lLinkState{font-size:14px}
+ .liveRoot.lStock .liveRail button{font-size:12px;padding:4px 8px;min-height:40px}
+ .liveRoot.lStock .liveBtns{gap:4px}
+ .liveRoot.lStock .liveRail .liveStatus{font-size:12px}
+}
+@media(max-width:355px){
+ .liveRoot.lStock .liveRail .liveStatus{font-size:11px}
+ .liveRoot.lStock .liveRail button{padding-inline:6px}
+ .liveRoot .liveHealth small{font-size:11px}
+ .liveRoot .liveHealth .lLinkState{font-size:13px}
+}

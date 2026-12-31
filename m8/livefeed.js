@@ -19,7 +19,8 @@
     let symbol = 'IX0001', secret = '', ws = null, auth = false
     let session = date(Date.now()), opened = 0, heard = 0, lastSent = 0
     let tick, paint, errorTimer, restTimer, abortTimer, pending
-    let tried = false, lastRequest = -Infinity
+    let tried = false, lastRequest = -Infinity, checkedThrough = 539, lastRepair = -Infinity
+    let activeFrom = 0, candleProgress = 0, newestMinute = 0, tradeProgress = 0
     const wanted = new Map(), channels = new Map(), bars = new Map(), quotes = new Map()
 
     function resetSeries() {
@@ -29,6 +30,9 @@
       pending?.abort()
       pending = null
       tried = false
+      checkedThrough = 539
+      lastRepair = -Infinity
+      activeFrom = candleProgress = newestMinute = tradeProgress = 0
       bars.clear()
     }
     function roll() {
@@ -45,7 +49,7 @@
       if (!auth) return
       roll()
       lastSent = Date.now()
-      onUpdate({symbol, session, a: quotes.get(symbol) || {}, quotes: new Map(quotes),
+      onUpdate({symbol, session, a: quotes.get(symbol) || {}, quotes: new Map(quotes), repairing: !!pending,
         rows: [...bars.values()].sort((x, y) => x.minute - y.minute)})
     }
     function queue() {
@@ -74,7 +78,7 @@
     }
 
     // 指數可只有收盤與成交金額。成交金額缺收盤的分鐘不補造點位。
-    function candles(d, fillOnly) {
+    function candles(d, fillOnly, fromRest = false) {
       if (!symbol || d?.symbol !== symbol || (d.timeframe != null && String(d.timeframe) !== '1')) return
       if (!trading(session) || (Array.isArray(d.data) && d.date && d.date !== session)) return
       const isIndex = symbol.startsWith('IX')
@@ -92,6 +96,11 @@
         if (low != null && (!price(low) || low > Math.min(open ?? close, close))) continue
         const old = bars.get(m)
         if (old && (fillOnly || volume < old.volume)) continue
+        // 補查有助於補齊舊資料，但不能證明串流還在前進。
+        if (!fromRest && (ms > newestMinute || (ms === newestMinute && old && volume > old.volume))) {
+          newestMinute = ms
+          candleProgress = Math.min(Date.now(), ms + 59999)
+        }
         bars.set(m, {minute: m, open, high, low, close, volume, isIndex})
       }
     }
@@ -119,29 +128,61 @@
         }
       }
       quotes.set(d.symbol, d)
+      if (d.symbol === symbol) {
+        const q = window.M8Insight?.status(d, now)
+        if (q?.ready && !paused(d)) tradeProgress = Math.max(tradeProgress, q.time)
+      }
     }
 
-    // 快照不保證送達，也可能只有最新一根。等快照後仍缺已過的分鐘才補查一次。
-    function gaps() {
-      const end = Math.min(811, minute(Date.now()))
-      for (let m = 540; m < end; ++m) {
+    const paused = a => a?.tradingHalt?.isHalted || a?.isTrial || a?.isDelayedOpen || a?.isDelayedClose || a?.isClose
+    function subscribed(channel) {
+      const v = channels.get(channel + '/' + symbol)
+      return v?.id != null && !v.leaving
+    }
+    // 只看當前個股實際成交與分鐘串流。心跳、委託簿或其他標的不延後逾時。
+    function stalled(now) {
+      const m = minute(now)
+      if (!auth || !symbol || symbol.startsWith('IX') || !subscribed('aggregates') || !subscribed('candles') ||
+          !trading(session) || m < 540 || m >= 805 || paused(quotes.get(symbol))) {
+        activeFrom = 0
+        return false
+      }
+      if (!activeFrom) activeFrom = now
+      return now - Math.max(activeFrom, tradeProgress) >= 120000 ||
+        now - Math.max(activeFrom, candleProgress) >= 120000
+    }
+    // 第一次補當日快照。往後只檢查已過寬限期的分鐘，同一舊缺格不觸發無止境的查詢。
+    function gaps(from, end) {
+      for (let m = from; m <= end; ++m) {
         if (!symbol.startsWith('IX') && m >= 805 && m < 810) continue
         if (!bars.has(m)) return true
       }
       return false
     }
     function schedule() {
-      const sub = channels.get('candles/' + symbol)
-      if (!auth || !symbol || !sub || sub.id == null || sub.leaving || tried || restTimer != null ||
+      if (!auth || !symbol || !subscribed('candles') || restTimer != null || pending ||
           !trading(session) || minute(Date.now()) < 541 || typeof fetch !== 'function' ||
           typeof AbortController !== 'function') return
+      const sub = channels.get('candles/' + symbol)
+      const now = Date.now(), m = minute(now)
+      const end = Math.min(810, m - (now % 60000 < 15000 ? 2 : 1))
+      if (tried) {
+        if (symbol.startsWith('IX') || end <= checkedThrough || now - lastRepair < 60000 ||
+            m >= 805 || paused(quotes.get(symbol))) return
+        if (!gaps(checkedThrough + 1, end)) { checkedThrough = end; return }
+      }
       restTimer = setTimeout(async () => {
         restTimer = null
         if (roll() || !auth || sub.leaving || sub.symbol !== symbol || !trading(session)) return
+        const first = !tried
+        if (!first && (minute(Date.now()) >= 805 || paused(quotes.get(symbol)))) return
         tried = true
-        if (!gaps()) return
+        const from = checkedThrough + 1
+        checkedThrough = Math.max(checkedThrough, end)
+        if (!gaps(from, first ? Math.min(810, minute(Date.now()) - 1) : end)) return
         const controller = pending = new AbortController()
-        lastRequest = Date.now()
+        lastRepair = lastRequest = Date.now()
+        queue()
         abortTimer = setTimeout(() => controller.abort(), 8500)
         try {
           const response = await fetch(REST + sub.symbol, {
@@ -151,14 +192,14 @@
           if (!response.ok || response.redirected || pending !== controller) return
           const body = await response.json()
           if (pending !== controller || controller.signal.aborted || roll() || !Array.isArray(body?.data)) return
-          candles(body, true)
-          queue()
+          candles(body, true, true)
         } catch {
-          // 補查失敗時保留即時資料與缺格，避免誤判為完整行情。
+          // 不補造分鐘。持續停更交由獨立的串流檢查處理。
         } finally {
           if (pending === controller) {
             clearTimeout(abortTimer)
             pending = null
+            queue()
           }
         }
       }, Math.max(1500, lastRequest + 2500 - Date.now()))
@@ -255,6 +296,7 @@
           for (const saved of v.early.splice(0)) packet(saved)
         }
         sync()
+        if (auth && stalled(Date.now())) return fail('stale')
       } else if (m.event === 'snapshot' || m.event === 'data') packet(m)
     }
     function connect(value) {
@@ -290,6 +332,7 @@
           if ((v.id == null || v.leaving) && now - v.since >= 18000) return fail('timeout')
         }
         if (roll() || now - lastSent >= 4000) queue()
+        if (stalled(now)) return fail('stale')
         schedule()
       }, 1000)
     }

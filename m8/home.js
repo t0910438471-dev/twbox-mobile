@@ -277,7 +277,7 @@
     const warning=data.scanIssue||data.quoteWarning || (+data.quotes?.date>data.date&&!feed?'最新行情尚未通過日期或資料檢查。':'')
     el.innerHTML=`<header class="mh-header"><div class="mh-wrap mh-line">
       <strong class="mh-logo">M8</strong><span class="mh-brand">台股智慧分析</span>
-      <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="picks" type="button">推薦</button></nav>
+      <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="picks" type="button">推薦</button><a class="tapeNav" href="./quotes/">看盤</a></nav>
       <button type="button" data-search class="mh-find" aria-label="搜尋股票">${icon('search')}<span>輸入股票代號或名稱</span></button>
       <button type="button" data-sync title="重新同步" aria-label="重新同步">${icon('sync')}<span>重新同步</span></button>
     </div></header>
@@ -288,7 +288,7 @@
         <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
       <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>M8.25 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.26 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`

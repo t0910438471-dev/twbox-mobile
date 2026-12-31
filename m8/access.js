@@ -163,9 +163,10 @@ function welcome(message='',retry=false) {
  out.hidden=false
  out.innerHTML=`<main class="unlock">
   <div class="m8brand"><b>M8</b> 台股智慧分析</div>
+  <a class="tapeOpen" href="./quotes/">即時看盤<span>免配對進入　›</span></a>
   <section>
    <div class="shield"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg></div>
-   <h1>${retry?'暫時無法讀取':'配對這台裝置'}</h1>
+   <h1>${retry?'暫時無法讀取':'配對盤後分析'}</h1>
    <p id="pairMessage" role="status" aria-live="polite"></p>
    <div class="pairButtons">
     <button type="button" id="scanPair"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20"/></svg>掃描配對碼</button>
@@ -186,7 +187,7 @@ function welcome(message='',retry=false) {
     <p>手機主畫面與瀏覽器可能各自儲存配對。請從主畫面圖示開啟 M8，再在這裡配對一次。請勿轉傳配對碼。</p>
    </details>
   </section>
-  <footer>M8.25　·　請勿分享配對碼</footer>
+  <footer>M8.26　·　請勿分享配對碼</footer>
  </main>`
  say(message||'在電腦開啟 M8，點「手機配對」，再從這裡掃描 QR 碼。',!!message)
  el('retry').onclick=()=>load()
@@ -294,11 +295,12 @@ window.openStock=(s,date)=>{
  window.webTarget={s,date}
  window.webSnapshot=f=>f==='catalog.json'?snapshot.catalog:snapshot.stocks[/^data\/(\d{4})\.json$/.exec(f)?.[1]]
  home.hidden=true;page.hidden=false
- page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><i>M8</i></nav><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
+ page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">即時看盤</a></nav><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
+ el('tapeStock').href='./quotes/#'+encodeURIComponent(s)
  el('toHome').onclick=()=>history.back()
  history.pushState({stock:s},'',location.pathname);scrollTo(0,0)
 }
-window.stockChanged=(s,d)=>{if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
+window.stockChanged=(s,d)=>{if(el('tapeStock')&&/^\d{4}$/.test(s))el('tapeStock').href='./quotes/#'+s;if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
 addEventListener('popstate',()=>{if(current)showMarket()})
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(el('cameraPane')&&!el('cameraPane').hidden)say('已停止掃描，請按「掃描配對碼」重試。');clearSensitive()}

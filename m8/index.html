@@ -14,13 +14,13 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; worker-src blob:; connect-src 'self' https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/m8-daily/ https://openapi.twse.com.tw https://www.twse.com.tw https://openapi.tpex.org.tw https://www.tpex.org.tw; script-src 'self'; frame-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; worker-src blob:; connect-src 'self' wss://api.fugle.tw/marketdata/v1.0/stock/streaming https://api.fugle.tw/marketdata/v1.0/stock/intraday/ https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/m8-daily/ https://openapi.twse.com.tw https://www.twse.com.tw https://openapi.tpex.org.tw https://www.tpex.org.tw; script-src 'self'; frame-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="access.css?v=825">
-  <title>M8.28｜台股智慧分析</title>
+  <title>M8.29｜台股智慧分析</title>
   <link rel="stylesheet" href="home.css?v=825">
 <style>.mh-header nav .tapeNav,.backBar .tapeNav{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#f6ce75;font-size:15px;font-weight:650;min-width:56px;min-height:44px;white-space:nowrap}.backBar .tapeNav{border:1px solid #56472c;border-radius:9px;padding-inline:8px}@media(max-width:385px){.mh-header nav button{min-width:44px}.mh-header nav{margin-left:0}.mh-header .mh-wrap{gap:1px}.mh-header .mh-find,.mh-header [data-sync]{width:40px}.backBar .tapeNav{font-size:14px;padding-inline:5px}}.followLink{display:inline-flex;align-items:center;font-weight:600;min-height:42px;color:#ffda87;text-decoration:none;font-size:14px;border-radius:8px;padding:3px 9px;background:#f6ce7510} @media(max-width:370px){.followLink{font-size:13px;padding:3px 5px}}</style>
-<link rel="stylesheet" href="./board.css?v=828">
-<link rel="stylesheet" href="./capture.css?v=828"></head>
+<link rel="stylesheet" href="./board.css?v=829">
+<link rel="stylesheet" href="./capture.css?v=829"><link rel="stylesheet" href="./live.css?v=829"></head>
 <body><aside id="scanProgress" hidden aria-live="polite"><strong></strong><progress max="1"></progress></aside><div id="noticeM8" hidden role="status"></div>
   <div id="access">
     <p class="mh-loading" role="status"><strong>M8</strong>讀取行情中…</p>
@@ -29,15 +29,21 @@
   <div id="home" hidden></div>
   <div id="stockPage" hidden></div>
   <script defer src="jsQR.js?v=825"></script>
-  <script src="home.js?v=828"></script>
+  <script src="home.js?v=829"></script>
   <script src="latest.js?v=825"></script>
   <script src="edition.js?v=825"></script><script src="device.js?v=825"></script>
-  <script src="quotes/local.js?v=828"></script>
-  <script src="./marketfeed.js?v=828"></script>
-<script src="./chart.js?v=828"></script>
-<script src="./reader.js?v=828"></script>
-<script src="./capture.js?v=828"></script>
-<script src="./board.js?v=828"></script>
-  <script src="access.js?v=828"></script>
+  <script src="quotes/local.js?v=829"></script>
+  <script src="./marketfeed.js?v=829"></script>
+<script src="./chart.js?v=829"></script>
+<script src="./reader.js?v=829"></script>
+<script src="./capture.js?v=829"></script>
+<script src="quotes/intraday.js?v=829"></script>
+<script src="quotes/insight.js?v=829"></script>
+<script src="quotes/plot.js?v=829"></script>
+<script src="./vault.js?v=829"></script>
+<script src="./livefeed.js?v=829"></script>
+<script src="./live.js?v=829"></script>
+<script src="./board.js?v=829"></script>
+  <script src="access.js?v=829"></script>
 </body>
 </html>

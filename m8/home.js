@@ -104,7 +104,7 @@
     const secondary = Array.isArray(m.reasons)?m.reasons.slice(1).map(esc).join(' · '):''
     return `<section id="mh-market" class="mh-card" aria-label="大盤分析">
       ${archive?`<div class="mh-archived">${date(m.d,true)} 本機分析</div>`:''}
-      <div class="mh-market-top">
+      <div id="liveHome"></div><div class="mh-market-top">
         <div>
           <div class="mh-heading"><h1>${archive?'當時指數':'加權指數'}</h1><b class="mh-regime">${esc(env.regime)}</b></div>
           <div class="mh-quote ${tone(delta)}"><strong>${fmt(m.c)}</strong><span>${sign(delta)}<b>${pct(env.delta)}</b></span></div>
@@ -288,7 +288,7 @@
         <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
       <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>M8.28 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.29 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
@@ -298,8 +298,9 @@
     const info=$('.deviceSummary')
     const grid=$('.mh-grid')
     if(info&&grid)grid.after(info)
+    window.M8Live?.mount($('#liveHome'),{s:'IX0001',kind:'home'})
     const head=$('#mh-market .mh-heading')
-    if(head){const c=document.createElement('a');c.className='followLink';c.href='./quotes/';c.textContent='盤中分析 ›';head.append(c)}
+    if(head){const c=document.createElement('a');c.className='followLink';c.href='./quotes/';c.textContent='看盤 ›';head.append(c)}
     const error=$('.mh-error')
     let timer
     async function run(button,action) {

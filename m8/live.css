@@ -1,0 +1,82 @@
+.liveRoot,#liveSettings{font:15px/1.5 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;color:#eff2f5;--lt:#a8b5c5;--lg:#fad17c;--lb:#303743;--lp:#171d26}
+.liveRoot [hidden],#liveSettings [hidden],.liveRoot[hidden]{display:none!important}
+.liveRoot * ,#liveSettings *{box-sizing:border-box}
+.liveRoot .lRed{color:#ff626c}.liveRoot .lGreen{color:#32daa3}.liveRoot .lGold{color:var(--lg)}.liveRoot .lSky{color:#70d6ff}
+.liveRoot .liveRail,.liveRoot .liveBtns,.liveRoot .liveNumbers,.liveRoot .liveIdea,.liveRoot .lLevels,#liveSettings header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.liveRoot .liveRail{min-height:44px;gap:4px;flex-wrap:wrap}
+.liveRoot .liveStatus,.liveRoot small,#liveSettings small{color:var(--lt);font-size:13px}
+.liveStatus.lOn{color:#5ed9b1}
+.liveStatus.lOn:before,.liveRoot.lIdle button[data-live-settings]:before{display:inline-block;content:'';width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:6px;vertical-align:2px}
+.liveRoot .liveBtns{gap:6px}
+.liveRoot .liveRail button,#liveSettings button{font:inherit;font-size:14px;cursor:pointer;border:1px solid #343b46;min-height:39px;color:#dde8f5;background:#1b2029;border-radius:10px;padding:7px 12px}
+.liveRoot .liveRail [data-live-mode],.liveRoot.lIdle .liveRail button[data-live-settings]{color:var(--lg);background:#292317;border-color:#544429}
+.liveRoot .liveRail button:disabled,#liveSettings button:disabled{opacity:.6;cursor:default}
+.liveRoot.lIdle .liveRail{justify-content:flex-start}
+.liveRoot.lIdle .liveStatus{display:none}
+.liveRoot .liveNumbers{justify-content:flex-start;gap:16px;flex-wrap:wrap;margin:6px 0 12px;line-height:1.15}
+.liveRoot .liveNumbers strong{font-size:clamp(37px,4.6vw,65px);letter-spacing:-1px;font-weight:680}
+.liveRoot .liveNumbers span{display:grid;gap:4px;font-size:clamp(16px,1.7vw,22px);font-weight:620}
+.liveRoot .liveNumbers small{margin-left:auto}
+.liveRoot .liveCells{border-block:1px solid var(--lb);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 0}
+.liveRoot .liveCells span{display:grid;gap:3px}
+.liveRoot .liveCells b{font-size:clamp(16px,1.36vw,20px)}
+.liveRoot .liveGraph{height:clamp(280px,32vh,390px);margin:8px 0}
+.liveRoot .liveGraph.noBars{height:70px}
+.liveRoot .liveNote{border-radius:13px;padding:14px 17px;background:linear-gradient(115deg,#252116,#15191f 95%);border:1px solid #483f2b;margin:10px 0}
+.liveRoot .liveIdea,.liveRoot .lLevels{flex-wrap:wrap;row-gap:3px}
+.liveRoot .liveIdea>b{font-size:19px}
+.liveRoot .lLevels{justify-content:flex-start;column-gap:24px;margin-top:6px}
+.liveRoot .liveNote p,.liveRoot .liveNote details{font-size:14px;margin:6px 0 0;color:#c7d2e0}
+.liveRoot .liveNote summary{cursor:pointer}
+.liveRoot .liveNote small,#liveSettings small{display:block}
+#bHero.liveOn>.pQuote,#bHero.liveOn>.pStats,#bHero.liveOn>.pTools,#bHero.liveOn>#bPlot,#bHero.liveOn>.pNoData,#bHero.liveOn>.pLinks,#bHero.liveOn>.pHead .pDate,#mh-market.liveOn>.mh-market-top,#mh-market.liveOn>.mh-history,#mh-market.liveOn>#mh-plot{display:none!important}
+#mh-market .liveRoot{margin-bottom:8px}
+#mh-market.liveOn .liveStatus:before{display:none}
+#mh-market.liveOn .liveStatus:after{content:' · 加權指數';color:#f2f5fa;font-weight:700}
+#liveDetail{padding-top:5px;max-width:910px;margin:auto}
+#liveDetail .liveGraph{height:234px}
+#liveDetail.lIdle{display:none}
+#liveDetail .liveNumbers strong{font-size:36px}
+#liveSettings{box-sizing:border-box;width:min(435px,94vw);margin:auto;background:#12171f;border:1px solid #353e4c;border-radius:19px;padding:20px 22px;max-height:90dvh;overflow:auto;color-scheme:dark;box-shadow:0 20px 100px #0009}
+#liveSettings::backdrop{background:#020408c9;backdrop-filter:blur(4px)}
+#liveSettings header strong{font-size:21px}
+#liveSettings header button{font-size:26px;padding:0 10px;background:none;border:none;color:#c4cfdd}
+#liveSettings .lLabel{color:var(--lg);font-size:14px}
+#liveSettings p{line-height:1.6;margin:5px 0 13px}
+#liveSettings a{color:var(--lg);display:inline-block}
+#liveSettings label{font-weight:620}
+#liveSettings input{display:block;width:100%;margin:7px 0 13px;min-height:49px;border:1px solid #536077;border-radius:10px;padding:12px;background:#0c1016;color:white;font-size:16px}
+#liveSettings button:not(#liveDone){width:100%;margin-bottom:10px;min-height:45px;font-weight:650;font-size:16px}
+#liveSettings button.lPrimary{background:linear-gradient(115deg,#ffda8a,#eeb957);color:#171209;border-color:transparent}
+#liveSettings #liveForget{color:#ff9d9d;background:none;border:none}
+#liveSettings small{line-height:1.65;margin-block:7px}
+#liveSettings details{margin-top:10px;color:var(--lt);cursor:pointer}
+#bStocks .lRisk{color:var(--lg);font-size:12px;white-space:normal}
+.liveRoot .liveRail button:focus-visible,#liveSettings :focus-visible{outline:2px solid #ffc969;outline-offset:2px}
+#bHero>.pLinks{margin-top:8px;padding-top:8px}
+#bHero .pLinks>*{min-height:38px!important;font-size:14px!important}
+@media(max-width:650px){
+ .liveRoot .liveRail button{font-size:13px;padding:5px 9px}
+ .liveRoot .liveNumbers strong{font-size:clamp(28px,9.3vw,44px)}
+ .liveRoot .liveNumbers{gap:8px}
+ .liveRoot .liveNumbers span{font-size:15px}
+ .liveRoot small,.liveRoot .liveStatus,.liveRoot .liveCells small{font-size:12px}
+ .liveRoot .liveCells b{font-size:clamp(11px,3.55vw,17px)}
+ .liveRoot .liveCells{padding:9px 0}
+ .liveRoot .liveGraph{height:clamp(235px,32svh,310px)}
+ .liveRoot .liveNote{padding:10px 12px}
+ .liveRoot .liveIdea>b{font-size:17px}
+ .liveRoot .liveNote p,.liveRoot .lLevels{font-size:13px}
+ #liveSettings{padding:16px}
+ #mh-market.liveOn .liveStatus:after{display:none}
+ #mh-market.liveOn .liveStatus:before{display:block;background:none;width:auto;height:auto;content:'加權指數';color:#f1f4fa;font-weight:680;font-size:17px}
+}
+@media(max-width:355px){
+ .liveRoot .liveRail button{font-size:12px;padding:5px 7px}
+ .liveRoot .liveNumbers small{font-size:11px}
+ .liveRoot .liveStatus{font-size:11px}
+ .liveRoot .liveCells small{font-size:10px}
+ .liveRoot .liveNumbers{gap:6px}
+}
+
+.liveRoot .liveNumbers .liveName{width:100%;font-size:17px}.pGrid:has(#bHero.liveOn>.pNoData) #bRead{display:none}

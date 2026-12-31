@@ -1,0 +1,290 @@
+// M8.29 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
+;(()=>{
+'use strict'
+const $=id=>document.getElementById(id),I=window.M8Insight,V=window.M8Vault
+const good=x=>Number.isFinite(x)&&x>0
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—'
+const sign=n=>Number.isFinite(n)?(n>0?'+':'')+num(n):'—'
+const tone=n=>n>0?'lRed':n<0?'lGreen':''
+const dayAt=t=>new Date(t+28800000).toISOString().slice(0,10)
+const stamp=d=>d?String(d).slice(4,6)+'/'+String(d).slice(-2):''
+const messages={auth:'行情驗證未通過，請檢查原金鑰是否有效。',limit:'連線或訂閱已滿，請關閉其他行情分頁或裝置，再試一次。',offline:'行情連線中斷，等待重新連線。',timeout:'富果回應逾時，等待重新連線。',format:'行情資料未通過檢查，已停止判讀。',storage:'此環境無法儲存授權，請使用一般瀏覽模式並允許網站資料。',busy:'另一個 M8 分頁正在看盤。請回到該分頁，或先關閉後重連。'}
+let host,spec={},feed,revision=0,registered=false,state='checking',error='',pack=null,delay,release,edit=false,writes=Promise.resolve(),working=false
+let retries=0,activeSymbol='',tab='live',chartTag='',closed=false,comm,above=false
+const popup=document.createElement('dialog')
+popup.id='liveSettings'
+popup.setAttribute('aria-labelledby','liveTitle')
+document.body.append(popup)
+const sanitize=()=>{const input=$('liveKey');if(input)input.value=''}
+function leave(){
+ sanitize()
+ if(edit&&state==='connecting'&&!working){stop();state=registered?'paused':'blank';edit=false;paint()}
+ popup.close();popup.replaceChildren()
+}
+popup.oncancel=e=>{e.preventDefault();if(!working)leave()}
+function showSettings(change=false){
+ if(working)return
+ sanitize()
+ const enter=!registered||change||error==='auth'||error==='storage'
+ popup.innerHTML='<header><strong id="liveTitle">即時行情設定</strong><button type="button" id="liveDone" aria-label="關閉">×</button></header>'+
+  '<p class="lLabel">富果行情　·　基本方案</p><p id="liveMessage" role="status"></p>'+
+  (enter?'<section><p>已有行情金鑰可直接沿用。<a target="_blank" rel="noopener noreferrer" href="https://developer.fugle.tw/account/keys">查看我的金鑰 ↗</a></p>'+
+   '<label for="liveKey">富果行情 API 金鑰</label><input type="password" id="liveKey" maxlength="2048" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="在這裡貼上一次">'+
+   '<button type="button" id="liveSave" class="lPrimary" disabled>驗證並儲存在此裝置</button></section>':
+   '<button type="button" class="lPrimary" id="liveRetry">'+(state==='ready'?'返回看盤':'重新連線')+'</button><button type="button" id="liveChange">更換行情金鑰</button>')+
+  ((registered||error==='storage')?'<button type="button" id="liveForget">清除此裝置的行情授權</button>':'')+
+  '<small>金鑰在此瀏覽器或主畫面 App 加密保存，僅送富果驗證。訂閱時會傳送標的代號。僅限本人在可信裝置使用。</small>'+
+  '<details><summary>曾經授權過？</summary><small>M8 裝置配對和行情授權分開。舊版行情只在當次連線有效。若用 iPhone 主畫面圖示，請從該圖示完成設定。不同瀏覽器、清除網站資料或撤銷金鑰後可能需重新設定。</small></details>'
+ if(!popup.open)popup.showModal()
+ $('liveDone').onclick=leave
+ if(enter){
+  const key=$('liveKey'),save=$('liveSave')
+  key.oninput=()=>{save.disabled=!key.value.trim()||working||state==='connecting'}
+  key.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save.click()}}
+  save.onclick=()=>{
+   let raw=key.value.trim()
+   sanitize();save.disabled=true
+   if(!/^[\x21-\x7e]{8,2048}$/.test(raw)||/^(?:https?:|#pair=)/i.test(raw)){
+    $('liveMessage').textContent='請只貼上完整的富果行情金鑰。';return
+   }
+   start(raw);raw=''
+  }
+ }
+ if($('liveChange'))$('liveChange').onclick=()=>showSettings(true)
+ if($('liveRetry'))$('liveRetry').onclick=()=>{const go=state!=='ready';leave();if(go)start()}
+ if($('liveForget'))$('liveForget').onclick=async()=>{
+  if(working||!confirm('清除這個裝置的行情授權並停止連線？選股配對和帳本會保留。'))return
+  stop();busy(true);edit=false
+  try{
+   await (writes=writes.catch(()=>{}).then(()=>V.clear()))
+   registered=false;state='blank';error='';comm?.postMessage('clear');leave()
+  }catch{error='storage';state='blocked'}
+  finally{busy(false);paint()}
+ }
+ message()
+}
+function busy(flag){
+ working=flag
+ if(popup.open)for(const n of popup.querySelectorAll('button,input'))n.disabled=flag||n.id==='liveSave'&&!$('liveKey')?.value.trim()
+}
+function message(){
+ const msg=$('liveMessage')
+ if(!msg)return
+ msg.textContent=working?'處理中…':error?messages[error]:state==='connecting'?'正在驗證…':state==='ready'&&registered?'此裝置已授權，下次開啟會自動連線。':registered?'已儲存行情授權。':'此環境尚未保存行情授權。'
+ if($('liveKey'))$('liveKey').disabled=state==='connecting'||working
+}
+function stop(){
+ ++revision;clearTimeout(delay);delay=null
+ const f=feed;feed=null
+ if(f)try{f.close()}catch{}
+ if(release){release();release=null}
+ pack=null;above=false;chartTag=''
+}
+const enqueue=(t)=>{clearTimeout(delay);delay=setTimeout(()=>{delay=null;if(!document.hidden&&!closed&&!feed&&!edit&&!working)start()},t)}
+function failure(code){
+ const user=edit
+ stop();edit=false;state='blocked';error=messages[code]?code:'offline'
+ if(!user&&registered&&['offline','timeout'].includes(error)&&!document.hidden&&!closed){
+   enqueue([5000,12000,30000,60000][Math.min(retries++,3)])
+ }
+ paint()
+}
+function select(){
+ const target=spec.group?.length?null:spec.s
+ if(feed)feed.select(target,spec.group?.map(x=>x.s)||[])
+}
+function start(raw=''){
+ if(working||document.hidden||closed||self!==top||!spec.s)return
+ stop()
+ const id=revision
+ edit=!!raw;error='';state=edit?'connecting':'checking';paint()
+ const run=async()=>{
+  if(id!==revision)return
+  let secret=raw
+  raw=''
+  try{
+   if(!secret){
+    secret=await V.read()
+    if(id!==revision)return
+    registered=!!secret
+    if(!registered){state='blank';paint();return}
+   }
+   if(!window.M8Feed||!I||!V){failure('format');return}
+   state='connecting';paint()
+   const open=()=>{
+    if(id!==revision||document.hidden||closed)return
+    feed=window.M8Feed.make({
+     onAuth:async()=>{
+      if(id!==revision||state!=='connecting')return
+      state='ready';retries=0;error=''
+      if(edit){
+       busy(true);message()
+       try{
+        const pending=secret;secret=''
+        await (writes=writes.catch(()=>{}).then(()=>V.save(pending)))
+        registered=true;comm?.postMessage('save')
+        if(id===revision){edit=false;leave()}
+       }catch{
+        if(id===revision){error='storage';edit=false}
+       }finally{busy(false)}
+      }
+      secret='';paint()
+     },
+     onFail:code=>{secret='';if(id===revision)failure(code)},
+     onUpdate:data=>{
+      if(id!==revision||state!=='ready')return
+      if(spec.group?.length?data.symbol!=null:data.symbol!==spec.s)return
+      pack=data;paint()
+     }
+    })
+    select()
+    feed.connect(secret)
+    if(!edit)secret=''
+   }
+   if(navigator.locks?.request){
+    await navigator.locks.request('m8-personal-quotes-1',{ifAvailable:true},async lock=>{
+     if(id!==revision)return
+     if(!lock){failure('busy');return}
+     const held=new Promise(r=>{release=r})
+     open()
+     await held
+    })
+   }else open()
+  }catch{if(id===revision)failure(state==='checking'?'storage':'offline')}
+ }
+ run()
+}
+function sleep(){
+ closed=true
+ sanitize();stop();edit=false;state='paused';paint()
+}
+function wake(){
+ if(document.hidden)return
+ closed=false
+ if(feed||working||state==='connecting'||state==='checking')return
+ if(!['auth','storage','format'].includes(error))enqueue(1300);else{state='blocked';paint()}
+}
+addEventListener('pagehide',sleep)
+addEventListener('pageshow',e=>{if(e.persisted)wake()})
+document.addEventListener('visibilitychange',()=>document.hidden?sleep():wake())
+addEventListener('offline',()=>{if(feed)failure('offline')})
+addEventListener('online',wake)
+try{
+ comm=new BroadcastChannel('m8-personal-quote-events')
+ comm.onmessage=({data})=>{
+  if(data!=='clear'&&data!=='save')return
+  stop();edit=false;registered=data==='save';error='';state=registered?'paused':'blank'
+  if(popup.open)leave()
+  paint();if(registered&&!document.hidden)enqueue(1500)
+ }
+}catch{}
+const pill=(k,n,t='')=>'<span><small>'+k+'</small><b class="'+t+'">'+n+'</b></span>'
+const init='<div class="liveRail"><span class="liveStatus"></span><span class="liveBtns"><button type="button" data-live-mode hidden></button><button type="button" data-live-settings>行情設定</button></span></div><div class="livePanel" hidden><div class="liveNumbers"></div><div class="liveCells"></div><div class="liveGraph"></div><div class="liveNote"></div></div>'
+let initialized=false,lastGroup='',previousDay=0
+function mount(el,config){
+ if(!el||!config?.s||!(/^(?:IX0001|IX0043|[0-9]{4,6}[A-Z]?)$/).test(config.s))return
+ const group=config.group?.map(x=>x.s).join(',')||''
+ const changed=activeSymbol!==config.s||lastGroup!==group
+ if(host!==el){
+  if(host){host.parentElement?.classList.remove('liveOn');host.replaceChildren();host.hidden=true}
+  host=el;el.hidden=false;el.classList.add('liveRoot');el.innerHTML=init;chartTag=''
+  el.querySelector('[data-live-settings]').onclick=()=>showSettings()
+  el.querySelector('[data-live-mode]').onclick=()=>{tab=tab==='live'?'day':'live';chartTag='';paint()}
+ }
+ if(changed){
+  tab='live';pack=null;chartTag='';above=false;activeSymbol=config.s;lastGroup=group
+ }
+ spec=config
+ if(changed)select()
+ if(!initialized){initialized=true;if(document.hidden||closed)state='paused';else start()}else if(state==='paused'&&!closed&&!document.hidden&&!feed&&!delay)enqueue(1350)
+ paint()
+}
+function detach(){
+ if(host){host.parentElement?.classList.remove('liveOn');host.replaceChildren();host.hidden=true;host=null}
+ if(feed)feed.select(null,[])
+ pack=null;activeSymbol='';spec={};lastGroup=''
+}
+function renderGroup(){
+ const now=Date.now()
+ const items=spec.group
+ const body=document.getElementById('bStocks')
+ if(!items?.length||!body)return
+ const title=body.querySelector('.pMeta span:last-child')
+ if(title)title.textContent=state==='ready'?'現價 · 箱型':'防守'
+ for(const p of items){
+  const item=body.querySelector('[data-go="'+p.s+'"]')
+  if(!item)continue
+  const stat=I.daily(spec.summary,p,pack?.quotes?.get(p.s)||{},now)
+  const price=item.querySelector('strong'),risk=item.querySelector('em')
+  price.textContent=num(state==='ready'?stat.price:p.c)
+  price.className=state==='ready'?tone(stat.ret):''
+  risk.textContent=state==='ready'?stat.label:num(p.low)
+  risk.className=state==='ready'?'lRisk':''
+ }
+}
+function paint(){
+ message()
+ if(!host?.isConnected)return
+ if(!popup.open&&!document.hidden&&location.hash==='#live'&&state!=='checking'&&state!=='connecting'){
+  history.replaceState(history.state,'',location.pathname+location.search)
+  if(!registered||state==='blocked')showSettings()
+ }
+ const now=Date.now(),day=I.day(now),idx=spec.s.startsWith('IX'),inGroup=!!spec.group?.length
+ if(previousDay!==day){above=false;chartTag='';previousDay=day}
+ const el=k=>host.querySelector('.live'+k)
+ const cfg=host.querySelector('[data-live-settings]'),flip=host.querySelector('[data-live-mode]')
+ const a=pack?.a||{},q=I.status(a,now)
+ const allowed=state==='ready'&&!inGroup&&a.symbol===spec.s&&q.ready&&q.timeDay===day
+ const active=allowed&&tab==='live'
+ const text=state==='ready'&&error==='storage'?'暫用 · 未儲存':state==='ready'?inGroup?'富果 · 推薦追蹤':!I.sessionOpen(day)?'休市':q.ready?q.label+' · '+q.stamp:q.label==='待成交'?'已連線 · 等待成交':q.label:
+  state==='checking'?'檢查行情授權…':state==='connecting'?'正在連線…':state==='paused'?'行情已暫停':state==='blocked'?(error==='auth'?'驗證未通過':error==='busy'?'其他分頁使用中':error==='limit'?'已達連線上限':error==='storage'?'無法存取授權':'行情中斷'):''
+ const led=el('Status')
+ led.textContent=text;led.classList.toggle('lOn',state==='ready'&&!!(q.ok||inGroup))
+ cfg.textContent=state==='blank'?'啟用即時行情':error==='storage'?'檢查儲存':state==='blocked'?'檢查連線':'行情設定'
+ cfg.disabled=state==='checking'||state==='connecting'
+ flip.hidden=!allowed
+ flip.textContent=tab==='live'?(spec.kind==='detail'?'收合分時':'看日線'):'看分時'
+ host.classList.toggle('lIdle',state==='blank')
+ host.parentElement?.classList.toggle('liveOn',!!active)
+ el('Panel').hidden=!active
+ if(inGroup)renderGroup()
+ if(!active){
+  if(el('Graph').childElementCount){el('Graph').replaceChildren();chartTag=''}
+  el('Numbers').replaceChildren();el('Cells').replaceChildren();el('Note').replaceChildren()
+  return
+ }
+ const rows=Array.isArray(pack.rows)?pack.rows:[],date=dayAt(now)
+ const session=pack.session||date
+ const insight=I.read({a,idx,rows,now,session})
+ const ref=good(q.ref)?q.ref:null,change=ref?q.price-ref:null,delta=ref?change*100/ref:null
+ const output=(k,html)=>{const dom=el(k);if(dom._render!==html||!dom.hasChildNodes()){dom.innerHTML=html;dom._render=html}}
+ output('Numbers',(spec.kind==='detail'?'<b class="liveName">'+escape(spec.name)+' '+escape(spec.s)+'</b>':'')+'<strong class="livePrice '+tone(change)+'">'+num(q.price)+'</strong><span class="'+tone(change)+'">'+sign(change)+'<b>'+(ref?sign(delta)+'%':'')+'</b></span><small>'+escape(stamp(day))+' 富果</small>')
+ const total=idx?a.total?.tradeValue/1e8:a.total?.tradeVolume
+ output('Cells',pill('開盤',num(a.openPrice))+pill('最高',num(a.highPrice),'lRed')+pill('最低',num(a.lowPrice),'lGreen')+pill(idx?'成交額（億）':'總量（張）',num(total,0)))
+ const r=insight.r,show=insight.active&&insight.fresh&&!idx&&r.coverage
+ const levels=show?[['箱頂',r.high,r.highOn,r.highConfirm,'lGold'],['防守',r.low,r.lowOn,r.lowConfirm,'lSky']].filter(x=>good(x[1])):[]
+ const trail=insight.marks.slice(-3).reverse().map(x=>I.clock(x.minute)+' '+({up:'突破',back:'回箱',down:'收破防守'}[x.kind]||'')+' '+num(x.price)).join('　')
+ const label=levels.map(([k,v,on,at,c])=>'<span class="'+c+'">5 分'+k+' <b>'+num(v)+'</b></span>').join('')
+ const when=levels.map(([k,v,on,at])=>k+' '+I.clock(on)+' → '+I.clock(at)+' 確認').join('　')
+ let note=''
+ const basis=spec.basis
+ if(basis&&q.ok&&basis.next===day&&good(ref)&&Math.round(basis.c*100)===Math.round(ref*100)&&good(basis.high)&&good(basis.low)&&basis.high>basis.low){
+  if(q.price>basis.high)above=true
+  const hint=q.price<basis.low?(q.final?'收破日線防守':'低於日線防守，待收盤確認'):q.price>basis.high?'高於日箱頂':q.price===basis.high?'測試日箱頂':q.price===basis.low?'測試日線防守':above?'跌回日箱內，留意假突破':'日箱內'
+  note='<p class="lBasis">'+hint+'　箱頂 '+num(basis.high)+' · 防守 '+num(basis.low)+'</p>'
+ }
+ const brief=insight.short.map(x=>escape(x[0])+' '+escape(x[1])).join('　')
+ output('Note','<div class="liveIdea"><b class="'+(insight.level==='up'?'lRed':insight.level==='down'?'lGreen':'lGold')+'">'+escape(insight.headline)+'</b>'+(insight.desc?'<small>'+escape(insight.desc)+'</small>':'')+'</div>'+ (label?'<div class="lLevels">'+label+'</div>':'')+note+(trail?'<p>'+trail+'</p>':'')+(when||brief?'<details><summary>'+(brief||'查看確認時間')+'</summary>'+(when?'<small>'+when+'</small>':'')+'<small>收棒確認。回箱先觀察，跌破最新確認低點才是防守警示。</small></details>':''))
+ const tag=JSON.stringify([spec.s,ref,rows,insight.overlay,insight.active])
+ const graph=el('Graph')
+ if(tag!==chartTag){
+  const view={...insight.overlay,highConfirm:r.highConfirm,lowConfirm:r.lowConfirm,marks:insight.marks.map(x=>({...x,plotMinute:x.minute===810?810:x.minute-1}))}
+  graph.classList.toggle('noBars',!rows.length)
+  window.renderTape(graph,rows,ref,idx,view)
+  chartTag=tag
+ }
+}
+window.M8Live=Object.freeze({mount,detach})
+setInterval(()=>{if(state==='ready'&&!document.hidden)paint()},3000)
+})()

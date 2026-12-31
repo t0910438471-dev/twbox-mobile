@@ -53,6 +53,7 @@
   let selected=idx,group='hot',view='line',range=30,summary,stocks=[],daily={},analysis={},mode='',destroyed=false,nonce=0,alarm=0,captureId=0,roaming=false
   let saved=[]
   try{saved=JSON.parse(localStorage.getItem(pins)||'[]').filter(valid)}catch{}
+  let following=location.hash.toUpperCase()==='#TRACK'
   const root=typeof device==='function'||!!local
   const more=local?'<a href="./">返回首頁</a>':root?button('device','連結裝置'):'<a href="../#device">連結裝置</a>'
   const hint=local?'<a class="pGold" href="./">返回大盤掃描</a>':root?button('device','連結本機分析','pGold'):'<a class="pGold" href="../#device">連結本機分析</a>'
@@ -62,11 +63,28 @@
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article>
     <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('hot','熱門')}${button('track','推薦')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.28</span><details><summary>資料與判讀</summary>
+    <footer class="pFoot"><span>M8.29</span><details><summary>資料與判讀</summary>
     <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。盤中讀價只比較價格位置，不產生收棒訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
     <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
+  function bindQuote(){
+   const hero=$('bHero')
+   if(!hero||destroyed)return
+   let slot=hero.querySelector('#liveBoard')
+   if(!slot){
+    slot=document.createElement('div');slot.id='liveBoard'
+    if(hero.querySelector('.pHead'))hero.querySelector('.pHead').after(slot)
+    else hero.prepend(slot)
+   }
+   const q=analysis.q
+   const mark=summary?.items?.find(x=>x.s===selected)
+   const basis=mark&&(!q||q.d===summary.date)?{...mark,next:summary.next}:q&&q.d<today()&&recent(q.d)&&window.M8Track?.isSession(q.d)?{c:q.c,high:analysis.high?.x,low:analysis.low?.x,next:today()}:null
+   window.M8Live?.mount(slot,{s:selected,kind:'board',name:book.get(selected)?.[0],basis,group:following&&group==='track'?summary?.items:null,summary})
+  }
   function paintList(){
+   if(destroyed)return
+   bindQuote()
+
    const index=selected.startsWith('IX')
    el.querySelectorAll('nav button[data-go],.pTab button[data-go]').forEach(n=>{
     const k=n.dataset.go
@@ -100,7 +118,7 @@
    for(const n of $('bHero').querySelectorAll('[data-go]'))if(['line','candle','20','60'].includes(n.dataset.go))n.setAttribute('aria-pressed',String([view,String(range)].includes(n.dataset.go)))
   }
   function action(name,s,venue){
-   return '<div class="pLinks"><button data-go="capture" class="pGold" id="bCapture"'+(mode==='busy'?' disabled':'')+'>'+ico('pulse')+'盤中分析</button><a target="_blank" rel="noopener noreferrer" href="'+iconLink(s,venue)+'">證交所看盤 ↗</a></div>'
+   return '<div class="pLinks"><button data-go="capture" class="pSecondary" id="bCapture"'+(mode==='busy'?' disabled':'')+'>'+ico('pulse')+'影像工具</button><a target="_blank" rel="noopener noreferrer" href="'+iconLink(s,venue)+'">證交所看盤 ↗</a></div>'
   }
   const metric=(a,b,c='')=>'<span>'+a+'<b class="'+c+'">'+b+'</b></span>'
   function render(){
@@ -115,7 +133,7 @@
    }
    if(!q){
     $('bHero').innerHTML=title+'<div class="pNoData"><b>'+(mode==='busy'?'讀取行情中…':'目前無可核對的日線')+'</b><p>'+(mode==='busy'?'':venue==='otc'?'上櫃資料未連線。':'資料尚未取得，請稍後重試。')+'</p></div>'+action(name,s,venue)+'<div id="bLive" hidden></div>'
-    $('bRead').innerHTML='<div class="pLabel">盤勢判讀</div><h2>'+(mode==='busy'?'整理資料中':'等待行情')+'</h2>'
+    $('bRead').innerHTML='<div class="pLabel">日線判讀</div><h2>'+(mode==='busy'?'整理資料中':'等待日線資料')+'</h2>'
     return
    }
    const diff=q.prev>0?q.c-q.prev:null
@@ -235,12 +253,13 @@
    mode='';render();paintList()
   }
   const focusTab=key=>{
-   group=key;paintList()
+   following=key==='track';group=key;paintList()
    if(innerWidth<940)$('bStocks').parentElement.scrollIntoView({block:'start'})
   }
   const select=(s,change=true)=>{
    if(!valid(s))return
    if(change){if(local)history.replaceState({desk:true},'',location.pathname+'#'+s);else history.pushState(null,'',location.pathname+(s===idx?'':'#'+s))}
+   if(change||location.hash.toUpperCase()!=='#TRACK')following=false
    if(s===idx)group='hot'
    choose(s);scrollTo(0,0)
   }

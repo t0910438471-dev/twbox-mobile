@@ -162,7 +162,7 @@ async function load(imported) {
  loading=true
  const seq=generation
  clearSensitive()
- const controls=[...out.querySelectorAll('button,input')]
+ const controls=[...out.querySelectorAll('button:not([data-live-settings]),input')]
  controls.forEach(b=>b.disabled=true)
  say('正在解鎖行情…')
  try{
@@ -242,12 +242,21 @@ window.openStock=(s,date)=>{
  window.webTarget={s,date}
  window.webSnapshot=f=>f==='catalog.json'?snapshot.catalog:snapshot.stocks[/^data\/(\d{4})\.json$/.exec(f)?.[1]]
  home.hidden=true;page.hidden=false
- page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">盤中分析</a></nav><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
+ page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">盤中分析</a></nav><div id="liveDetail"></div><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
  el('tapeStock').href='./quotes/#'+encodeURIComponent(s)
  el('toHome').onclick=()=>history.back()
- history.pushState({stock:s},'',location.pathname);scrollTo(0,0)
+ history.pushState({stock:s},'',location.pathname);watchDetail(s,date);scrollTo(0,0)
 }
-window.stockChanged=(s,d)=>{if(el('tapeStock')&&/^\d{4}$/.test(s))el('tapeStock').href='./quotes/#'+s;if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
+let lastDetail=null
+function watchDetail(s,d){
+ lastDetail={s,d}
+ if(!el('liveDetail')||page.hidden)return
+ const source=current?.stocks?.[s]
+ if(!source||Number(d)!==current.date){window.M8Live?.detach();return}
+ const r=source.rows.at(-1)
+ window.M8Live?.mount(el('liveDetail'),{s,kind:'detail',name:current.list.find(x=>x.s===s)?.name||s,basis:{c:r[4]/100,high:r[7]/100,low:r[8]/100,next:current.market.next}})
+}
+window.stockChanged=(s,d)=>{watchDetail(s,d);if(el('tapeStock')&&/^\d{4}$/.test(s))el('tapeStock').href='./quotes/#'+s;if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
 
 function intraday(id){
  if(!current)return
@@ -286,7 +295,7 @@ addEventListener('popstate',e=>{
  if(!current)return
  if(e.state?.desk){intraday();return}
  if(e.state?.stock&&el('analysis')){
-  window.unmountBoard?.();out.replaceChildren();out.hidden=true;home.hidden=true;page.hidden=false;return
+  window.unmountBoard?.();out.replaceChildren();out.hidden=true;home.hidden=true;page.hidden=false;if(lastDetail)watchDetail(lastDetail.s,lastDetail.d);return
  }
  showMarket()
 })

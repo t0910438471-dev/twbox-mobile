@@ -68,6 +68,19 @@
         if (finite(x.rs)) out.rs = x.rs * 100
         if (finite(x.rsi)) out.rsi = x.rsi
         if (bars.length < 21 || !x.features) return out
+        // 僅回傳計算盤中暫估需要的統計量，不影響既有訊號或權重。
+        const prior=bars.slice(-20),scale=x.f
+        if(pos(scale)&&prior.every((b,i)=>pos(b.v)&&pos(b.c)&&pos(b.h)&&b.t===x.t-19+i)){
+          const sum=n=>prior.slice(-n).reduce((s,b)=>s+b.c*scale,0)
+          let gain=0,loss=0
+          for(let j=7;j<20;j++){
+            const diff=(prior[j].c-prior[j-1].c)*scale
+            gain+=Math.max(diff,0);loss+=Math.max(-diff,0)
+          }
+          out.seed={avg:prior.reduce((s,b)=>s+b.v,0)/20000,
+            top:pos(h)?h*scale:null,bottom:pos(l)?l*scale:null,max:Math.max(...prior.map(b=>b.h))*scale,
+            sum4:sum(4),sum19:sum(19),gain,loss}
+        }
         out.newhi = bit(x.features[0])
         out.bull = bit(x.features[3])
         if ([x.dif, x.dea, y?.dif, y?.dea].every(finite)) out.macd = +(x.dif > x.dea && y.dif <= y.dea)

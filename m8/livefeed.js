@@ -15,6 +15,42 @@
   const stamp = d => d?.lastUpdated || d?.closeTime || d?.lastTrade?.time || d?.total?.time || 0
   const idOK = id => (typeof id === 'string' && id.length > 0) || Number.isSafeInteger(id)
 
+  // 基本方案無市場快照。只在使用者指定候選後使用日內單檔報價。
+  // 同頁共用額度，換股、重連或重新建立 feed 不會歸零。每分鐘保留 40 次給其他操作。
+  const snapStarts = [], snapMax = 20, snapWindow = 60000, snapFresh = 90000
+  let snapUntil = 0, snapBusy = null
+  function snapWait(n,now) {
+    while(snapStarts.length && now-snapStarts[0]>=snapWindow) snapStarts.shift()
+    const need = snapStarts.length + n - snapMax
+    const until = Math.max(snapUntil, need>0 ? snapStarts[need-1]+snapWindow : 0)
+    return Math.max(0,Math.ceil((until-now)/1000))
+  }
+  const snapTime = now => minute(now)>=540 && minute(now)<805 && trading(date(now))
+  function intradayRow(d,code,day,now) {
+    const {s,market}=code
+    if(d?.symbol!==s || d.type!=='EQUITY' || d.date!==day || day!==date(now) ||
+       d.market!==(market==='TW'?'TSE':'OTC') ||
+       String(d.exchange).toUpperCase()!==(market==='TW'?'TWSE':'TPEX')) return null
+    if(d.isTrial || d.isClose || d.isDelayedOpen || d.isDelayedClose || d.isLimitDownHalt ||
+       d.isLimitUpHalt || d.isHalted || (d.tradingHalt!=null && d.tradingHalt.isHalted!==false)) return null
+    // lastPrice、changePercent 可含試撮。只信當日真成交價、成交時間與當日參考價，委託簿更新不能延長有效期。
+    const trade=d.lastTrade, t=d.closeTime??trade?.time, px=d.closePrice??trade?.price
+    const inDay=u=>Number.isSafeInteger(u)&&u>=1e15&&Math.floor(u/1000)<=now&&date(u/1000)===day
+    if(!inDay(t) || (trade?.time!=null && t!==trade.time) ||
+       (trade?.price!=null && trade.price!==px) || (trade?.size!=null && !price(trade.size)) ||
+       (d.lastTrial?.time!=null && (!inDay(d.lastTrial.time) || d.lastTrial.time>=t)) ||
+       (d.lastUpdated!=null && (!inDay(d.lastUpdated) || d.lastUpdated<t)) ||
+       (d.tradingHalt?.time!=null && (!inDay(d.tradingHalt.time) || d.tradingHalt.time>t))) return null
+    const ms=Math.floor(t/1000), volume=d.total?.tradeVolume
+    if(now-ms>=snapFresh || minute(ms)<540 || minute(ms)>=805 ||
+       !Number.isSafeInteger(volume) || volume<=0) return null
+    const {referencePrice:ref,highPrice:high,lowPrice:low,openPrice:open}=d
+    if(![px,ref,high,low,open].every(price) || high<Math.max(px,open) || low>Math.min(px,open)) return null
+    const change=(px-ref)/ref*100
+    if(!Number.isFinite(change)) return null
+    return {s,market,price:px,volume,change,ms,ref,high,low,open}
+  }
+
   // 行情只在這條連線的記憶體中存在。收棒與盤中提示由既有 m8Intra / M8Insight 判讀。
   function make({onAuth = () => {}, onFail = () => {}, onUpdate = () => {}} = {}) {
     let symbol = 'IX0001', secret = '', ws = null, auth = false
@@ -24,6 +60,102 @@
     let tried = false, lastRequest = -Infinity, checkedThrough = 539, lastRepair = -Infinity
     let activeFrom = 0, candleProgress = 0, newestMinute = 0, tradeProgress = 0
     const points = new Map(), wanted = new Map(), channels = new Map(), bars = new Map(), quotes = new Map()
+
+    // 單檔依序請求，僅傳股票代號。無輪詢、背景重試或額外 WebSocket 訂閱。
+    let snapJob=null
+    function cancelSnapshot() {
+      const job=snapJob
+      if(!job) return
+      snapJob=null
+      if(snapBusy===job) snapBusy=null
+      job.request?.abort()
+      job.wake?.()
+    }
+    async function snapshot(codes,onRow) {
+      const batch=Array.isArray(codes)?codes:[], count=batch.length
+      const seen=new Set(), items=[], rows=[]
+      for(const item of batch.slice(0,snapMax)){
+        const s=item?.s, market=item?.market
+        if(typeof s!=='string'||!/^\d{4,6}[A-Z]?$/.test(s)||!['TW','OTC'].includes(market)||seen.has(s)) continue
+        seen.add(s)
+        items.push({s,market})
+      }
+      let requested=0
+      function result(fail='',include=false) {
+        const now=Date.now()
+        const out=include?rows.filter(r=>now>=r.ms&&now-r.ms<snapFresh):[]
+        const retryAfter=snapWait(items.length,now)
+        return {rows:out,fail:fail||(out.length<count?'部分候選缺有效成交或未查詢':''),requested,skipped:count-out.length,retryAfter}
+      }
+      if(!items.length) return result('未指定有效候選')
+      if(!auth||!secret||!ws) return result('富果尚未連線')
+      if(typeof fetch!=='function'||typeof AbortController!=='function') return result('瀏覽器無法查詢盤中報價')
+      const start=Date.now(), day=date(start)
+      if(day!==session||!snapTime(start)) return result('目前非盤中連續交易時段')
+      if(snapBusy) return result('盤中查詢進行中')
+      if(snapWait(items.length,start)>0) return result('盤中查詢額度待恢復')
+      const job=snapJob=snapBusy={}
+      const active=()=>snapJob===job&&auth&&!!secret&&!!ws
+      const current=()=>active()&&session===day&&date(Date.now())===day&&snapTime(Date.now())
+      let fail=''
+      try {
+        for(const code of items) {
+          if(!current()) break
+          const wait=(snapStarts.at(-1)??0)+220-Date.now()
+          if(wait>0) await new Promise(resolve=>{
+            const done=()=>{clearTimeout(timer);job.wake=null;resolve()}
+            const timer=setTimeout(done,wait)
+            job.wake=done
+          })
+          if(!current()) break
+          const now=Date.now()
+          if(now-start>=30000) {fail='本輪查詢逾時';break}
+          if(snapWait(1,now)>0) {fail='盤中查詢額度待恢復';break}
+          const ctl=job.request=new AbortController()
+          const timeout=setTimeout(()=>ctl.abort(),Math.min(6000,30000-(now-start)))
+          try {
+            snapStarts.push(now)
+            requested++
+            const response=await fetch(QUOTE+code.s,{method:'GET',mode:'cors',credentials:'omit',
+              redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+              signal:ctl.signal,headers:{'X-API-KEY':secret}})
+            if(!current()) break
+            if(ctl.signal.aborted) {fail='盤中報價逾時';break}
+            if(response.redirected) {fail='報價來源異常';break}
+            if(response.status===429) {
+              snapUntil=Date.now()+snapWindow
+              fail='富果查詢次數已達限制'
+              break
+            }
+            if(response.status===401||response.status===403) {fail='富果報價未授權';break}
+            if(response.status===404) continue
+            if(!response.ok) {fail='富果盤中報價暫不可用';break}
+            const body=await response.json()
+            if(!current()) break
+            if(ctl.signal.aborted) {fail='盤中報價逾時';break}
+            const row=intradayRow(body,code,day,Date.now())
+            if(row) {
+              rows.push(row)
+              if(typeof onRow==='function') {
+                try { Promise.resolve(onRow({...row})).catch(()=>{}) } catch {}
+              }
+            }
+          } catch {
+            fail=ctl.signal.aborted?'盤中報價逾時':'無法取得盤中報價，請檢查網路或跨來源限制'
+            break
+          } finally {
+            clearTimeout(timeout)
+            job.request=null
+          }
+        }
+        if(!active()) return result('已取消盤中查詢')
+        if(!current()) return result('盤中交易時段已結束')
+        return result(fail,true)
+      } finally {
+        if(snapJob===job) snapJob=null
+        if(snapBusy===job) snapBusy=null
+      }
+    }
 
     // 只在現有日線不足時補查已選標的，使用同一富果授權，不保存歷史報價。
     let dayRequest=null,dayQueryAt=-Infinity,dayFlight=null
@@ -103,6 +235,7 @@
     function roll() {
       const today = date(Date.now())
       if (session === today) return false
+      cancelSnapshot()
       session = today
       dayCache.clear()
       resetSeries()
@@ -122,6 +255,7 @@
       if (auth && paint == null) paint = setTimeout(publish, 100)
     }
     function close() {
+      cancelSnapshot()
       const old = ws
       auth = false
       ws = null
@@ -406,7 +540,7 @@
     function select(next = 'IX0001', others = []) {
       if (next !== null && !valid(next)) return fail('format')
       roll()
-      if (next !== symbol) resetSeries()
+      if (next !== symbol) {cancelSnapshot();resetSeries()}
       symbol = next
       wanted.clear()
       const add = (channel, code) => {
@@ -513,7 +647,7 @@
       }, 1000)
     }
     select()
-    return Object.freeze({connect, select, close, history})
+    return Object.freeze({connect, select, close, history, snapshot, cancelSnapshot})
   }
   window.M8Feed = Object.freeze({make})
 })()

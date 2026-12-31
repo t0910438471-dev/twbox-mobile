@@ -47,3 +47,28 @@
  #m8Screen .sfRule>div{gap:4px}
  #m8Screen .sfRule input[type=number]{width:72px;padding:6px}
 }
+
+#m8Screen [hidden]{display:none!important}
+#m8Screen .sfModes{display:flex;gap:6px;padding:10px 22px 2px}
+#m8Screen .sfModes button{flex:1;font-weight:650}
+#m8Screen .sfSource,#m8Screen #sfHint:not(:empty),#m8Screen #sfPair{font-size:13px;color:#b7c4d2;line-height:1.7;margin:8px 0 12px}
+#m8Screen #sfPair{padding:0 22px}
+#m8Screen #sfPair button{margin-left:6px;font-size:13px}
+#m8Screen .sfSource summary,#m8Screen #sfPool summary,#m8Screen .sfSource a{color:#f8d07c;cursor:pointer;min-height:32px;line-height:32px}
+#m8Screen .sfSource span{display:block;color:#d5dfed}
+#m8Screen .sfSource p{margin:6px 0}
+#m8Screen #sfPool{padding:12px;background:#171e28;border-radius:14px;margin:10px 0}
+#m8Screen #sfPool .sfBottom{justify-content:space-between}
+#m8Screen #sfPool p{font-size:13px}
+#m8Screen #sfPool button[disabled]{opacity:.54;cursor:default}
+#m8Screen #sfPool [role=status]:not(:empty){margin-top:8px;font-size:13px;color:#ebc57b}
+#m8Screen #sfPool .sfQuery{display:block;width:100%;font-weight:700;margin-top:5px;min-height:44px;background:#f8ce77;color:#241a0b}
+#m8Screen .sfRule.sfTick label::after{content:'盤中';font-size:11px;background:#382f20;color:#f8d07c;border-radius:4px;padding:2px 4px}
+#m8Screen .sfHit small{overflow-wrap:anywhere}
+#m8Screen .sfRule>div{max-width:100%}
+#m8Screen .sfRule input[type=number]{font-size:16px}
+@media(max-width:790px){#m8Screen .sfModes{padding:10px 12px 0}#m8Screen .sfRule>div{font-size:13px}#m8Screen #sfPair{padding:0 12px}#m8Screen #sfPool .sfBottom{gap:4px;font-size:13px}#m8Screen #sfPool select{padding-inline:6px}}
+
+#m8Screen #sfManual{display:flex;align-items:center;gap:10px;color:#c4d3e6;margin-top:14px}
+#m8Screen #sfCodes{flex:1;min-width:0;font-size:16px;cursor:text}
+#m8Screen .sfModes button[aria-pressed=true]{background:#ffda88;color:#161310;border-color:#ffda88}

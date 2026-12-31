@@ -133,7 +133,7 @@
         <div class="mh-left"><section id="mh-market" class="mh-card" aria-label="即時大盤"><div id="liveHome"></div></section></div>
         <section id="mh-picks" class="mh-card mh-picks" aria-label="推薦股票" aria-live="polite"></section>
       </div>
-      <footer><span>M8.29.4 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.29.5 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`

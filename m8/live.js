@@ -1,4 +1,4 @@
-// M8.29.4 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
+// M8.29.5 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
 ;(()=>{
 'use strict'
 const $=id=>document.getElementById(id),I=window.M8Insight,V=window.M8Vault
@@ -465,6 +465,9 @@ function paint(){
   chartTag=tag
  }
 }
-window.M8Live=Object.freeze({mount,detach,history:s=>state==='ready'&&s===spec.s&&!spec.group?.length?feed?.history?.(s):null})
+window.M8Live=Object.freeze({mount,detach,
+ snapshot:(codes,each)=>state==='ready'&&feed?.snapshot?feed.snapshot(codes,each):Promise.resolve({rows:[],fail:registered?'富果尚未連線':'此裝置尚未授權富果',requested:0,retryAfter:0}),
+ cancelSnapshot:()=>feed?.cancelSnapshot?.(),
+ history:s=>state==='ready'&&s===spec.s&&!spec.group?.length?feed?.history?.(s):null})
 setInterval(()=>{if(state==='ready'&&!document.hidden)paint()},3000)
 })()

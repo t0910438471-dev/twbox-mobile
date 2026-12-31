@@ -13,7 +13,7 @@ function token(value) {
 }
 function fragmentCode() {
  const h=location.hash
- if(!h)return
+ if(!h||!h.startsWith('#pair='))return
  history.replaceState(null,'',location.pathname)
  if(h.startsWith('#pair='))return token(root+h)
  return ''
@@ -59,38 +59,16 @@ function stopCamera() {
   el('scanPair').hidden=false
  }
 }
-function manual(text='',focus=true) {
- stopCamera()
- el('pastePane').hidden=false
- el('pastePair').hidden=true
- const input=el('pairInput')
- input.value=''
- say(text||'請貼上完整配對連結，或 43 字元配對碼。',!!text)
- if(focus)input.focus({preventScroll:true})
-}
-function invalid() {
- say('連結格式不符。請用手機相機複製 QR 碼的完整連結，再貼一次。',true)
-}
-function submitPair() {
- if(loading)return
- const input=el('pairInput'), code=token(input.value)
- input.value=''
- if(!code){invalid();input.focus();return}
- input.blur()
- load(code)
-}
+function manual(){stopCamera();say('掃描未完成。可用手機內建相機掃描電腦上的 QR 碼。',true)}
 async function scan() {
  if(loading)return
  stopCamera()
  const id=scanId
  const video=el('pairCamera')
- el('pairInput').value=''
- el('pastePane').hidden=true
- el('pastePair').hidden=false
  let detector
  try {if(window.BarcodeDetector)detector=new window.BarcodeDetector({formats:['qr_code']})}catch{}
  if(!navigator.mediaDevices?.getUserMedia||(!detector&&!window.jsQR))
-  return manual('這個瀏覽器無法掃碼，請改貼配對連結。',false)
+  return manual()
  el('cameraPane').hidden=false
  el('scanPair').hidden=true
  say('請允許使用相機，對準電腦上的配對碼。')
@@ -102,7 +80,7 @@ async function scan() {
   }
   stream=source
   for(const track of source.getVideoTracks())track.onended=()=>{
-   if(id===scanId)manual('相機已中斷。請重新掃描或貼上配對連結。',false)
+   if(id===scanId)manual()
   }
   video.muted=true
   video.srcObject=source
@@ -112,7 +90,7 @@ async function scan() {
   const start=Date.now()
   async function read() {
    if(id!==scanId)return
-   if(Date.now()-start>90000)return manual('掃描逾時。請重新掃描或貼上配對連結。',false)
+   if(Date.now()-start>90000)return manual()
    try{
     if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0){
      let found=''
@@ -141,71 +119,34 @@ async function scan() {
      }
     }
     timer=setTimeout(read,160)
-   }catch{if(id===scanId)manual('掃描失敗。請重新掃描或貼上配對連結。',false)}
+   }catch{if(id===scanId)manual()}
   }
   read()
  }catch(e){
   if(id!==scanId)return
-  manual(e?.name==='NotAllowedError'?'未授權相機。你可以直接貼上連結，或在瀏覽器設定允許使用相機後再掃描。':'無法啟動相機。請關閉其他使用相機的應用程式，或改貼配對連結。',false)
+  manual()
  }
 }
-function clearSensitive() {
- stopCamera()
- if(el('pairInput'))el('pairInput').value=''
-}
-function welcome(message='',retry=false) {
+function clearSensitive(){stopCamera();window.stopQuoteCapture?.()}
+function welcome(message='',retry=false){
  clearSensitive()
  current=null
  window.webTarget=window.webSnapshot=undefined
  home.hidden=page.hidden=el('noticeM8').hidden=true
- page.replaceChildren()
- home.replaceChildren()
+ page.replaceChildren();home.replaceChildren()
  out.hidden=false
- out.innerHTML=`<main class="unlock">
-  <div class="m8brand"><b>M8</b> 台股智慧分析</div>
-  <a class="tapeOpen" href="./quotes/">即時看盤<span>免配對進入　›</span></a>
-  <section>
-   <div class="shield"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg></div>
-   <h1>${retry?'暫時無法讀取':'配對盤後分析'}</h1>
-   <p id="pairMessage" role="status" aria-live="polite"></p>
-   <div class="pairButtons">
-    <button type="button" id="scanPair"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20"/></svg>掃描配對碼</button>
-    <div id="cameraPane" hidden>
-     <video id="pairCamera" muted playsinline webkit-playsinline disablepictureinpicture aria-label="配對碼掃描畫面"></video>
-     <button type="button" id="cancelScan" class="mutedPair">停止掃描</button>
-    </div>
-    <button type="button" id="pastePair" class="mutedPair">貼上配對連結</button>
-    <div id="pastePane" hidden>
-     <label for="pairInput">貼上配對連結</label>
-     <input id="pairInput" type="password" placeholder="完整連結或配對碼" aria-describedby="pasteHint" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="done">
-     <p id="pasteHint">用手機內建相機對準電腦上的 QR 碼，長按連結選「複製」，再回來貼上。</p>
-     <button type="button" id="submitPair">配對並開啟</button>
-    </div>
-    <button type="button" id="retry" class="retryPair">重新讀取</button>
-   </div>
-   <details><summary>為什麼主畫面還要配對？</summary>
-    <p>手機主畫面與瀏覽器可能各自儲存配對。請從主畫面圖示開啟 M8，再在這裡配對一次。請勿轉傳配對碼。</p>
-   </details>
-  </section>
-  <footer>M8.27　·　請勿分享配對碼</footer>
- </main>`
- say(message||'在電腦開啟 M8，點「手機配對」，再從這裡掃描 QR 碼。',!!message)
+ out.innerHTML='<div id="publicMarket"></div><dialog class="deviceGate" id="deviceGate"><button id="closeDevice" aria-label="關閉">×</button><h2>連結本機分析</h2><p id="pairMessage" role="status"></p><button id="scanPair">掃描電腦上的 QR 碼</button><div id="cameraPane" hidden><video id="pairCamera" muted playsinline webkit-playsinline disablepictureinpicture></video><button id="cancelScan">停止掃描</button></div><button id="retry" hidden>重新讀取</button></dialog>'
+ const box=el('deviceGate')
+ say(message||'連結你的 M8 裝置，即可使用原本的全市場選股與歷史分析。',!!message)
+ el('retry').hidden=!retry
  el('retry').onclick=()=>load()
  el('scanPair').onclick=scan
- el('cancelScan').onclick=()=>{stopCamera();say('已停止掃描。可重新掃描或貼上配對連結。')}
- el('pastePair').onclick=()=>manual()
- el('submitPair').onclick=submitPair
- el('pairInput').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitPair()}}
- el('pairInput').onpaste=e=>{
-  if(!e.clipboardData)return
-  const value=e.clipboardData.getData('text/plain')
-  if(!value)return
-  e.preventDefault()
-  const input=el('pairInput')
-  input.value=token(value)?value:''
-  if(!input.value)invalid()
-  else say('已貼上，請按「配對並開啟」。')
- }
+ el('cancelScan').onclick=()=>{stopCamera();say('已停止掃描。')}
+ el('closeDevice').onclick=()=>box.close()
+ box.onclose=stopCamera
+ const options=()=>{window.stopQuoteCapture?.();if(!box.open)box.showModal()}
+ window.mountBoard(el('publicMarket'),options)
+ if(message||location.hash==='#device')options()
 }
 async function decode(bytes,k){
  const b=new Uint8Array(bytes);if(b.length<37||new TextDecoder().decode(b.slice(0,8))!=='M8BOX023')throw Error('格式不符')
@@ -227,7 +168,7 @@ async function load(imported) {
  try{
   if(self!==top||!window.isSecureContext||!window.crypto?.subtle||!window.DecompressionStream)return welcome('請用新版 Safari 或 Chrome 直接開啟此網址。')
   if(imported!==undefined){
-   if(!token(imported))return welcome('配對連結格式不符，請重新掃描或貼上完整連結。')
+   if(!token(imported))return welcome('配對連結格式不符，請重新掃描。')
    const raw=Uint8Array.from(atob(imported.replaceAll('-','+').replaceAll('_','/')+'='),x=>x.charCodeAt(0))
    imported=''
    stored=false
@@ -263,24 +204,25 @@ async function load(imported) {
    }
    if(seq!==generation)return
    lastCheck=Date.now()
-  if(!page.hidden&&current){if(data.date>current.date||data.quotes?.date>(current.quotes?.date||current.date))note('已更新，返回大盤查看最新行情。');current=data;return}
+  if((!page.hidden||!out.hidden&&current)&&current){if(data.date>current.date||data.quotes?.date>(current.quotes?.date||current.date))note('已更新，返回大盤查看最新行情。');current=data;return}
   current=data
   showMarket()
  }catch{
   if(seq!==generation)return
   if(current)note('更新失敗，保留原畫面')
-  else{key=null;stored=false;welcome('無法解鎖，請重新掃描電腦上的配對碼，或貼上完整連結。')}
+  else{key=null;stored=false;welcome('無法解鎖，請重新掃描電腦上的配對碼。')}
  }finally{
   loading=false
   controls.forEach(b=>b.disabled=false)
  }
 }
 function showMarket(){
+ window.unmountBoard?.()
  clearSensitive()
  out.replaceChildren()
  out.hidden=true
  page.replaceChildren();page.hidden=true;el('noticeM8').hidden=true
- window.showM8(current);scrollTo(0,0)
+ window.showM8(current);scrollTo(0,0);if(/^#(?:IX0001|track|\d{4})$/i.test(location.hash))intraday()
  if(!stored)note('已解鎖，但無法儲存配對。請允許網站儲存資料後按「重新同步」，否則下次需再配對。')
 }
 window.refreshM8=()=>load()
@@ -300,16 +242,57 @@ window.openStock=(s,date)=>{
  window.webTarget={s,date}
  window.webSnapshot=f=>f==='catalog.json'?snapshot.catalog:snapshot.stocks[/^data\/(\d{4})\.json$/.exec(f)?.[1]]
  home.hidden=true;page.hidden=false
- page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">即時看盤</a></nav><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
+ page.innerHTML='<nav class="backBar"><button id="toHome">‹　大盤首頁</button><b>個股智慧分析</b><a id="tapeStock" class="tapeNav" href="./quotes/">盤中分析</a></nav><iframe title="個股智慧分析" id="analysis" src="./smart/index.html"></iframe>'
  el('tapeStock').href='./quotes/#'+encodeURIComponent(s)
  el('toHome').onclick=()=>history.back()
  history.pushState({stock:s},'',location.pathname);scrollTo(0,0)
 }
 window.stockChanged=(s,d)=>{if(el('tapeStock')&&/^\d{4}$/.test(s))el('tapeStock').href='./quotes/#'+s;if(history.state?.stock&&s!==history.state.stock)history.replaceState({stock:s},'',location.pathname)}
-addEventListener('popstate',()=>{if(current)showMarket()})
+
+function intraday(id){
+ if(!current)return
+ const {stocks,catalog,list,date}=current
+ const official=current.quotes?.date===date?current.quotes.list:[]
+ const quote=s=>list.find(x=>x.s===s)
+ const stock=s=>{
+  if(!/^\d{4}$/.test(s))return
+  const st=stocks[s],it=quote(s)
+  if(!it)return
+  if(st?.asof!==date||!st.rows?.length){
+   const r=official?.find(x=>x.s===s)
+   if(it.market!=='OTC'||!r||r.c!==it.c||![r.o,r.h,r.l,r.c].every(x=>x>0))return
+   return {single:true,rows:[{d:date,o:r.o,h:r.h,l:r.l,c:r.c,v:r.v/1000,prev:typeof r.change==='number'?r.c/(1+r.change/100):null}]}
+  }
+  const t=st.rows.at(-1)
+  if(catalog.dates[t[0]]!==date||t[4]!==Math.round(it.c*100))return
+  const rows=st.rows.slice(-62).map((r,i,a)=>({d:catalog.dates[r[0]],o:r[1]/100,h:r[2]/100,l:r[3]/100,c:r[4]/100,v:r[5],prev:i&&r[6]===a[i-1][6]?a[i-1][4]/100:null}))
+  if(typeof it.change==='number'&&it.change> -100)rows.at(-1).prev=it.c/(1+it.change/100)
+  return {rows,high:t[7]/100,low:t[8]/100,highOn:t[9],highConfirm:t[11],lowOn:t[10],lowConfirm:t[12]}
+ }
+ home.hidden=true;page.hidden=true;out.hidden=false
+ out.innerHTML='<div id="marketDesk"></div>'
+ window.mountBoard(el('marketDesk'),null,{quote,stock,list})
+ window.scrollTo(0,0)
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="./quotes/"]')
+ if(!current||!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return
+ e.preventDefault()
+ const id=a.hash.slice(1)||'IX0001'
+ history.pushState({desk:true},'',location.pathname+'#'+id)
+ intraday(id)
+})
+addEventListener('popstate',e=>{
+ if(!current)return
+ if(e.state?.desk){intraday();return}
+ if(e.state?.stock&&el('analysis')){
+  window.unmountBoard?.();out.replaceChildren();out.hidden=true;home.hidden=true;page.hidden=false;return
+ }
+ showMarket()
+})
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(el('cameraPane')&&!el('cameraPane').hidden)say('已停止掃描，請按「掃描配對碼」重試。');clearSensitive()}
- else if(current&&key&&page.hidden&&Date.now()-lastCheck>60000)load()
+ else if(current&&key&&page.hidden&&out.hidden&&Date.now()-lastCheck>60000)load()
 })
 addEventListener('pagehide',clearSensitive)
 addEventListener('hashchange',()=>{

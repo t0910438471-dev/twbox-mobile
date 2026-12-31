@@ -1,0 +1,35 @@
+#capDialog,#capLive{background:#101318;color:#f3f5f8;box-sizing:border-box;border:1px solid #373c45;font:15px/1.5 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 15px 50px #0009}
+#capDialog * ,#capLive *{box-sizing:border-box}
+#capDialog [hidden],#capLive[hidden]{display:none!important}
+#capDialog{width:min(740px,96vw);max-width:none;max-height:93vh;max-height:93dvh;padding:20px;border-radius:18px;overscroll-behavior:contain;margin:auto}
+#capDialog:has(#capPreview[hidden]){width:min(470px,96vw)}
+#capDialog::backdrop{background:#040609d6}
+#capDialog .capTop,#capDialog .capLine,#capDialog .capRead,#capLive{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#capDialog h2{font-size:21px;color:#ffcf72;margin:0}
+#capDialog .capLine{margin-top:12px;padding-top:12px;border-top:1px solid #303641}
+#capName{font-size:18px}
+#capRef{font-size:14px;color:#ccd3dd;white-space:nowrap}
+#capDialog p{margin:12px 0;color:#d8dce3;font-size:15px}
+#capDialog b,#capDialog #capStatus{color:#ffcf72}
+#capDialog small{display:block;color:#a9b0be;font-size:13px}
+#capDialog button,#capLive button{display:block;min-height:44px;cursor:pointer;white-space:normal;font:600 15px/1.5 system-ui,"Microsoft JhengHei",sans-serif;border-radius:10px;padding:8px 14px;color:#ffcf72;background:#1c212a;border:1px solid #414853;touch-action:manipulation}
+#capMenu button,#capDialog #capConfirm{width:100%;margin-top:10px}
+#capDialog button.capPrimary{background:#ffcf72;color:#191309;border-color:#ffcf72}
+#capDialog button:disabled{opacity:.45;cursor:default}
+#capDialog #capCancel,#capLive #capStop{color:#ff9197;border-color:#77353d;background:#351b21;flex:none}
+#capStage{position:relative;display:table;margin:0 auto;max-width:100%;line-height:0;border-radius:8px;background:#0a0c10;overflow:hidden}
+#capVideo,#capPhoto{display:block;max-width:min(694px,calc(96vw - 44px));max-height:41vh;max-height:41dvh;width:auto;height:auto;pointer-events:none}
+#capPhoto{width:auto;height:auto;max-height:48dvh}
+#capDialog #capFile[hidden]{display:none!important}
+#capArea{position:absolute;inset:0;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#capBox{position:absolute;outline:2px solid #ffcf72;box-shadow:0 0 0 2000px #0008;pointer-events:none}
+#capDialog .capRead{background:#0a0c10;margin-top:10px;border-radius:10px;min-height:50px;padding:8px 12px}
+#capCrop{max-width:45%;max-height:44px;height:auto;object-fit:contain}
+#capPrice{font-size:22px;color:#ffcf72}
+#capLive{position:fixed;z-index:2147483600;right:max(14px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));padding:9px 11px 9px 16px;gap:23px;border-color:#927542;border-radius:14px;max-width:calc(100vw - 24px);background:#0a0c10}
+#capLive strong,#capLive span{display:block}
+#capLive strong{font-size:14px;color:#ffcf72}
+#capLive span{font-size:14px;margin-top:2px}
+#capLive .capUp{color:#ff626c}
+#capLive .capDown{color:#32daa3}
+@media(max-width:640px){#capDialog{padding:14px;border-radius:14px}#capDialog h2{font-size:19px}#capDialog p{font-size:14px;margin:9px 0}#capLive{bottom:calc(68px + env(safe-area-inset-bottom));right:12px}#capName{font-size:16px}#capRef{font-size:13px}}

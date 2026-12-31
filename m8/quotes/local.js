@@ -180,5 +180,5 @@ async function clear(){
  }catch{return false}
  finally{db?.close();signal('clear')}
 }
-window.M8Track=Object.freeze({save,load,clear})
+window.M8Track=Object.freeze({save,load,clear,isSession:open})
 })();

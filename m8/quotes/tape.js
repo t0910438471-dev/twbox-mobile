@@ -281,6 +281,7 @@
    queuePaint()
   }
  }
+ const limitText='已達行情連線上限，請先中斷其他分頁或裝置的行情連線，再重新連接。'
  function attach(){
   if(!$('key').value.trim()||socket)return
   let secret=$('key').value.trim()
@@ -289,7 +290,8 @@
   try{
    const ws=socket=new WebSocket('wss://api.fugle.tw/marketdata/v1.0/stock/streaming')
    ws.onopen=()=>{if(ws!==socket)return;ws.send(JSON.stringify({event:'auth',data:{apikey:secret}}));secret=''}
-   ws.onclose=ws.onerror=()=>{if(ws===socket)stop('連線中斷，請檢查網路後再連接。')}
+   ws.onclose=e=>{if(ws===socket)stop(e.code===1013?limitText:'連線中斷，請檢查網路後再連接。')}
+   ws.onerror=()=>{setTimeout(()=>{if(ws===socket)stop('連線中斷，請檢查網路後再連接。')},500)}
    ws.onmessage=e=>{
     if(ws!==socket)return
     lastMessage=Date.now()
@@ -308,12 +310,13 @@
  window.addEventListener('offline',()=>{if(socket)stop('網路已中斷。')})
  function receive(m){
   if(m.event==='error'){
+   if(m.code===1003&&m.data?.message==='Maximum number of connections reached'){stop(limitText);return}
    const messages={1000:'請確認使用的是有效的富果行情金鑰。',1001:'超過方案的訂閱上限，請檢查其他行情連線。'}
    stop(messages[m.code]||'富果暫時無法提供報價，請稍後再試。');return
   }
   if(m.event==='authenticated'&&!authorized){authorized=true;put('connect','中斷連線');clearData();sync();return}
   if(!authorized)return
-  const d=m.data
+  let d=m.data
   if(m.event==='subscribed'||m.event==='unsubscribed'){
    for(const a of Array.isArray(d)?d:[d]){
     const k=a.channel+'/'+a.symbol,v=channels.get(k);if(!v||a.symbol!==v.symbol)continue
@@ -330,8 +333,18 @@
    const dt=t?iso(t).slice(0,10):d.date
    if(!t&&(pos(d.closePrice)||pos(d.lastTrade?.price)||pos(d.lastPrice)))return
    if(!/^\d{4}-\d\d-\d\d$/.test(dt)||(!follow&&dt<day)||dt>iso(Date.now()).slice(0,10))return
+   if(!I.sessionOpen(Number(dt.replaceAll('-',''))))return
    const prev=trades.get(d.symbol),stamp=micros(prev?.lastUpdated)||micros(prev?.closeTime)||micros(prev?.lastTrade?.time)||micros(prev?.total?.time)||0
    if(prev&&(t<stamp||t===stamp&&(m.event==='snapshot'||d.serial<prev.serial)))return
+   // 到達順序、總表更新時間與個股成交時間是三件不同的事。
+   const now=Date.now(),old=I.status(prev,now),latest=I.status(d,now)
+   if(old.ready&&old.timeDay===Number(dt.replaceAll('-',''))){
+    const lost=!latest.ready||latest.tradeMicros<old.tradeMicros||latest.tradeMicros===old.tradeMicros&&(m.event==='snapshot'||d.serial<prev.serial)
+    if(lost&&m.event==='snapshot')return
+    if(lost){
+     d={...d,closePrice:old.price,closeTime:old.tradeMicros,lastTrade:prev.lastTrade,total:prev.total,referencePrice:prev.referencePrice,previousClose:prev.previousClose}
+    }
+   }
    trades.set(d.symbol,d)
    if(follow){queuePaint();return}
    if(day&&day<dt)clearData()
@@ -344,7 +357,7 @@
     const t=Date.parse(a.date)
     if(!pos(t)||t>Date.now())continue
     const dt=iso(t).slice(0,10)
-    if(dt<day)continue
+    if(dt<day||!I.sessionOpen(I.day(t)))continue
     if(day&&dt>day)clearData()
     day=dt
     const minute=Math.floor((t+28800000)/60000)%1440
@@ -372,12 +385,12 @@
   $('depth').hidden=true
   if(!authorized){window.renderTape($('tape'),[],null,false);put('state',socket?'連線中…':'公開看盤');$('state').className='';return}
   const a=ag||{},now=Date.now(),idx=s.startsWith('IX'),outdated=day&&day<iso(now).slice(0,10)
-  const close=pos(a.closePrice)?a.closePrice:(pos(a.lastTrade?.price)?a.lastTrade.price:(!a.isTrial&&pos(a.lastPrice)?a.lastPrice:undefined))
+  const state=I.status(a,now),close=state.price
   const ref=a.referencePrice||a.previousClose,move=delta(close,ref)
-  const time=micros(a.closeTime)||micros(a.lastTrade?.time)||lastTick
-  const quiet=time&&now-time>90000
+  const time=state.ready?state.time:0
+  const quiet=time&&now-time>=90000
   const t=iso(now).slice(11,16)
-  const st=outdated?'前次行情':a.tradingHalt?.isHalted?'暫停交易':a.isDelayedOpen?'延後開盤':a.isDelayedClose?'延後收盤':a.isTrial?'試撮中':a.isClose?'已收盤':!ag?(now-selectedAt>13000?'暫無報價':'等待報價'):!pos(close)?'尚無成交':quiet||!time||t<'09:00'||t>='13:30'?'最近報價':'即時行情'
+  const st=!I.sessionOpen(I.day(now))?'休市':outdated?'前次行情':a.tradingHalt?.isHalted?'暫停交易':a.isDelayedOpen?'延後開盤':a.isDelayedClose?'延後收盤':a.isTrial?'試撮中':state.final?'已收盤':!ag?(now-selectedAt>13000?'暫無報價':'等待報價'):!pos(close)?'尚無成交':quiet||!time||t<'09:00'||t>='13:30'?'最近報價':'即時行情'
   put('state',st);$('state').className=st==='即時行情'?'active':''
   put('price',fmt(close));$('numbers').className='numbers '+dir(move)
   const sign=move>0?'+':''

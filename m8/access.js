@@ -287,7 +287,7 @@ function intraday(id){
  window.clearM8Home?.()
  home.hidden=true;page.hidden=true;out.hidden=false
  out.innerHTML='<div id="marketDesk"></div>'
- window.mountBoard(el('marketDesk'),null,{quote,stock,list,screen:()=>window.M8Screen.open(current,s=>window.openStock(s),()=>{})})
+ window.mountBoard(el('marketDesk'),null,{quote,stock,list,get tri(){return current?.tri},screen:()=>window.M8Screen.open(current,s=>window.openStock(s),()=>{})})
  window.scrollTo(0,0)
 }
 function route(){

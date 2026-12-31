@@ -1,4 +1,4 @@
-// M8.29.5 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
+// M8.30 一個頁面只使用一條連線。僅在富果驗證成功後儲存於目前的網頁環境。
 ;(()=>{
 'use strict'
 const $=id=>document.getElementById(id),I=window.M8Insight,V=window.M8Vault
@@ -390,6 +390,7 @@ function paint(){
  const rows=Array.isArray(pack?.rows)?pack.rows:[],session=pack?.session||dayAt(now)
  const insight=(!idx&&!inGroup||allowed)?I.read({a,idx,rows,now,session}):null
  const health=stockHealth(host,{now,day,inGroup,idx,q,a,insight,allowed})
+ if(!idx&&host.id==='liveBoard')window.M8Tri?.pulse(host,{s:spec.s,day,ok:!!(allowed&&q.ok&&!health?.older&&!inGroup),price:q.price,ref:q.ref,stamp:q.stamp,final:q.final,paused:!!(state!=='blank'&&(q.ready||state==='blocked'||state==='paused')&&!q.final)})
  const active=allowed&&tab==='live'&&!health?.older
  const text=state==='ready'&&error==='storage'?'暫用 · 未儲存':state==='ready'?inGroup?'富果 · 推薦追蹤':!I.sessionOpen(day)?'休市':q.ready?q.label+' · '+q.stamp:q.label==='待成交'?'已連線 · 等待成交':q.label:
   state==='checking'?'檢查行情授權…':state==='connecting'?'正在連線…':state==='paused'?'行情已暫停':state==='blocked'?(error==='auth'?'驗證未通過':error==='busy'?'其他分頁使用中':error==='limit'?'已達連線上限':error==='storage'?'無法存取授權':'行情中斷'):''

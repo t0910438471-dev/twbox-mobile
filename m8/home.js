@@ -133,7 +133,7 @@
         <div class="mh-left"><section id="mh-market" class="mh-card" aria-label="即時大盤"><div id="liveHome"></div><div id="homeClose"></div></section></div>
         <section id="mh-radar" aria-label="全市場三向掃描"></section><section id="mh-picks" class="mh-card mh-picks" aria-label="推薦股票" aria-live="polite"></section>
       </div>
-      <footer><span>M8.31 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.32 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
@@ -158,7 +158,7 @@
       }
     }
     const sync=$('[data-sync]'), forget=$('[data-forget]')
-    sync.onclick=()=>run(sync,()=>window.refreshM8())
+    sync.onclick=()=>run(sync,()=>{resume();return window.refreshM8()})
     forget.onclick=()=>run(forget,()=>window.forgetM8())
     const search=setupSearch(()=>data,(s,b)=>run(b,()=>window.openStock(s,data.date)))
     let filter=null
@@ -180,10 +180,10 @@
     $('[data-screen]').onclick=openScreen
     window.openM8Screen=openScreen
     let lastTarget=-1,lastToday=-1
-    window.syncM8Home=next=>{
+    window.syncM8Home=(next,force=false)=>{
       const t=today(),d=target()
       if(next)data=next
-      if(!next&&d===lastTarget&&t===lastToday)return
+      if(!force&&!next&&d===lastTarget&&t===lastToday)return
       lastTarget=d;lastToday=t
       const market=data.market||{}
       const prior=market.next===t?market.c:market.d===t?market.previous:null
@@ -191,11 +191,17 @@
       $('#mh-picks').innerHTML=recommendations(data,new Map((data.list||[]).map(q=>[q.s,q])))
       const recent=Array.isArray(market.daily)?market.daily.map(([d,c])=>({d,c})).filter(x=>x.d<=d):[]
       if(market.d===data.date&&market.c>0&&market.d<=d&&!recent.length)recent.push({d:market.d,c:market.c,prev:market.previous})
-      window.M8Radar?.closeView($('#homeClose'),recent,data.tri?.date===market.d?{date:market.d,index:market.c,previous:market.previous,market:data.tri.market}:null)
-      window.M8Radar?.home($('#mh-radar'),data,complete(data,d),s=>window.openStock(s))
+      const local=data.tri?.date===market.d?{date:market.d,index:market.c,previous:market.previous,market:data.tri.market}:null
+      const close=info=>window.M8Radar?.closeView($('#homeClose'),recent,info&&(!local||info.date>local.date)?info:local)
+      close(null)
+      window.M8Radar?.home($('#mh-radar'),data,complete(data,d),s=>window.openStock(s),force,close)
       search.refresh()
     }
-    window.syncM8Home()
+    const resume=e=>{if(!el.hidden&&!document.hidden&&(e?.type!=='pageshow'||e.persisted))window.syncM8Home?.(undefined,true)}
+    document.addEventListener('visibilitychange',resume)
+    window.addEventListener('online',resume)
+    window.addEventListener('pageshow',resume)
+    window.syncM8Home(undefined,true)
     const jumps=$$('[data-jump]')
     const markActive=which=>jumps.forEach(b=>b.setAttribute('aria-current',String(which===b.dataset.jump)))
     jumps.forEach(b=>b.onclick=()=>{
@@ -214,6 +220,9 @@
     cleanup=()=>{
       clearTimeout(timer)
       if(filter?.open)filter.close()
+      document.removeEventListener('visibilitychange',resume)
+      window.removeEventListener('online',resume)
+      window.removeEventListener('pageshow',resume)
       window.syncM8Home=window.openM8Screen=undefined
       search.close()
       window.removeEventListener('scroll',onScroll)

@@ -107,20 +107,39 @@
  }
  let publicData=null,busy=null,checked=0
  const cut=()=>window.M8Tech?.picksDay?.()||0
- function load(force=false){
+ // Pages 可能比公開的主分支晚更新。兩邊獨立驗證，先顯示有效資料，再接受較新的交易日。
+ const rawURL='https://raw.githubusercontent.com/t0910438471-dev/twbox-mobile/main/m8/radar.json'
+ let sourceRank=0,checkedDay=0
+ const pending=new Set()
+ function current(){
+   if(publicData&&publicData.date>cut()){publicData=null;sourceRank=0}
+   return publicData
+ }
+ function load(force=false,notify){
+   const cached=current(),now=Date.now()
+   if(!busy&&!force&&checkedDay===cut()&&checked<=now&&now-checked<(cached?.date===cut()?180000:30000))return Promise.resolve(cached)
+   if(typeof notify==='function'){
+     if(cached)notify(cached)
+     pending.add(notify)
+   }
    if(busy)return busy
-   if(!force&&Date.now()-checked<(publicData?180000:30000)&&checked<=Date.now())return Promise.resolve(publicData)
    const dir=/\/quotes\/(?:index\.html)?$/.test(location.pathname)?'../':'./'
-   const controller=new AbortController(),cancel=setTimeout(()=>controller.abort(),10000)
-   busy=(async()=>{
+   const fromDay=cut()
+   async function read(url,rank){
+     const controller=new AbortController(),cancel=setTimeout(()=>controller.abort(),8500)
      try{
-       const res=await fetch(dir+'radar.json',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})
-       if(!res.ok)return publicData
-       const data=await res.json()
-       if(validate(data,cut())&&(!publicData||publicData.date<=data.date))publicData=data
-     }catch{}finally{clearTimeout(cancel);checked=Date.now();busy=null}
-     return publicData
-   })()
+       const res=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})
+       if(!res.ok)return
+       const data=await res.json(),last=current(),limit=cut()
+       if(!limit||!validate(data,limit)||!pos(data.index)||!pos(data.previous)||window.M8Track?.isSession?.(data.date)===false)return
+       if(last&&(data.date<last.date||data.date===last.date&&rank<sourceRank))return
+       publicData=data;sourceRank=rank
+       for(const update of pending){try{update(data)}catch{}}
+     }catch{}finally{clearTimeout(cancel)}
+   }
+   busy=Promise.all([read(dir+'radar.json',1),read(rawURL+'?v='+Math.floor(now/60000),2)])
+     .then(()=>current())
+     .finally(()=>{pending.clear();checked=Date.now();checkedDay=fromDay;busy=null})
    return busy
  }
  function group(r,k,i){
@@ -160,22 +179,23 @@
      if(code(s)&&find(r,s))open(s)
    }
  }
- function home(el,data,ready,open){
+ function home(el,data,ready,open,force=false,close){
    const rev=el._rev=(el._rev||0)+1
    let r=null
    if(ready)try{r=make(data)}catch{}
    const next=pub=>{
      if(!el.isConnected||el._rev!==rev)return
-     const local=!!r&&(!pub||r.date>=pub.date)
+     const local=!!r&&r.date<=cut()&&(!pub||r.date>=pub.date)
      const info=local?r:pub
+     close?.(info)
      show(el,info,s=>{
        if(!data.list?.some(x=>x.s===s)){location.href='./quotes/#'+s;return}
        open(s)
      },local?'裝置掃描':'公開榜單')
    }
-   if(r||publicData)next(publicData)
+   if(r||current())next(current())
    else show(el,null,open,'',true)
-   if(!r||r.date!==cut())load().then(next)
+   load(force,next).then(next)
  }
  function closeView(el,rows,r,loading=false){
    if(!el)return

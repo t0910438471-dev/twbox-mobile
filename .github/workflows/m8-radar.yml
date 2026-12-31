@@ -1,0 +1,88 @@
+name: M8 公開三榜盤後掃描
+on:
+  workflow_dispatch:
+  schedule:
+    # 台灣平日 15:13、16:13、19:13、23:13，翌晨 08:23 再確認。
+    - cron: '13 7,8,11,15 * * 1-5'
+    - cron: '23 0 * * 2-6'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/m8-radar.yml'
+      - 'm8-radar/*.cjs'
+      - 'm8-daily/quotes.cjs'
+      - 'm8/tri.js'
+      - 'm8/radar.js'
+permissions:
+  contents: write
+concurrency:
+  group: m8-public-radar
+  cancel-in-progress: false
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && github.repository == 't0910438471-dev/twbox-mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /m8-radar/
+            /m8-daily/quotes.cjs
+            /m8/tri.js
+            /m8/radar.js
+            /m8/radar.json
+      - name: 核對雙市場日報、按交易日接續掃描
+        id: scan
+        env:
+          M8_RADAR_STATE_V1: ${{ secrets.M8_RADAR_STATE_V1 }}
+        run: node m8-radar/run.cjs
+      - name: 限定提交加密狀態與三榜
+        id: stage
+        env:
+          MODE: ${{ steps.scan.outputs.mode }}
+          DAY: ${{ steps.scan.outputs.day }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --cached --quiet
+          [[ "$DAY" =~ ^20[0-9]{6}$ ]]
+          case "$MODE" in
+            current|waiting) git diff --quiet; exit 0 ;;
+            verified) printf 'M\tm8-radar/state.bin\n' > "$RUNNER_TEMP/expected" ;;
+            update) printf 'M\tm8-radar/state.bin\nM\tm8/radar.json\n' > "$RUNNER_TEMP/expected" ;;
+            *) exit 1 ;;
+          esac
+          git add -- m8-radar/state.bin m8/radar.json
+          git diff --cached --name-status --no-renames | cmp - "$RUNNER_TEMP/expected"
+          for f in m8-radar/state.bin m8/radar.json; do
+            test -f "$f" && test ! -L "$f"
+            git show ":$f" | cmp - "$f"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "M8 三榜 $DAY · $MODE"
+          git diff --no-renames --name-status HEAD^ HEAD | cmp - "$RUNNER_TEMP/expected"
+          echo "publish=yes" >> "$GITHUB_OUTPUT"
+      - name: 發布至原站並核對分支
+        if: steps.stage.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh auth setup-git --hostname github.com
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "已發布 $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git fetch --no-tags --depth=1 --filter=blob:none origin main
+            git diff --quiet HEAD^ FETCH_HEAD -- m8-radar m8/tri.js m8/radar.js m8/radar.json m8-daily/quotes.cjs .github/workflows/m8-radar.yml
+            git rebase --onto FETCH_HEAD HEAD^
+            git diff --no-renames --name-status HEAD^ HEAD | cmp - "$RUNNER_TEMP/expected"
+          done
+          exit 1

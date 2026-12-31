@@ -63,7 +63,7 @@
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article><section id="publicRadar" aria-label="全市場三向掃描" hidden></section>
     <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('track','推薦')}${button('hot','熱門')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.31</span><details><summary>資料與判讀</summary>
+    <footer class="pFoot"><span>M8.32</span><details><summary>資料與判讀</summary>
     <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。富果連線與成交分開顯示。盤中成交超過 90 秒未更新即暫停判讀。收棒時間採台北時間，只計完整的五分 K。試撮與暫停交易不發訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
     <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" enterkeyhint="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
@@ -291,7 +291,8 @@
    if(change||location.hash.toUpperCase()!=='#TRACK')following=false
    if(s===idx){chosenTab=false;group=local||summary||following?'track':'hot'}
    else if(!following&&group==='track'&&!summary?.items?.some(q=>q.s===s))group='hot'
-   choose(s);scrollTo(0,0)
+   const returning=s===idx&&selected!==idx
+   choose(s);if(returning)fetchRadar(true);scrollTo(0,0)
   }
   function navigate(){
    if(destroyed)return
@@ -314,7 +315,7 @@
     paintList()
    }catch{}
   }
-  const fresh=()=>{if(!document.hidden){fetchRadar();track();if(mode!=='busy'&&!analysis.q&&!analysis.savedPick)choose(selected)}}
+  const fresh=e=>{if(!document.hidden){fetchRadar(e.type!=='pageshow'||e.persisted);track();if(mode!=='busy'&&!analysis.q&&!analysis.savedPick)choose(selected)}}
   const wipe=()=>{if(destroyed)return;stop();summary=null;if(analysis.savedPick||analysis.original&&!local){analysis={};render()}paintList()}
   el.onclick=e=>{
    const n=e.target.closest('[data-go]')
@@ -340,30 +341,31 @@
    if(k==='20'||k==='60'){range=Number(k);draw()}
   }
   const changed=e=>e.detail==='clear'?wipe():track()
-  const rollover=setInterval(()=>{if(dayKey!==window.M8Tech.picksDay()){dayKey=window.M8Tech.picksDay();paintList();fetchRadar(true);track()}},5000)
+  const rollover=setInterval(()=>{if(dayKey!==window.M8Tech.picksDay()){dayKey=window.M8Tech.picksDay();if(radar?.date>dayKey)radar=null;paintList();fetchRadar(true);track()}},5000)
   addEventListener('m8-day-ready',ready)
   addEventListener('hashchange',navigate)
   addEventListener('m8trackchange',changed)
   addEventListener('pagehide',wipe)
-  addEventListener('pageshow',fresh)
+  addEventListener('pageshow',fresh);addEventListener('online',fresh)
   document.addEventListener('visibilitychange',fresh)
   dispose=()=>{
    clearInterval(rollover);removeEventListener('m8-day-ready',ready)
    destroyed=true;stop();nonce++;el.onclick=null
    removeEventListener('hashchange',navigate);removeEventListener('m8trackchange',changed)
-   removeEventListener('pagehide',wipe);removeEventListener('pageshow',fresh);document.removeEventListener('visibilitychange',fresh)
+   removeEventListener('pagehide',wipe);removeEventListener('pageshow',fresh);removeEventListener('online',fresh);document.removeEventListener('visibilitychange',fresh)
   }
   function fetchRadar(force=false){
    if(!window.M8Radar)return
-   window.M8Radar.load(force).then(r=>{
+   const display=r=>{
     if(destroyed)return
-    fetching=false
+    if(radar?.date>window.M8Tech.picksDay())radar=null
     if(r&&(!radar||r.date>=radar.date)){
      radar=r
      for(const x of [...r.up,...r.down,...r.flat])book.set(x.s,[x.name,x.venue==='OTC'?'otc':'tse'])
     }
     paintList()
-   })
+   }
+   window.M8Radar.load(force,display).then(r=>{fetching=false;display(r)})
   }
   fetchRadar()
   const h=location.hash.slice(1).toUpperCase()

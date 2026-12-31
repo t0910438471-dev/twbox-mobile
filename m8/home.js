@@ -106,14 +106,14 @@
       ${archive?`<div class="mh-archived">${date(m.d,true)} 本機分析</div>`:''}
       <div id="liveHome"></div><div class="mh-market-top">
         <div>
-          <div class="mh-heading"><h1>${archive?'當時指數':'加權指數'}</h1><b class="mh-regime">${esc(env.regime)}</b></div>
+          <div class="mh-heading"><h1>${date(m.d)} 收盤</h1><b class="mh-regime">${esc(env.regime)}</b></div>
           <div class="mh-quote ${tone(delta)}"><strong>${fmt(m.c)}</strong><span>${sign(delta)}<b>${pct(env.delta)}</b></span></div>
         </div>
         <div class="mh-period" role="group" aria-label="顯示近期交易日">
           ${[10,20,60].map(n=>`<button type="button" data-period="${n}" aria-pressed="${n===20}">${n} 日</button>`).join('')}
         </div>
       </div>
-      <div class="mh-history"><span>收盤走勢</span><output id="mh-point"></output></div>
+      <div class="mh-history"><span>加權指數 · 日線</span><output id="mh-point"></output></div>
       <div id="mh-plot"></div>
       <div class="mh-reasons">
         <div><span>60 日漲跌</span><b class="${tone(env.move)}">${pct(env.move)}</b></div>
@@ -184,9 +184,14 @@
       paint()
     })
     paint()
-    const ro=new ResizeObserver(()=>{if(plot.clientWidth!==width)paint()})
+    let redraw=0
+    const ro=new ResizeObserver(()=>{
+      if(!redraw&&plot.clientWidth>0&&plot.clientWidth!==width){
+        redraw=requestAnimationFrame(()=>{redraw=0;if(plot.isConnected&&plot.clientWidth!==width)paint()})
+      }
+    })
     ro.observe(plot)
-    return ()=>ro.disconnect()
+    return ()=>{ro.disconnect();cancelAnimationFrame(redraw)}
   }
 
   function recommendations(data,quotes,f,now) {
@@ -210,6 +215,7 @@
     }).join('')
     return `<section class="mh-card mh-picks" id="mh-picks" aria-label="推薦股票">
       <div class="mh-line mh-picks-title"><h2>${icon('bars')}${title}</h2>${data.tracked&&data.picks.length?'<a class="followLink" href="./quotes/#track">追蹤推薦 ↗</a>':''}<span class="mh-muted">${f.complete?fmt(data.picks.length,0)+' 檔':'待更新'}</span></div>
+      <div class="pickStamp">${date(data.date,true)} 收盤 · ${esc(f.status)}</div>
       ${body}
       <button type="button" class="mh-browse" data-search>${icon('search')}查其他股票報價</button>
     </section>`
@@ -291,8 +297,8 @@
         <b class="${f.live?'mh-down':''}">${f.live?icon('check'):''}${esc(f.status)}</b>
         <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
-      <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>M8.29.2 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid indexStack"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
+      <footer><span>M8.29.3 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
@@ -301,8 +307,17 @@
     el.hidden=false
     const info=$('.deviceSummary')
     const grid=$('.mh-grid')
-    if(info&&grid)grid.after(info)
-    window.M8Live?.mount($('#liveHome'),{s:'IX0001',kind:'home'})
+    const picks=$('#mh-picks'),details=document.createElement('details')
+    details.className='marketArchive'
+    details.innerHTML='<summary>'+date(data.date)+' 盤後分析與隔日情境</summary>'
+    for(const selector of ['.mh-status','#mh-latest','.mh-scenario']){
+      const node=$(selector);if(node)details.append(node)
+    }
+    if(info&&grid)grid.after(info,details)
+    const warn=$('.mh-quote-warning')
+    if(warn&&picks)picks.before(warn)
+    const prior=data.market.next===today()?data.market.c:data.market.d===today()?data.market.previous:null
+    window.M8Live?.mount($('#liveHome'),{s:'IX0001',kind:'home',prior,priorDay:today()})
     const head=$('#mh-market .mh-heading')
     if(head){const c=document.createElement('a');c.className='followLink';c.href='./quotes/';c.textContent='看盤 ›';head.append(c)}
     const error=$('.mh-error')

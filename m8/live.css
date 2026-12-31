@@ -120,3 +120,100 @@
  .liveRoot .liveHealth small{font-size:11px}
  .liveRoot .liveHealth .lLinkState{font-size:13px}
 }
+
+/* 首頁以大盤在上、推薦在下為固定閱讀順序。 */
+.indexStart{max-width:1100px;width:94%;margin:16px auto;color:#bac6d5}
+.indexStart>p{text-align:center;font-size:14px}
+.mh-grid.indexStack,.pBoard.indexStack .pGrid{grid-template-columns:minmax(0,1fr);gap:14px;padding-top:14px}
+.pBoard.indexStack .pGrid>aside{grid-template-columns:minmax(0,1fr)}
+.pBoard.indexStack .pList{order:-1}
+.pBoard.indexStack #bHero>.pHead,.pBoard.indexStack #bHero.liveOn~aside #bRead,
+#mh-market.liveOn>.mh-reasons,#mh-market.liveOn>.mh-help,#mh-market>.mh-archived{display:none!important}
+.pBoard.indexStack #bHero,.mh-grid.indexStack #mh-market,.indexStart{background:linear-gradient(140deg,#161d27,#10151d 45%,#101318);padding:14px 22px 16px}
+.mh-grid.indexStack .mh-left{display:block}
+#mh-market #liveHome.lIndex{margin-bottom:0}
+#mh-market #liveHome.lIndex .liveStatus:before,#mh-market #liveHome.lIndex .liveStatus:after,.liveRoot.lIndex .liveStatus:before{display:none}
+.liveRoot.lIndex .liveStatus,.liveRoot.lIndex.lIdle .liveStatus{display:block;color:#f2f5fa;font-size:19px;font-weight:660}
+.liveRoot.lIndex .liveRail{justify-content:space-between;flex-wrap:nowrap}
+.liveRoot.lIndex .liveHealth{margin:8px 0 13px}
+.liveRoot.lIndex .livePanel{display:grid;grid-template-areas:"quote note" "stat note" "plot note";grid-template-columns:minmax(0,1.98fr) minmax(285px,1fr);column-gap:24px;align-items:start}
+.liveRoot.lIndex .livePanel>*{min-width:0}
+.liveRoot.lIndex .liveNumbers{grid-area:quote;align-items:center;margin:0 0 10px}
+.liveRoot.lIndex .liveNumbers strong{font-size:clamp(36px,4vw,54px)}
+.liveRoot.lIndex .liveCells{grid-area:stat;padding:7px 0}
+.liveRoot.lIndex .liveCells span{gap:0}
+.liveRoot.lIndex .liveCells b{font-size:clamp(14px,1.45vw,18px)}
+.liveRoot.lIndex .liveGraph{grid-area:plot;height:clamp(225px,30vh,338px);margin:5px 0 0}
+.liveRoot.lIndex .liveGraph.noBars{height:122px}
+.liveRoot.lIndex .liveNote{grid-area:note;background:linear-gradient(145deg,#29251c 0%,#191d23 60%,#15191f);margin:0;border:1px solid #51442c;border-radius:15px;padding:clamp(14px,1.65vw,24px);align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.lIndex .indexLead,.lIndex .indexBox{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lIndex .indexLead>span{color:#ffda88;font-size:17px;font-weight:680;letter-spacing:.6px}
+.lIndex .indexVerdict{font-size:clamp(24px,2.3vw,33px);font-weight:720;line-height:1.3}
+.lIndex .indexWhy{font-size:15px;color:#e1e5ec}
+.lIndex .indexBox{border-top:1px solid #ffffff1c;margin-top:6px;padding-top:16px;font-size:15px}
+.lIndex .indexBox>span{color:#ecd7a8;font-weight:560}
+.lIndex .indexLevels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lIndex .indexLevels div{background:#0c1119aa;border-radius:10px;padding:10px;display:grid;gap:4px}
+.lIndex .indexLevels b{font-size:clamp(17px,1.65vw,23px)}
+.liveRoot.lIndex .liveNote summary{color:#b6c3d5;font-size:13px}
+.liveRoot.lIndex .liveNote details{line-height:1.6}
+.liveRoot.lIndex .livePanel.indexPending{display:block}
+.liveRoot.lIndex .indexPending>:not(.liveNote){display:none}
+.liveRoot.lIndex .indexPending .liveNote{gap:5px;padding:17px}
+.lIndex .indexPending .indexVerdict{font-size:18px;color:#f6ce75}
+.marketArchive{margin:14px 0;background:#12171d;border-radius:13px;color:#e2e9f2;border:1px solid #2c323e}
+.marketArchive summary{padding:13px 16px;cursor:pointer;color:#edd295}
+.marketArchive .mh-help summary{padding:0}
+.marketArchive .mh-status{padding-inline:12px}
+.indexStack .mh-picks-title{padding-bottom:5px}
+.pickStamp{padding:0 22px 12px;color:#aeb9c9;font-size:13px}
+@media(min-width:941px){
+ .indexStack .mh-stock .mh-info{display:grid;grid-template-columns:minmax(210px,1fr) minmax(220px,1.5fr) minmax(125px,.6fr);align-items:center;gap:22px}
+ .mh-two-dates .indexStack .mh-stock .mh-info{display:grid;grid-template-columns:minmax(0,1fr)}
+ .indexStack .mh-stock .mh-line{gap:14px;flex-wrap:wrap}
+ .indexStack .mh-support{text-align:right}
+ .indexStack .mh-stock{padding-block:13px}
+ .pBoard.indexStack .pList .pTab{max-width:430px}
+ .pBoard.indexStack .pList .pRow{grid-template-columns:minmax(150px,1fr) 1fr minmax(90px,210px)}
+}
+@media(max-width:900px){
+ .liveRoot.lIndex .livePanel{grid-template-columns:minmax(0,1fr);grid-template-areas:"quote" "stat" "plot" "note";gap:0}
+ .liveRoot.lIndex .liveNote{margin-top:7px;padding:11px 14px;gap:4px}
+ .liveRoot.lIndex .liveNote .indexLead>span{font-size:15px}
+ .lIndex .indexVerdict{font-size:21px}
+ .lIndex .indexWhy{font-size:14px}
+ .lIndex .indexBox{margin-top:3px;padding-top:6px;font-size:14px}
+ .lIndex .indexLevels div{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;gap:3px}
+ .lIndex .indexLevels b{font-size:17px}
+ .liveRoot.lIndex .liveNote details{margin-top:1px}
+ .liveRoot.lIndex .liveNote summary{font-size:12px}
+}
+@media(max-width:650px){
+ .mh-grid.indexStack,.pBoard.indexStack .pGrid{gap:10px;padding-top:8px}
+ .pBoard.indexStack #bHero,.mh-grid.indexStack #mh-market,.indexStart{padding:8px 12px 11px}
+ .liveRoot.lIndex .liveHealth{padding:7px 0;margin:4px 0 10px}
+ .liveRoot.lIndex .liveHealth>div{gap:3px}
+ .liveRoot.lIndex .liveRail button{font-size:12px;padding:5px 8px;min-height:38px}
+ .liveRoot.lIndex .liveStatus,.liveRoot.lIndex.lIdle .liveStatus{font-size:15px;line-height:1.3}
+ .liveRoot.lIndex .liveNumbers strong{font-size:clamp(28px,9.2vw,40px)}
+ .liveRoot.lIndex .liveNumbers small{font-size:11px}
+ .liveRoot.lIndex .liveNumbers{margin-bottom:7px;gap:6px}
+ .liveRoot.lIndex .liveCells{padding:5px 0}
+ .liveRoot.lIndex .liveCells b{font-size:clamp(11px,3.34vw,16px)}
+ .liveRoot.lIndex .liveGraph{height:clamp(190px,26svh,245px)}
+ .pickStamp{padding:0 14px 9px;font-size:12px}
+ .liveRoot.lIndex .indexLevels b{font-size:clamp(13px,4.08vw,18px)}
+ .liveRoot.lIndex .liveNote{padding:9px 11px;gap:3px}
+ .lIndex .indexLevels{gap:6px}
+ .lIndex .indexLevels div{padding:5px 7px}
+}
+@media(max-width:371px){
+ .liveRoot.lIndex .liveNumbers small{display:none}
+ .liveRoot.lIndex .liveRail button{padding:5px;font-size:11px}
+ .liveRoot.lIndex .liveStatus,.liveRoot.lIndex.lIdle .liveStatus{font-size:14px}
+ .liveRoot.lIndex .indexLevels div{padding-inline:4px}
+ .liveRoot.lIndex .indexLevels small{font-size:11px}
+}
+
+.indexRisk{font-size:14px;color:#ddd5c2;line-height:1.5}
+@media(max-width:650px){.indexRisk{font-size:12px;margin-top:1px}.liveRoot.lIndex .liveGraph{height:clamp(185px,24svh,235px)}}

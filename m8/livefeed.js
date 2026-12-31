@@ -21,7 +21,7 @@
     let tick, paint, errorTimer, restTimer, abortTimer, pending
     let tried = false, lastRequest = -Infinity, checkedThrough = 539, lastRepair = -Infinity
     let activeFrom = 0, candleProgress = 0, newestMinute = 0, tradeProgress = 0
-    const wanted = new Map(), channels = new Map(), bars = new Map(), quotes = new Map()
+    const points = new Map(), wanted = new Map(), channels = new Map(), bars = new Map(), quotes = new Map()
 
     function resetSeries() {
       clearTimeout(restTimer)
@@ -33,7 +33,7 @@
       checkedThrough = 539
       lastRepair = -Infinity
       activeFrom = candleProgress = newestMinute = tradeProgress = 0
-      bars.clear()
+      bars.clear(); points.clear()
     }
     function roll() {
       const today = date(Date.now())
@@ -50,7 +50,7 @@
       roll()
       lastSent = Date.now()
       onUpdate({symbol, session, a: quotes.get(symbol) || {}, quotes: new Map(quotes), repairing: !!pending,
-        rows: [...bars.values()].sort((x, y) => x.minute - y.minute)})
+        points: [...points.values()], rows: [...bars.values()].sort((x, y) => x.minute - y.minute)})
     }
     function queue() {
       if (auth && paint == null) paint = setTimeout(publish, 100)
@@ -105,6 +105,48 @@
       }
     }
 
+    // 指數頻道只含 index、time，與總表分開合併，避免晚到的總表退回舊點位。
+    function market(d, snapshot, tickOnly) {
+      if (!symbol || d.symbol !== symbol || !symbol.startsWith('IX') || !trading(session)) return
+      const now=Date.now(), px=tickOnly?d.index:d.closePrice
+      const t=tickOnly?d.time:(d.closeTime||d.lastUpdated)
+      const validTime=x=>Number.isSafeInteger(x)&&x>=1e15&&Math.floor(x/1000)<=now&&date(x/1000)===session
+      if(!tickOnly&&(!t||validTime(t))&&d.date===session&&px==null){
+        const prev=quotes.get(symbol)||{symbol,date:session}
+        for(const k of ['referencePrice','previousClose'])if(!price(prev[k])&&price(d[k]))prev[k]=d[k]
+        quotes.set(symbol,prev)
+        return
+      }
+      if (!validTime(t)||!price(px)||(d.date&&d.date!==session)||(!tickOnly&&d.lastUpdated&&!validTime(d.lastUpdated))) return
+      const at=Math.floor(t/1000), min=minute(at)
+      if(min<540||min>810||d.isTrial||d.isDelayedOpen||d.isDelayedClose)return
+      const prev=quotes.get(symbol)||{}, last=prev.closeTime||0
+      const newer=t>last||(!snapshot&&t===last&&px===prev.closePrice)
+      const merged={...prev,symbol,date:session}
+      if(!tickOnly){
+        // 晚到的參考資料只補缺欄，不變更較新的日統計或當日有效時間。
+        const updated=d.lastUpdated||t
+        const fresh=updated>(prev.statsAt||0)||(!snapshot&&updated===prev.statsAt)
+        for(const k of ['referencePrice','previousClose','openPrice','highPrice','lowPrice']){
+          if(price(d[k])&&(!price(prev[k])||fresh))merged[k]=d[k]
+        }
+        if(Number.isFinite(d.total?.tradeValue)&&d.total.tradeValue>=0&&(!prev.total||fresh))merged.total={tradeValue:d.total.tradeValue}
+        if(fresh)merged.statsAt=updated
+        if(t>=last&&d.isClose&&min===810)merged.isClose=true
+        if(fresh&&d.tradingHalt)merged.tradingHalt=d.tradingHalt
+      }
+      if(newer){
+        merged.closePrice=px;merged.closeTime=t;merged.lastUpdated=t
+        merged.seenHigh=Math.max(prev.seenHigh||0,px)
+        merged.seenLow=Math.min(prev.seenLow||Infinity,px)
+        if(!merged.isClose)tradeProgress=Math.max(tradeProgress,at)
+        // 保留實際收到的每分鐘最後點位供繪圖，不當作已收 K 棒。
+        points.set(min,{minute:min,close:px})
+      }
+      if(price(merged.highPrice))merged.highPrice=Math.max(merged.highPrice,merged.seenHigh,prev.highPrice||0)
+      if(price(merged.lowPrice))merged.lowPrice=Math.min(merged.lowPrice,merged.seenLow,prev.lowPrice||Infinity)
+      quotes.set(symbol,merged)
+    }
     function aggregate(d, snapshot) {
       const now = Date.now(), t = stamp(d)
       if (t && (!Number.isSafeInteger(t) || t < 1e15 || Math.floor(t / 1000) > now)) return
@@ -139,10 +181,10 @@
       const v = channels.get(channel + '/' + symbol)
       return v?.id != null && !v.leaving
     }
-    // 只看當前個股實際成交與分鐘串流。心跳、委託簿或其他標的不延後逾時。
+    // 只看當前個股成交或指數點位與分鐘串流。心跳、委託簿或其他標的不延後逾時。
     function stalled(now) {
       const m = minute(now)
-      if (!auth || !symbol || symbol.startsWith('IX') || !subscribed('aggregates') || !subscribed('candles') ||
+      if (!auth || !symbol || !subscribed('aggregates') || !subscribed('candles') ||
           !trading(session) || m < 540 || m >= 805 || paused(quotes.get(symbol))) {
         activeFrom = 0
         return false
@@ -167,7 +209,7 @@
       const now = Date.now(), m = minute(now)
       const end = Math.min(810, m - (now % 60000 < 15000 ? 2 : 1))
       if (tried) {
-        if (symbol.startsWith('IX') || end <= checkedThrough || now - lastRepair < 60000 ||
+        if (end <= checkedThrough || now - lastRepair < 60000 ||
             m >= 805 || paused(quotes.get(symbol))) return
         if (!gaps(checkedThrough + 1, end)) { checkedThrough = end; return }
       }
@@ -243,6 +285,7 @@
       if (symbol) {
         add('aggregates', symbol)
         add('candles', symbol)
+        if(symbol.startsWith('IX')) add('indices',symbol)
       }
       if (Array.isArray(others)) for (const code of others) add('aggregates', code)
       for (const code of quotes.keys()) if (!wanted.has('aggregates/' + code)) quotes.delete(code)
@@ -262,7 +305,9 @@
         return
       }
       if (sub.id !== m.id) return
-      if (m.channel === 'aggregates') aggregate(d, m.event === 'snapshot')
+      if ((m.channel === 'aggregates'||m.channel === 'indices') && d.symbol.startsWith('IX')) {
+        market(d, m.event==='snapshot', m.channel==='indices')
+      } else if (m.channel === 'aggregates') aggregate(d, m.event === 'snapshot')
       if (m.channel === 'candles') candles(d, m.event === 'snapshot')
       queue()
     }

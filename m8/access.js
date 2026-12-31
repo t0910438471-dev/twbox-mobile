@@ -180,6 +180,11 @@ async function load(imported) {
    key=stored?k:null
   }
   if(!key)return welcome()
+  // 先連大盤。取得加密日報和裝置掃描可在同一頁繼續，不開第二條行情連線。
+  if(!current && !imported && !location.hash && out.querySelector('.mh-loading') && window.M8Live){
+    out.innerHTML='<main class="indexStart"><div id="liveStart"></div><p role="status">正在讀取本機推薦…</p></main>'
+    window.M8Live.mount(el('liveStart'),{s:'IX0001',kind:'start'})
+  }
   let bytes
   try{
    const response=await fetch('./market.bin?t='+Date.now(),{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'})

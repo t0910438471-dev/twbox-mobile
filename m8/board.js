@@ -62,8 +62,8 @@
     <nav>${button('market','大盤')}${button('stock','個股')}${button('track','推薦')}${button('mine','自選')}</nav>
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article>
-    <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('hot','熱門')}${button('track','推薦')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.29.2</span><details><summary>資料與判讀</summary>
+    <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('track','推薦')}${button('hot','熱門')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
+    <footer class="pFoot"><span>M8.29.3</span><details><summary>資料與判讀</summary>
     <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。富果連線與成交分開顯示。盤中成交超過 90 秒未更新即暫停判讀。收棒時間採台北時間，只計完整的五分 K。試撮與暫停交易不發訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
     <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" enterkeyhint="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
@@ -79,7 +79,10 @@
    const q=analysis.q
    const mark=summary?.items?.find(x=>x.s===selected)
    const basis=mark&&(!q||q.d===summary.date)?{...mark,next:summary.next}:q&&q.d<today()&&recent(q.d)&&window.M8Track?.isSession(q.d)?{c:q.c,high:analysis.high?.x,low:analysis.low?.x,next:today()}:null
-   window.M8Live?.mount(slot,{s:selected,kind:'board',name:book.get(selected)?.[0],basis,group:following&&group==='track'?summary?.items:null,summary})
+   const front=selected===idx&&!following
+   el.classList.toggle('indexStack',front)
+   const prior=q&&recent(q.d)?q.d===today()?q.prev:q.c:null
+   window.M8Live?.mount(slot,{s:selected,kind:'board',prior,priorDay:today(),name:book.get(selected)?.[0],basis,group:following&&group==='track'?summary?.items:null,summary})
   }
   function paintList(){
    if(destroyed)return
@@ -88,12 +91,12 @@
    const index=selected.startsWith('IX')
    el.querySelectorAll('nav button[data-go],.pTab button[data-go]').forEach(n=>{
     const k=n.dataset.go
-    n.setAttribute('aria-pressed',String(n.closest('nav')?(group==='mine'||group==='track'?k===group:k===(index?'market':'stock')):k===group))
+    n.setAttribute('aria-pressed',String(n.closest('nav')?(group==='mine'||following?k===group:k===(index?'market':'stock')):k===group))
    })
    const body=$('bStocks')
    let list=group==='mine'?saved:group==='track'?(summary?.items||[]).map(x=>x.s):stocks.length?[...stocks].filter(x=>valid(x.s)&&x.v>0&&x.c>0).sort((a,b)=>b.v*b.c-a.v*a.c).slice(0,6).map(x=>x.s):top.map(x=>x[0])
    if(group==='track'&&!summary){
-    body.innerHTML='<div class="pEmpty"><b>我的推薦</b><p>在已連結裝置完成全市場掃描，就能查看入選原因和風險。</p>'+hint+'</div>';return
+    body.innerHTML='<div class="pEmpty"><b>推薦個股</b><p>這個裝置尚無完整掃描紀錄。</p>'+hint+'</div>';return
    }
    if(!list.length){body.innerHTML='<div class="pEmpty">'+(group==='mine'?'點個股旁的星號加入自選。':day(summary?.date)+' 已完成掃描，無入選。')+'</div>';return}
    const label=group==='track'?day(summary.date).slice(5)+' 入選 · 當日收盤':group==='hot'?(stocks.length?'上市成交量 × 收盤價':'常用個股'):'我的自選'
@@ -157,7 +160,7 @@
    <div id="bPlot"></div><div id="bLive" hidden></div>${action(name,s,venue)}`
    const counts=index&&daily.breadth?.date===q.d?daily.breadth:null
    const total=counts?counts.up+counts.down+counts.flat:0
-   $('bRead').innerHTML=`<div class="pLabel">${index?'大盤':'個股'}判讀　·　${day(q.d).slice(5)}</div><h2>${headline}${!analysis.single&&bias!==headline?' <small>'+bias+'</small>':''}</h2>
+   $('bRead').innerHTML=`<div class="pLabel">${index?'大盤日線':'個股'}判讀　·　${day(q.d).slice(5)}</div><h2>${headline}${!analysis.single&&bias!==headline?' <small>'+bias+'</small>':''}</h2>
     <p>${reason}${Number.isFinite(move)?'，60 日 '+pct(move):''}。</p>
     ${total?'<div class="pBreadth"><div><b class="pUp">漲 '+counts.up+'</b><span>上市平盤 '+counts.flat+'</span><b class="pDown">跌 '+counts.down+'</b></div><div class="pTrack"><i style="width:'+100*counts.up/total+'%"></i><i style="width:'+100*counts.down/total+'%"></i></div></div>':''}
     <div class="pLevels">${metric('箱頂',money(hi),'pGoldText')}${metric('防守',money(lo),'pSky')}${metric('20 日線',money(ma))}</div>
@@ -265,7 +268,8 @@
    if(!valid(s))return
    if(change){if(local)history.replaceState({desk:true},'',location.pathname+'#'+s);else history.pushState(null,'',location.pathname+(s===idx?'':'#'+s))}
    if(change||location.hash.toUpperCase()!=='#TRACK')following=false
-   if(s===idx)group='hot'
+   if(s===idx)group='track'
+   else if(!following&&group==='track'&&!summary?.items?.some(q=>q.s===s))group='hot'
    choose(s);scrollTo(0,0)
   }
   function navigate(){
@@ -294,7 +298,7 @@
    if(!n)return
    const k=n.dataset.go
    if(valid(k)){if($('bFinder').open)$('bFinder').close();select(k);return}
-   if(k==='market')return select(idx)
+   if(k==='market'){following=false;return select(idx)}
    if(k==='stock'||k==='find'){
     stop();$('bQuery').value='';find();$('bFinder').showModal();$('bQuery').focus();return
    }

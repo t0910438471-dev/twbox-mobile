@@ -53,7 +53,7 @@
       const pct = (x,y) => (x / y - 1) * 100
       const market = t >= 60 ? pct(dates[t][1],dates[t-60][1]) : null
       const market20 = pct(dates[t][1],dates[t-20][1])
-      const tri = {date,market,universe:null,rows:{}}, rank = [], seen = new Set()
+      const tri = {date,market,universe:null,rows:{},ranges:{}}, rank = [], seen = new Set()
       let complete = market !== null && scan.complete === true && scan.date === date &&
         result.catalog?.complete === true && result.catalog.asof === date &&
         m.audit?.兩市?.[date] === true && m.audit?.增量?.[date] === result.list.length &&
@@ -101,6 +101,22 @@
           rs:r20-market20,top:hi*x.f,bottom:lo*x.f
         }
         if (n < 61) return
+        // 用當下已確認的上下緣覆核近 21 根日線。單日兩側皆觸及不推斷先後。
+        if (row.high > row.low && row.low > 0) {
+          let turns=0,inside=0,last=0
+          const w=(row.high-row.low)*.2,upper=row.high-w,lower=row.low+w
+          for (const bar of bars) {
+            const c=bar.c*x.f
+            if (c<row.low-1e-8 || c>row.high+1e-8)continue
+            inside++
+            const top=bar.h*x.f>=upper-1e-8, bottom=bar.l*x.f<=lower+1e-8
+            if (top===bottom)continue
+            const side=top?1:-1
+            if (last&&side!==last)turns++
+            last=side
+          }
+          tri.ranges[s]={turns,inside}
+        }
         if (!Number.isSafeInteger(cash) || !Number.isSafeInteger(sum)) { complete = false; return }
         rank.push({s,row,cash,active:amount >= 5e9 && x.v*40 >= sum*3})
       }

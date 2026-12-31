@@ -143,7 +143,7 @@
    if(!el||!cfg||!/^\d{4,6}[A-Z]?$/.test(cfg.s))return
    el.dataset.symbol=cfg.s
    const b=basis(cfg),{d,f,group:g}=b
-   const fingerprint=JSON.stringify([b,cfg.busy])
+   const fingerprint=JSON.stringify([b,!b.group.n&&cfg.busy])
    if(el._fingerprint===fingerprint)return
    const saved=el._basis?.s===b.s?el._choice:null
    el._choice=saved;el._basis=b;el._active=null;el._fingerprint=fingerprint
@@ -173,5 +173,5 @@
    if(el?.id!=='bTri'||el.dataset.symbol!==x.s)return
    el._last=x;signal(el,x)
  }
- window.M8Tri=Object.freeze({render,pulse})
+ window.M8Tri=Object.freeze({render,pulse,sample})
 })()

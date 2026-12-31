@@ -1,0 +1,83 @@
+/* M8.31 */
+.rdRoot,.rdClose{--up:#ff817c;--down:#49d6a0;--muted:#a7b6c9;--edge:#293340;--light:#f5f7fa;--amber:#ffd17a;color:var(--light);font:15px/1.5 system-ui,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;min-width:0}
+.rdRoot[hidden],.rdClose:empty{display:none!important}
+.rdRoot{border-radius:16px;background:#12171f;border:1px solid var(--edge);padding:18px 20px 0;scroll-margin-top:84px}
+.rdTop,.rdRoot h3,.rdPrice,.rdClose,.rdSpark small{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rdRoot>.rdTop{flex-wrap:wrap}
+.rdRoot .rdTop h2{font-size:20px;line-height:1.3;margin:0;letter-spacing:.045em;color:var(--light)}
+.rdRoot .rdZone{padding:4px 10px;border:1px solid #ffffff10;background:#ffffff06;color:var(--amber);border-radius:7px;font-size:13px}
+.rdRoot .rdZone[data-zone=B],.rdClose .pUp{color:var(--up)}
+.rdRoot .rdZone[data-zone=S],.rdClose .pDown{color:var(--down)}
+.rdWhen{font-size:13px;color:var(--muted);margin:5px 0 0}
+.rdOld{color:var(--amber)}
+.rdGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;align-items:start}
+.rdRoot [data-group=up],.rdSummary [data-rd-jump=up]{--accent:#ff817c;--bg:#ff766a0e}
+.rdRoot [data-group=down],.rdSummary [data-rd-jump=down]{--accent:#49d6a0;--bg:#48da9e0c}
+.rdRoot [data-group=flat],.rdSummary [data-rd-jump=flat]{--accent:#ffd17a;--bg:#fdd2790d}
+.rdGroup{border:1px solid var(--edge);border-radius:12px;background:#0e131a;overflow:hidden;scroll-margin-top:88px;min-width:0}
+.rdRoot .rdGroup h3{margin:0;background:var(--bg);padding:12px 14px;font-size:17px;color:var(--accent);font-weight:650}
+.rdRoot .rdGroup h3 small{font-size:13px;color:inherit;font-weight:500}
+.rdRoot button.rdRow{display:block;min-height:92px;padding:12px 14px;text-align:left;width:100%;cursor:pointer;border:0;border-top:1px solid #ffffff0f;touch-action:manipulation;font:inherit;border-radius:0;background:none}
+.rdRow .rdTop{line-height:1.4}
+.rdRow .rdTop b,.rdRow .rdTop strong{font-size:16px;color:var(--light);font-weight:650}
+.rdRow strong{flex-shrink:0}
+.rdRow i{font:17px/1 system-ui;color:#a8b4c5;margin-left:3px}
+.rdRoot small,.rdRow small{color:var(--muted);font-size:13px;font-weight:450}
+.rdRow .rdReason,.rdRow .rdRisk{display:block;font-size:13px;line-height:1.6;color:#cad6e4;margin-top:4px}
+.rdRow .rdRisk{color:#b1bcca;margin-top:1px}
+.rdRow .rdRisk:before{content:"注意";color:var(--accent);margin-right:7px;font-weight:600}
+.rdRoot .rdEmpty,.rdRoot details p{font-size:14px;margin:0;color:var(--muted);line-height:1.65;padding:14px}
+.rdRoot details p{padding:0 0 12px}
+.rdRoot summary{font-size:13px;min-height:46px;line-height:1.5;padding:13px 0;color:#b5c3d7;cursor:pointer}
+.rdRoot button:focus-visible,.rdRoot summary:focus-visible{outline:2px solid var(--amber);outline-offset:-3px}
+.rdSummary{display:none}
+.rdClose{margin-top:10px;gap:18px;padding:14px 4px;border-top:1px solid var(--edge);color:var(--muted)}
+.rdClose button{font-size:14px;color:var(--amber)}
+.rdClose .rdIx{font-size:14px;flex-shrink:0}
+.rdIx .rdWhen{margin:0}
+.rdPrice{justify-content:flex-start;gap:12px;flex-wrap:wrap;font-size:18px;margin:2px 0}
+.rdPrice b{font-size:clamp(29px,4.4vw,38px);line-height:1.3;font-weight:650;letter-spacing:-.03em}
+.rdSpark{max-width:520px;flex:1;min-width:0}
+.rdSpark svg{display:block;width:100%;height:82px}
+.rdSpark small{font-size:12px;margin-top:6px;font-weight:450;color:var(--muted)}
+#bHero:has(#publicClose) .lIdle .livePanel.indexPending,#mh-market:has(#homeClose:not(:empty)) .lIdle .livePanel.indexPending{display:none}
+#bHero:has(.livePanel:not(.indexPending):not([hidden])) #publicClose,#mh-market:has(.livePanel:not(.indexPending):not([hidden])) #homeClose{display:none}
+#bHero:has(#publicClose) .lIdle .liveHealth,#mh-market:has(#homeClose:not(:empty)) .lIdle .liveHealth{display:none}
+#bHero:has(#publicClose) .lIdle .liveStatus,#mh-market:has(#homeClose:not(:empty)) .lIdle .liveStatus{font-size:0}
+#bHero:has(#publicClose) .lIdle .liveStatus:after,#mh-market:has(#homeClose:not(:empty)) .lIdle .liveStatus:after{display:inline;content:"公開收盤行情";font-size:15px;color:#f2d79b}
+#publicRadar{grid-column:1/-1}
+@media(hover:hover){.rdRoot button.rdRow:hover{background:#ffffff08}.rdRow:hover .rdTop b{color:var(--amber)}}
+@media(max-width:900px){
+ .rdRoot{padding:16px 14px 0}
+ .rdGroups{grid-template-columns:1fr;gap:12px;margin-top:10px}
+ .rdSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+ .rdRoot .rdSummary button{width:100%;min-height:43px;font-size:13px;display:flex;justify-content:center;align-items:center;color:var(--accent);background:var(--bg);border-radius:8px;border:1px solid #ffffff10;gap:5px}
+ .rdRoot .rdGroup h3{padding:10px 12px}
+ .rdRoot button.rdRow{padding:11px 12px;min-height:88px}
+ .rdRow .rdReason,.rdRow .rdRisk{line-height:1.45}
+ .rdRoot .rdTop h2{font-size:18px}
+ #home .mh-header nav{margin-left:4px}
+ #home .mh-header nav button{min-width:42px;padding:0 6px}
+}
+@media(max-width:620px){
+ .rdPrice{font-size:16px}
+ .rdClose{display:block;padding:10px 0 3px;margin-top:2px}
+ .rdSpark{margin-top:9px;max-width:none}
+ .rdSpark svg{height:62px}
+ .rdRoot .rdZone{font-size:12px;padding:4px 6px}
+ #publicRadar{border-radius:0;border-width:1px 0}
+ #home .mh-header nav button{min-width:39px;font-size:14px;padding:0 4px}
+ #home .mh-header button.mh-find,#home .mh-header #runMarket{flex:0 0 38px;width:38px;min-width:0;padding:0}
+}
+@media(max-width:370px){
+ #home .mh-header nav button{min-width:36px;padding:0 2px;font-size:13px}
+ #home .mh-header button.mh-find,#home .mh-header #runMarket{flex-basis:34px;width:34px}
+ .rdRoot .rdSummary button{font-size:12px;gap:3px}
+ .rdRoot{padding:13px 10px 0}
+ .rdRoot summary{font-size:12px}
+ .rdRoot .rdTop h2{font-size:17px}
+ .rdPrice b{font-size:28px}
+}
+#publicClose:not(:has(.rdIx)):not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:14px}
+#publicClose button[data-go=refresh]{border:1px solid #856931;border-radius:7px;padding:0 12px;margin-left:auto;color:#ffd17a}
+#publicClose:not(:has(.rdIx))>b{color:#dfe5f1}

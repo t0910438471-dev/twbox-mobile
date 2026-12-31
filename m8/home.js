@@ -124,16 +124,16 @@
     window.clearM8Home()
     el.innerHTML=`<header class="mh-header"><div class="mh-wrap mh-line">
       <strong class="mh-logo">M8</strong><span class="mh-brand">台股智慧分析</span>
-      <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="picks" type="button">推薦</button><button data-screen type="button">選股</button></nav>
+      <nav aria-label="頁面導覽"><button data-jump="market" type="button" aria-current="true">大盤</button><button data-jump="radar" type="button">三榜</button><button data-jump="picks" type="button">推薦</button><button data-screen type="button">選股</button></nav>
       <button type="button" data-search class="mh-find" aria-label="搜尋股票">${icon('search')}<span>輸入股票代號或名稱</span></button>
       <button type="button" id="runMarket" data-sync title="重新同步" aria-label="重新同步">${icon('sync')}<span>重新同步</span></button>
     </div></header>
     <main class="mh-wrap">
       <div class="mh-grid indexStack">
-        <div class="mh-left"><section id="mh-market" class="mh-card" aria-label="即時大盤"><div id="liveHome"></div></section></div>
-        <section id="mh-picks" class="mh-card mh-picks" aria-label="推薦股票" aria-live="polite"></section>
+        <div class="mh-left"><section id="mh-market" class="mh-card" aria-label="即時大盤"><div id="liveHome"></div><div id="homeClose"></div></section></div>
+        <section id="mh-radar" aria-label="全市場三向掃描"></section><section id="mh-picks" class="mh-card mh-picks" aria-label="推薦股票" aria-live="polite"></section>
       </div>
-      <footer><span>M8.30 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.31 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
@@ -189,6 +189,10 @@
       const prior=market.next===t?market.c:market.d===t?market.previous:null
       window.M8Live?.mount($('#liveHome'),{s:'IX0001',kind:'home',prior,priorDay:t})
       $('#mh-picks').innerHTML=recommendations(data,new Map((data.list||[]).map(q=>[q.s,q])))
+      const recent=Array.isArray(market.daily)?market.daily.map(([d,c])=>({d,c})).filter(x=>x.d<=d):[]
+      if(market.d===data.date&&market.c>0&&market.d<=d&&!recent.length)recent.push({d:market.d,c:market.c,prev:market.previous})
+      window.M8Radar?.closeView($('#homeClose'),recent,data.tri?.date===market.d?{date:market.d,index:market.c,previous:market.previous,market:data.tri.market}:null)
+      window.M8Radar?.home($('#mh-radar'),data,complete(data,d),s=>window.openStock(s))
       search.refresh()
     }
     window.syncM8Home()
@@ -204,7 +208,7 @@
     })
     const onScroll=()=>{
       if(!el.hidden && window.matchMedia('(max-width: 900px)').matches)
-        markActive($('#mh-picks').getBoundingClientRect().top<=innerHeight*.40?'picks':'market')
+        markActive($('#mh-picks').getBoundingClientRect().top<=innerHeight*.40?'picks':$('#mh-radar').getBoundingClientRect().top<=innerHeight*.40?'radar':'market')
     }
     window.addEventListener('scroll',onScroll,{passive:true})
     cleanup=()=>{

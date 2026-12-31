@@ -187,7 +187,7 @@ function welcome(message='',retry=false) {
     <p>手機主畫面與瀏覽器可能各自儲存配對。請從主畫面圖示開啟 M8，再在這裡配對一次。請勿轉傳配對碼。</p>
    </details>
   </section>
-  <footer>M8.26　·　請勿分享配對碼</footer>
+  <footer>M8.27　·　請勿分享配對碼</footer>
  </main>`
  say(message||'在電腦開啟 M8，點「手機配對」，再從這裡掃描 QR 碼。',!!message)
  el('retry').onclick=()=>load()
@@ -257,7 +257,12 @@ async function load(imported) {
   if(current&&data.date<current.date)return note('網頁同步中，保留較新的行情')
   if(!stored)stored=await db('put',key).then(()=>db('get')).then(deviceKey,()=>false)
   if(seq!==generation)return
-  lastCheck=Date.now()
+     data.tracked=false
+   if(stored && data.localScan && !data.scanIssue && !data.quoteWarning && window.M8Track){
+    try{ data.tracked=await window.M8Track.save(data) }catch{}
+   }
+   if(seq!==generation)return
+   lastCheck=Date.now()
   if(!page.hidden&&current){if(data.date>current.date||data.quotes?.date>(current.quotes?.date||current.date))note('已更新，返回大盤查看最新行情。');current=data;return}
   current=data
   showMarket()
@@ -286,7 +291,7 @@ window.forgetM8=async()=>{
  key=current=null
  stored=false
  welcome('正在解除配對…')
- try{await window.M8Forget?.();await db('delete');location.replace(location.pathname+'?locked=1')}
+ try{await window.M8Forget?.();await db('delete');try{await window.M8Track?.clear()}catch{};location.replace(location.pathname+'?locked=1')}
  catch{welcome('已關閉行情，但未能清除配對，請清除此網站資料。')}
 }
 window.openStock=(s,date)=>{

@@ -209,7 +209,7 @@
         </span>${icon('next')}</button>`
     }).join('')
     return `<section class="mh-card mh-picks" id="mh-picks" aria-label="推薦股票">
-      <div class="mh-line mh-picks-title"><h2>${icon('bars')}${title}</h2><span class="mh-muted">${f.complete?fmt(data.picks.length,0)+' 檔':'待更新'}</span></div>
+      <div class="mh-line mh-picks-title"><h2>${icon('bars')}${title}</h2>${data.tracked&&data.picks.length?'<a class="followLink" href="./quotes/#track">追蹤推薦 ↗</a>':''}<span class="mh-muted">${f.complete?fmt(data.picks.length,0)+' 檔':'待更新'}</span></div>
       ${body}
       <button type="button" class="mh-browse" data-search>${icon('search')}查其他股票報價</button>
     </section>`
@@ -288,7 +288,7 @@
         <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
       <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>M8.26 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.27 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`

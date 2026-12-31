@@ -8,9 +8,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://api.fugle.tw/marketdata/v1.0/stock/streaming; img-src 'self' data:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
 <title>即時看盤｜M8 台股</title>
 <link rel="icon" href="../icon-192.png">
-<link rel="stylesheet" href="style.css?v=826">
-<script defer src="plot.js?v=826"></script>
-<script defer src="tape.js?v=826"></script>
+<link rel="stylesheet" href="style.css?v=827">
+<script defer src="plot.js?v=827"></script>
+<script defer src="local.js?v=827"></script>
+<script defer src="intraday.js?v=827"></script>
+<script defer src="insight.js?v=827"></script>
+<script defer src="tape.js?v=827"></script>
 </head>
 <body>
 <header><div class="bar shell"><a href="../" id="back" aria-label="返回 M8 首頁"><i>M8</i><span>首頁</span></a><b>即時看盤</b><button id="connect">連接行情</button></div></header>
@@ -24,9 +27,11 @@
 <div id="warn" hidden role="status"></div>
 <div class="grid">
 <div>
+<article id="follow" hidden><div class="head"><h2 id="followTitle">推薦追蹤</h2><small id="followState"></small></div><div id="followList"></div><div id="followFoot"></div></article>
 <article id="hero">
 <div class="top"><span id="exchange"></span><span id="state" role="status"></span></div>
 <div class="title"><h1 id="name">加權指數</h1><span id="code"></span><button id="fav" aria-label="加入常用" title="加入常用">☆</button></div>
+<div id="dayBox" hidden></div>
 <section id="welcome">
 <div class="livecopy">免配對查看證交所行情</div>
 <div class="buttons"><a id="official" class="gold" rel="noopener noreferrer" target="_blank" href="https://mis.twse.com.tw/stock/index?lang=zhHant">證交所看盤 ↗</a><a id="other" rel="noopener noreferrer" target="_blank">Yahoo 走勢 ↗</a></div>
@@ -35,8 +40,9 @@
 <div id="numbers" class="numbers"><strong id="price">—</strong><b id="diff"></b></div>
 <div id="stamp"></div>
 <div class="stats" id="metrics"></div>
+<div id="readout" hidden></div>
 <div class="charthead"><b>分時走勢</b><small>台北時間 · 1 分鐘</small></div><div id="tape"></div>
-<a target="_blank" rel="noopener noreferrer" id="alt">查看證交所行情 ↗</a>
+<div id="marks" hidden></div><details id="method"><summary>怎麼判讀</summary><div id="guide"></div></details><a target="_blank" rel="noopener noreferrer" id="alt">查看證交所行情 ↗</a>
 </section>
 </article>
 <section id="setup" class="panel">
@@ -48,13 +54,13 @@
 </div>
 <aside class="panel"><div class="head"><h2>常用標的</h2><small>儲存在此裝置</small></div><div id="watch"></div><p id="empty">點股票旁的 ☆ 即可加入。</p><div class="break"></div><h2>快速切換</h2><div id="quick"></div></aside>
 </div>
-<footer>M8.26　·　<a href="../">盤後分析</a>　·　<a target="_blank" rel="noopener noreferrer" href="https://developer.fugle.tw/pricing">富果方案</a>
+<footer>M8.27　·　<a href="../">盤後分析</a>　·　<a target="_blank" rel="noopener noreferrer" href="https://developer.fugle.tw/pricing">富果方案</a>
 <details><summary>資料來源</summary><a href="https://data.gov.tw/dataset/18419" rel="noopener noreferrer" target="_blank">上市</a>、<a href="https://data.gov.tw/dataset/25036" rel="noopener noreferrer" target="_blank">上櫃</a>公司簡稱取自證交所及櫃買中心 OpenAPI（<span id="asof"></span>），依<a href="https://data.gov.tw/license" rel="noopener noreferrer" target="_blank">政府資料開放授權條款第 1 版</a>使用。外部報價以原網站顯示時間為準。盤中數據由富果直送至本裝置，僅供本人查閱，不影響盤後選股。</details>
 </footer>
 </main>
 <dialog id="dialog" aria-labelledby="connectTitle">
 <div class="head"><h2 id="connectTitle">連接富果行情</h2><button id="cancel" aria-label="關閉">×</button></div>
-<p>只輸入富果的「行情 API 金鑰」。金鑰只送往富果，M8 不儲存，離開看盤頁後需重新輸入。</p>
+<p>只輸入富果的「行情 API 金鑰」。金鑰只送往富果，M8 不儲存，離開看盤頁後需重新輸入。使用推薦追蹤時，裝置會向富果訂閱清單內的代號。</p>
 <label for="key">個人行情金鑰</label>
 <input id="key" type="password" maxlength="4096" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="貼上行情 API Key">
 <button id="submit" class="gold" disabled>連接行情</button>

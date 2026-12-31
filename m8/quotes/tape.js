@@ -51,6 +51,8 @@
  function select(k){
   if(!book.has(k))return
   initial=k
+  $('connect').disabled=false
+  if($('warn').textContent==='讀取股票代號中…')warn('')
   if(loadDone&&$('warn').textContent.startsWith('清單內'))warn('')
   const changed=s!==k||follow;follow=false
   s=k;const [,name,venue]=book.get(s)
@@ -59,7 +61,7 @@
   put('exchange',s.startsWith('IX')?'台股 · 指數':venue==='tse'?'上市 · 整股':'上櫃 · 整股')
   history.replaceState(null,'',location.pathname+'#'+s)
   refLink();pins()
-  if(changed){clearData();if(authorized)sync()}
+  if(changed){clearData();if(authorized)sync()}else paint()
   if(!socket)put('state','公開看盤')
   window.scrollTo(0,0)
  }
@@ -87,6 +89,8 @@
  const have=()=>snapshot?.items?.length>0
  function selectGroup(){
   follow=true;initial=trackKey
+  $('connect').disabled=false
+  if($('warn').textContent==='讀取股票代號中…')warn('')
   history.replaceState(null,'',location.pathname+'#track')
   $('search').value='';$('results').hidden=true;$('search').blur()
   pins();clearData();if(authorized)sync();window.scrollTo(0,0)
@@ -358,6 +362,7 @@
   nextPaint=setTimeout(()=>{nextPaint=null;paint()},160)
  }
  function paint(){
+  if(!loadDone&&initial&&initial!==trackKey&&!book.has(initial))return
   $('follow').hidden=!follow;$('hero').hidden=follow
   $('depth').hidden=true
   if(!follow){$('followList').replaceChildren();$('followFoot').replaceChildren();lastList=''}
@@ -403,24 +408,36 @@
   if(authorized&&!document.hidden)paint()
  }
  setInterval(check,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
- let initial=location.hash.slice(1).toUpperCase()
- window.addEventListener('hashchange',()=>{
-  initial=location.hash.slice(1).toUpperCase()||'IX0001'
-  if(initial===trackKey)selectGroup()
-  else if(book.has(initial))select(initial)
-  else if(loadDone)warn('清單內沒有這個代號，請用名稱或代號搜尋。')
- })
- if(initial===trackKey)selectGroup();else select(book.has(initial)?initial:'IX0001')
+ let initial=''
+ function navigate(){
+  const key=location.hash.slice(1).toUpperCase()||'IX0001'
+  if(key===trackKey){selectGroup();return}
+  if(book.has(key)){select(key);return}
+  if(loadDone){
+   select('IX0001')
+   warn('清單內沒有這個代號，目前顯示加權指數。')
+   return
+  }
+  // 代號表尚未就緒時保留原網址，避免用預設指數取代深層連結。
+  initial=key
+  $('connect').disabled=true
+  $('hero').hidden=true
+  $('setup').hidden=true
+  $('follow').hidden=true
+  warn('讀取股票代號中…')
+  pins()
+ }
+ window.addEventListener('hashchange',navigate)
+ navigate()
  updateList()
  fetch('symbols.json?v=826',{credentials:'omit',redirect:'error'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({symbols,listed,otc})=>{
   for(const [k,name,market] of symbols)if(valid(k)&&typeof name==='string'&&['tse','otc'].includes(market))book.set(k,[k,name,market])
   loadDone=true
   const asDate=d=>String(+String(d).slice(0,3)+1911)+'/'+String(d).slice(-4,-2)+'/'+String(d).slice(-2)
   put('asof',listed===otc?asDate(listed):asDate(listed)+'、'+asDate(otc))
-  if(initial&&initial!==trackKey&&!book.has(initial))warn('清單內沒有這個代號，目前顯示加權指數。')
-  if(!follow&&!socket&&s==='IX0001'&&book.has(initial)&&!$('search').value)select(initial)
+  if(initial!==trackKey&&s!==initial)navigate()
   else pins()
   if(follow){lastList='';paint()}
   if($('search').value)search()
- }).catch(()=>{loadDone=true;warn('股票清單載入失敗，請重新整理。')})
+ }).catch(()=>{loadDone=true;if(!follow&&!book.has(initial))select('IX0001');warn('股票清單載入失敗，請重新整理。')})
 })()

@@ -221,7 +221,12 @@
   if(authorized&&!document.hidden)paint()
  }
  setInterval(check,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
- const initial=location.hash.slice(1).toUpperCase()
+ let initial=location.hash.slice(1).toUpperCase()
+ window.addEventListener('hashchange',()=>{
+  initial=location.hash.slice(1).toUpperCase()||'IX0001'
+  if(book.has(initial))select(initial)
+  else if(loadDone)warn('清單內沒有這個代號，請用名稱或代號搜尋。')
+ })
  select(book.has(initial)?initial:'IX0001')
  fetch('symbols.json?v=826',{credentials:'omit',redirect:'error'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(({symbols,listed,otc})=>{
   for(const [k,name,market] of symbols)if(valid(k)&&typeof name==='string'&&['tse','otc'].includes(market))book.set(k,[k,name,market])

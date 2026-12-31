@@ -63,10 +63,10 @@
     <div class="pActions"><button data-go="find" aria-label="搜尋股票">${ico('search')}<span>搜尋股票</span></button><button data-go="refresh" aria-label="更新報價">${ico('refresh')}</button></div></div></header>
     <main class="pWrap"><section class="pGrid"><article id="bHero"></article>
     <aside><section id="bRead"></section><section class="pList"><div class="pTab">${button('hot','熱門')}${button('track','推薦')}${button('mine','自選')}</div><div id="bStocks"></div></section></aside></section>
-    <footer class="pFoot"><span>M8.29</span><details><summary>資料與判讀</summary>
+    <footer class="pFoot"><span>M8.29.1</span><details><summary>資料與判讀</summary>
     <p>資料取自證交所公開日報或本機盤後掃描。推薦個股可沿用裝置內原箱型。其餘公開走勢以最近 60 個交易日漲跌超過 ±8% 區分多空，其餘為盤整。日 K 高低點須右側兩根收完整才確認。樣本較短時僅描述均線。盤中讀價只比較價格位置，不產生收棒訊號。</p>
     <p>金融監督管理委員會證券期貨局、臺灣證券交易所 <a href="https://data.gov.tw/dataset/11755" target="_blank" rel="noreferrer">加權指數</a>、<a href="https://data.gov.tw/dataset/11549" target="_blank" rel="noreferrer">上市日成交資訊</a>及市場成交資訊。資料版本依上方收盤日。<a href="https://data.gov.tw/license" target="_blank" rel="noreferrer">政府資料開放授權條款第 1 版</a>。研究用途。</p></details>${more}</footer></main>
-    <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
+    <dialog id="bFinder"><div class="pHead"><b>選擇個股</b>${button('close','×')}</div><input id="bQuery" type="search" enterkeyhint="search" placeholder="代號或名稱" aria-label="搜尋股票" maxlength="25" autocomplete="off"><div id="bMatches"></div></dialog>`
   function bindQuote(){
    const hero=$('bHero')
    if(!hero||destroyed)return
@@ -110,7 +110,12 @@
    $('bMatches').innerHTML=results.slice(0,55).map(([s,[name,venue]])=>button(s,'<span><b>'+escape(name)+'</b><small>'+s+'</small></span><span>'+(venue==='otc'?'上櫃':'上市')+'</span>'+ico('arrow'),'pRow')).join('')||'<p>查無符合項目</p>'
   }
   $('bQuery').oninput=find
-  $('bQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('bMatches').querySelector('button')?.click()}
+  $('bQuery').onkeydown=e=>{
+   if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return
+   // 對話框關閉後焦點回到搜尋鈕，避免同一個 Enter 再次開啟搜尋。
+   e.preventDefault()
+   if(!e.repeat)$('bMatches').querySelector('button')?.click()
+  }
   function draw(){
    if(!$('bPlot')||!analysis.q)return
    const rows=analysis.rows.slice(-range)

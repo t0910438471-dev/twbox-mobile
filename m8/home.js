@@ -238,20 +238,23 @@
         (rows.length?`${date(data.date)} 推薦`:'')+`　兩市 ${fmt(data.list.length,0)} 檔可查`
       results.innerHTML=rows.slice(0,30).map(q=>{
         const ok=picked.has(q.s)&&data.stocks[q.s]
-        const tag=ok?'button':'div'
-        return `<${tag} class="mh-result" data-quote="${esc(q.s)}" ${ok?`type="button" data-code="${esc(q.s)}"`:''}>
+        // 未入選的股票沿用盤中看盤入口，配對首頁可在同一條行情連線切股。
+        const tag=ok?'button':'a'
+        const action=ok?`type="button" data-code="${esc(q.s)}"`:`href="./quotes/#${encodeURIComponent(q.s)}"`
+        return `<${tag} class="mh-result" data-quote="${esc(q.s)}" ${action}>
           <span><b>${esc(q.name)}</b><small>${esc(q.s)} · ${marketName(q)}</small></span>
           <span class="${tone(q.change)}">${fmt(q.c)}<small>${num(q.change)?pct(q.change):'—'}</small></span>
-          <span>${ok?(now?date(data.date)+' 分析':'看分析'):'僅報價'}</span></${tag}>`
+          <span>${ok?(now?date(data.date)+' 分析':'看分析'):'看盤 ›'}</span></${tag}>`
       }).join('') || (key?'<p class="mh-placeholder">找不到符合的股票</p>':'')
       results.scrollTop=0
     }
     query.oninput=update
     query.onkeydown=e=>{
       if(e.isComposing) return
-      const first=results.querySelector('button')
+      const first=results.querySelector('.mh-result')
+      const exact=[...results.querySelectorAll('.mh-result')].find(row=>row.dataset.quote===norm(query.value))
       if(e.key==='ArrowDown' && first){e.preventDefault();first.focus()}
-      if(e.key==='Enter' && results.children.length===1 && first){e.preventDefault();first.click()}
+      if(e.key==='Enter' && (exact||results.children.length===1&&first)){e.preventDefault();(exact||first).click()}
     }
     $$('[data-search]').forEach(b=>b.onclick=()=>{
       query.value=''
@@ -262,6 +265,7 @@
     $('[data-dismiss]').onclick=()=>dialog.close()
     dialog.onclick=e=>{if(e.target===dialog && (e.clientY<dialog.getBoundingClientRect().top || e.clientY>dialog.getBoundingClientRect().bottom))dialog.close()}
     el.onclick=e=>{
+      if(dialog.open && e.target.closest('a.mh-result'))dialog.close()
       const btn=e.target.closest('button[data-code]')
       if(!btn || btn.disabled) return
       if(dialog.open)dialog.close()
@@ -288,7 +292,7 @@
         <span hidden class="mh-source">${f.complete?`上市櫃 ${fmt(data.list.length,0)} 檔`:''}</span>
       </div>`}
       <div class="deviceSummary"><span><b>${data.localScan?'本機已掃描 '+fmt(data.localScan.count,0)+' 檔':'上次分析'}</b><small>${date(data.date)} · ${data.localScan?'入選 '+data.picks.length+' 檔':'上次電腦存檔'}</small></span><button id="runMarket" type="button">${icon('sync')}全市場掃描</button></div><div class="mh-grid"><div class="mh-left">${market(data.market,now)}</div>${recommendations(data,quotes,f,now)}</div>
-      <footer><span>M8.29 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
+      <footer><span>M8.29.1 · 裝置端運算</span><button type="button" data-forget>${icon('link')}解除配對</button></footer>
     </main>
     ${searchDialog()}
     <p class="mh-error" role="alert" hidden></p>`
